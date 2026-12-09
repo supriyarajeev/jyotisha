@@ -1,6 +1,6 @@
 # Jyotisha
 
-Calculation first South Indian Parashari Jyotisha platform. Version 0.3.0. Birth chart calculation, 13 divisional charts, Vimshottari Dasha to three levels, chart facts and yogas, transits, a rule based question and answer screen, and lessons, all in a web interface.
+Calculation first South Indian Parashari Jyotisha platform. Version 0.4.0. Birth chart calculation, 13 divisional charts, Vimshottari Dasha to three levels, chart facts and yogas, transits, a rule based question and answer screen, and lessons, all in a web interface.
 
 Readings come from a deterministic rule engine. No AI model is used and no data leaves the machine. No rule has a verified classical citation yet and no astrologer has reviewed the readings.
 
@@ -15,6 +15,9 @@ Licensed under the GNU Affero General Public License version 3. See `LICENSE` an
 | `ASTROLOGY_RULES.md` | Admission of classical rules and sources |
 | `TESTING.md` | Tests, acceptance targets and phase gates |
 | `LICENSING.md` | Swiss Ephemeris licensing decision |
+| `DEPLOYMENT.md` | Putting it online and operating it |
+| `PRIVACY.md` | What data is handled and where |
+| `USER_GUIDE.md` | How to use the application |
 
 ## Run locally
 
@@ -31,7 +34,7 @@ python -m jyotisha.cli --date 1990-01-15 --time 06:30 --place Bengaluru --countr
 uvicorn jyotisha.api:app --reload
 ```
 
-The test line should end with `662 passed, 4 skipped` (or `668 passed, 1 skipped` with the optional test tools in `TESTING.md`).
+The test line should end with `678 passed, 4 skipped` (or `684 passed, 1 skipped` with the optional test tools in `TESTING.md`).
 
 ## Use the web interface
 
@@ -74,6 +77,10 @@ Real birth details do not belong in this repository. The golden chart file shoul
 | Transits, slow planet sign changes, Sade Sati | Working |
 | Ask My Astrologer. 14 life areas, planets, Dasha, outlook, yogas, overview, four depths, follow ups | Working. Verifier test over 3000 statements |
 | Learn Jyotisha. 11 lessons built from the user's chart | Working |
+| Plain English answers. Full reading, strong and weak planets, helpful and challenging planets, yogas, luck, current period, outlook, timing windows with ages | Working, tested |
+| Download Kundli as a PDF with both charts, planets, Dasha periods and the reading | Working, tested in a real browser |
+| Public deployment guards. Rate limit, security headers, no result caching, no access log, privacy page | Working, tested |
+| Deployment files for Render and Docker | Written. The start command is tested. The Docker image has not been built here |
 | Comparison with the Jagannatha Hora program and Drik Panchang by hand | Not done. Harness ready, 0 rows entered |
 | Verified classical verse citations | Not done. Needs a source reviewer |
 | Review of readings by practicing astrologers | Not done |
@@ -81,8 +88,8 @@ Real birth details do not belong in this repository. The golden chart file shoul
 | Bhava chart, Shadbala, Ashtakavarga, other Dasha systems, Jaimini | Not built |
 | PostgreSQL persistence | Schema drafted, not wired or tested |
 | Docker image | Dockerfile written, not built or tested here |
-| Sign in, invite only access, server side profiles | Not started |
-| Online hosting | Not started |
+| Online hosting | Ready to deploy. See `DEPLOYMENT.md`. Not deployed by the build session |
+| Sign in and server side profiles | Not built. Not needed, since nothing is stored on the server |
 
 ## Known limitations
 
@@ -92,7 +99,7 @@ Real birth details do not belong in this repository. The golden chart file shoul
 4. No hand entered golden chart comparison has been run yet. See `TESTING.md` section 5.
 4a. Readings are rule based counts of supporting and opposing factors. They do not weigh factors the way an experienced astrologer does.
 5. Structural tables (sign lords, Nakshatra lords) have no verified verse level source record yet.
-6. The web interface has no sign in yet. It is meant to run on your own computer until access control is added.
+6. There is no sign in. Nothing is stored on the server, so anyone with the link can use it.
 7. Feedback goes to the public GitHub issues page.
 
 ## Next steps

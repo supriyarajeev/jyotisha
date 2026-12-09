@@ -7,8 +7,13 @@ from typing import Optional
 
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+import os
+import time as _time
+from collections import defaultdict, deque
+from datetime import datetime, timezone
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -28,6 +33,53 @@ app = FastAPI(
     version=__version__,
     description="Deterministic South Indian Parashari birth calculations. No interpretation.",
 )
+
+
+# Public deployment guards ------------------------------------------------------
+# Rate limit per client address. Heavy endpoints compute a full chart on every call.
+RATE_LIMIT_PER_MIN = int(os.environ.get("JYOTISHA_RATE_LIMIT_PER_MIN", "40"))
+LIGHT_LIMIT_PER_MIN = RATE_LIMIT_PER_MIN * 6
+_HEAVY = ("/v1/chart", "/v1/ask", "/v1/learn", "/v1/birth-identity", "/v1/report.pdf")
+_hits: dict = defaultdict(deque)
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
+                               "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "geolocation=(), camera=(), microphone=()",
+}
+
+
+def _allow(key: str, limit: int, now: float) -> bool:
+    q = _hits[key]
+    while q and now - q[0] > 60.0:
+        q.popleft()
+    if len(q) >= limit:
+        return False
+    q.append(now)
+    if len(_hits) > 20000:                       # bound memory under a flood of addresses
+        for k in [k for k, v in _hits.items() if not v or now - v[-1] > 60.0][:10000]:
+            _hits.pop(k, None)
+    return True
+
+
+@app.middleware("http")
+async def guards(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/v1/") and path != "/v1/health":
+        client = request.client.host if request.client else "unknown"
+        heavy = path in _HEAVY
+        if not _allow(f"{client}|{'h' if heavy else 'l'}", RATE_LIMIT_PER_MIN if heavy else LIGHT_LIMIT_PER_MIN, _time.monotonic()):
+            return JSONResponse({"detail": {"error": "rate_limited", "message": "Too many requests. Please wait a minute and try again."}},
+                                status_code=429, headers={"Retry-After": "60", **SECURITY_HEADERS})
+    response = await call_next(request)
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    if path.startswith("/v1/"):
+        response.headers["Cache-Control"] = "no-store"        # chart data is personal. Never cache it
+    return response
 
 
 @lru_cache(maxsize=1)
@@ -140,6 +192,16 @@ def ask_question(req: AskRequest) -> dict:
 @app.post("/v1/learn")
 def learn(req: BirthIdentityRequest) -> dict:
     return {"lessons": lessons(_bundle(req))}
+
+
+@app.post("/v1/report.pdf")
+def report_pdf(req: BirthIdentityRequest) -> Response:
+    """Kundli and plain English reading as a PDF. Built in memory and returned. Nothing is stored."""
+    from .report import build_pdf
+
+    pdf = build_pdf(_bundle(req), datetime.now(timezone.utc))
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="jyotisha-kundli.pdf"'})
 
 
 @app.get("/v1/topics")

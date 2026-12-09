@@ -1,0 +1,13 @@
+# Render Blueprint. One web service built from backend/Dockerfile. No database and no secrets are needed.
+services:
+  - type: web
+    name: jyotisha
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /v1/health
+    autoDeploy: true
+    envVars:
+      - key: JYOTISHA_RATE_LIMIT_PER_MIN
+        value: "40"

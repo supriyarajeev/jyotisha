@@ -49,6 +49,25 @@ The category shown with a reading is a fixed function of two counts, the support
 
 This is a counting rule, not a weighting by importance. A practicing astrologer weighs factors by judgment, which this rule does not reproduce. It is a statement about agreement inside the tradition and never a probability.
 
+## 2c. Everyday meaning tables
+
+Readings lead with plain language. Three tables in `consult.py` supply it, and all three are `unverified` traditional generalisations, not sourced rules.
+
+| Table | Size | Used for |
+|---|---|---|
+| `MEANING` | 14 areas by 4 ratings, 56 sentences | What a rating traditionally means in daily life |
+| `SIGN_TRAITS` and `PARTNER_BY_PLANET` | 12 signs and 9 planets | The kind of partner shown by the 7th house |
+| `WORK_BY_PLANET` | 9 planets | The kind of work linked to the 10th house lord and occupants |
+
+Two more fixed schemes feed the plain reading.
+
+| Scheme | Rule |
+|---|---|
+| Helpful or challenging planet | By houses ruled. Rising sign lord and lords of the 5th and 9th are favourable. A planet ruling one of 4, 7, 10 and one of 5, 9 is most favourable. Lords of 6, 8, 12 are challenging, of 3 and 11 mildly challenging. A planet ruling both a fortune house and a difficulty house is mixed. Others are neutral. This is a simplified textbook scheme |
+| Tone of a period | A score. Plus 1 for a favourable planet, minus 1 for a challenging one. Plus 1 for exalted, Moolatrikona or own sign, minus 1 for debilitated. Minus 1 if combust. At least 1 is supportive, at most minus 1 is demanding, otherwise mixed |
+
+Timing answers list the Antardashas ruled by the lord, occupants and natural planet of the area, inside an age range. A window is called Stronger when the Mahadasha lord is also one of those planets. They are described as periods when tradition expects the subject to come forward, never as dates of events.
+
 ## 3. Admission criteria for an interpretive rule
 
 A rule is merged only when all 7 hold.

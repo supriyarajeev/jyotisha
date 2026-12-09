@@ -26,6 +26,9 @@ def all_text(a):
         out.append(s["title"])
         out.extend(s["items"])
     out.extend(a["limitations"])
+    for blk in a.get("plain_answer", []):
+        out.append(blk["heading"])
+        out.extend(blk["points"])
     return "\n".join(out)
 
 
@@ -88,7 +91,9 @@ def test_category_function_is_fixed_and_documented():
     ("Tell me about children", "children"), ("Will I buy a house?", "home"), ("Am I spiritual?", "spirituality"),
     ("Will I settle in a foreign country?", "foreign"), ("Why is Saturn influencing me?", "planet:Saturn"),
     ("What is my current dasha?", "dasha"), ("What does the next five years look like?", "outlook"), ("What are my yogas?", "yogas"),
-    ("Give me an overview", "overview"), ("what is my favourite colour", "unknown"), ("asdf qwer", "unknown"),
+    ("Give me an overview", "overview"), ("Give me my full reading", "overview"), ("what is my favourite colour", "unknown"), ("asdf qwer", "unknown"),
+    ("Which planets are favourable for me?", "planets"), ("which planets are exalted or debilitated", "planets"), ("What is my current period?", "dasha"),
+    ("Tell me about my luck and fortune", "fortune"),
 ])
 def test_routing(q, topic):
     a = ask(B, q, now=NOW)
@@ -138,6 +143,7 @@ def test_depth_changes_the_explanation_not_the_facts():
     assert len({str(a["evidence"]) for a in answers.values()}) == 1
     n = {d: sum(len(s["items"]) for s in a["sections"]) for d, a in answers.items()}
     assert n["simple"] < n["detailed"] <= n["expert"] < n["teach"]
+    assert len({str(a["plain_answer"]) for a in answers.values()}) == 1 and len({str(a["windows"]) for a in answers.values()}) == 1
     assert any(s["title"].startswith("How an astrologer reasons") for s in answers["teach"]["sections"])
     assert ask(B, "career", depth="nonsense", now=NOW)["depth"] == "detailed"
 
@@ -201,3 +207,155 @@ def test_api_chart_ask_learn_and_topics():
     assert len(t["areas"]) == len(AREAS) and t["depths"] == ["simple", "detailed", "expert", "teach"]
     gap = client.post("/v1/ask", json={"birth_date": "2021-03-14", "birth_time": "02:30:00", "latitude": 34.05223, "longitude": -118.24368, "question": "career"})
     assert gap.status_code == 422
+
+
+def test_multi_part_question_is_answered_part_by_part_in_plain_words():
+    a = ask(B, "when is the marriage window, age and what type of wife", now=NOW)
+    assert a["topic"] == "marriage"
+    heads = [b["heading"] for b in a["plain_answer"]]
+    assert heads[:2] == ["When, and at what age", "What kind of partner"]
+    when = " ".join(a["plain_answer"][0]["points"])
+    assert "around age" in when and "not a prediction" in when and "Tradition does not name a date" in when
+    kind = " ".join(a["plain_answer"][1]["points"])
+    h7 = B["analysis"]["houses"]["7"]
+    assert h7["sign"] in kind and all(o in kind for o in h7["occupants"]) and "not a specific person" in kind
+    # Plain blocks avoid shorthand that a newcomer would not know.
+    plain = " ".join(p for b in a["plain_answer"] for p in b["points"])
+    for jargon in ("kendra", "trikona", "dusthana", "upachaya", "significator", "7th lord", "combust,"):
+        assert jargon not in plain, jargon
+    assert a["direct_answer"].startswith("Overall")
+    verify(B, a)
+
+
+def test_timing_windows_are_real_antardashas_with_correct_ages():
+    a = ask(B, "when will I get married between 25 and 45", now=NOW)
+    assert a["windows"]
+    birth = datetime.fromisoformat(B["dasha"]["birth"])
+    ads = {(md["lord"], ad["lord"], ad["start"], ad["end"]) for md in B["dasha"]["mahadashas"] for ad in md["antardashas"]}
+    relevant = set(area_reading(B, "marriage", NOW)["relevant_planets"])
+    for w in a["windows"]:
+        assert (w["mahadasha"], w["antardasha"], w["start"], w["end"]) in ads
+        assert w["antardasha"] in relevant
+        assert (w["strength"] == "Stronger") == (w["mahadasha"] in relevant)
+        s, e = datetime.fromisoformat(w["start"]), datetime.fromisoformat(w["end"])
+        assert w["age_from"] == pytest.approx(max((s - birth).days / 365.25, 0), abs=0.06) and w["age_to"] == pytest.approx((e - birth).days / 365.25, abs=0.06)
+        assert w["age_to"] > 25 and w["age_from"] < 45
+        assert w["status"] == ("past" if e <= NOW else "now" if s <= NOW else "ahead")
+    assert [w["start"] for w in a["windows"]] == sorted(w["start"] for w in a["windows"])
+
+
+def test_kind_questions_for_career_and_unsupported_areas():
+    c = ask(B, "what kind of work suits me in my career", now=NOW)
+    assert c["plain_answer"][0]["heading"] == "What kind of work" and B["analysis"]["houses"]["10"]["lord"] in c["plain_answer"][0]["points"][0]
+    assert "not career advice" in " ".join(c["plain_answer"][0]["points"])
+    h = ask(B, "what type of children will I have", now=NOW)
+    assert h["plain_answer"][0]["heading"] == "What kind" and "left unanswered rather than guessed" in h["plain_answer"][0]["points"][0]
+
+
+def test_every_area_has_a_plain_summary_for_many_charts():
+    rng = random.Random(5)
+    for _ in range(10):
+        b = build_bundle(BirthInput(date(rng.randint(1950, 2010), rng.randint(1, 12), rng.randint(1, 28)), time(rng.randint(0, 23), rng.randint(0, 59)),
+                                    rng.uniform(8, 35), rng.uniform(70, 90), "", "Asia/Kolkata"), now=NOW)
+        for key, ar in AREAS.items():
+            a = ask(b, "when and what kind for " + ar["label"], now=NOW)
+            assert a["direct_answer"].startswith(("Overall", "The chart does not"))
+            assert a["plain_answer"] and all(blk["points"] for blk in a["plain_answer"])
+            verify(b, a)
+
+
+def test_ratings_are_translated_into_everyday_meaning():
+    from jyotisha.consult import MEANING, RATING, meaning
+    assert set(MEANING) == set(AREAS) and all(len(v) == 4 for v in MEANING.values())
+    assert set(RATING.values()) == {"Favourable", "Fairly favourable", "Mixed", "Needs more effort", "Unclear"}
+    for key in AREAS:
+        r = area_reading(B, key, NOW)
+        a = ask(B, AREAS[key]["label"], now=NOW)
+        assert a["rating"] == RATING[r["category"]]
+        if r["category"] != "Insufficient evidence":
+            assert meaning(key, r["category"]) in a["direct_answer"] and "In everyday terms" in a["direct_answer"]
+    assert "specific illness" in MEANING["health"][3]
+    for texts in MEANING.values():
+        for t in texts:
+            assert "%" not in t and "will definitely" not in t.lower() and "guarantee" not in t.lower()
+
+
+def test_overview_speaks_in_everyday_terms_and_keeps_counts_in_the_reasoning():
+    a = ask(B, "Give me an overview", now=NOW)
+    plain = " ".join(p for b in a["plain_answer"] for p in b["points"])
+    assert sum(len(b["points"]) for b in a["plain_answer"] if b["heading"].startswith("Areas")) == len(AREAS)
+    assert "supporting" not in plain and "opposing" not in plain and "traditional support" not in plain
+    assert "Main reason." in plain and a["direct_answer"].startswith("Of 14 areas of life")
+    assert any(s["title"] == "Factor counts behind each rating" for s in a["sections"])
+    verify(B, a)
+
+
+def test_full_reading_covers_planets_yogas_luck_and_period_in_plain_words():
+    a = ask(B, "Give me my full reading", now=NOW)
+    heads = [b["heading"] for b in a["plain_answer"]]
+    for needed in ("You at a glance", "Where you are now", "Your strongest planets", "Special combinations in your chart (yogas)", "Luck and fortune"):
+        assert needed in heads, needed
+    assert any(h.startswith("Helpful planets for your rising sign") for h in heads)
+    plain = " ".join(p for b in a["plain_answer"] for p in b["points"])
+    for jargon in ("kendra", "trikona", "dusthana", "upachaya", "significator", "Antardasha", "Mahadasha", " lord of ", "graha"):
+        assert jargon not in plain, jargon
+    ident = B["record"]["birth_identity"]
+    assert ident["lagna"] in plain and ident["janma_nakshatra"] in plain
+    assert all(b["points"] for b in a["plain_answer"])
+    verify(B, a)
+
+
+def test_planet_strength_and_helpfulness_match_the_chart_facts():
+    from jyotisha.analysis import PLANETS, functional_nature
+    a = ask(B, "which planets are favourable and which are debilitated or exalted", now=NOW)
+    blocks = {b["heading"].split(" (")[0]: " ".join(b["points"]) for b in a["plain_answer"]}
+    p = B["analysis"]["planets"]
+    for n in PLANETS:
+        strong = p[n]["dignity"]["strength"] >= 2
+        assert (n + " is ") in blocks["Your strongest planets"] if strong else (n + " is in") not in blocks["Your strongest planets"]
+        label = p[n]["functional"]["label"]
+        where = "Helpful planets for your rising sign" if label in ("favourable", "most favourable") else \
+            "Planets that bring challenges" if "challenging" in label else "Neutral or mixed planets"
+        assert f"{n} is {label} for you" in blocks[where], (n, label)
+    assert functional_nature([1, 8])["label"] == "favourable"            # the rising sign lord is always favourable
+    assert functional_nature([9, 10])["label"] == "most favourable" and functional_nature([4, 5])["label"] == "most favourable"
+    assert functional_nature([6, 11])["label"] == "challenging" and functional_nature([3])["label"] == "mildly challenging"
+    assert functional_nature([5, 12])["label"] == "mixed" and functional_nature([7, 10])["label"] == "neutral"
+    assert functional_nature([2])["label"] == "neutral" and p["Rahu"]["functional"]["label"] == "varies"
+
+
+def test_every_answer_type_has_a_plain_body_for_many_charts():
+    rng = random.Random(21)
+    for _ in range(12):
+        b = build_bundle(BirthInput(date(rng.randint(1945, 2012), rng.randint(1, 12), rng.randint(1, 28)), time(rng.randint(0, 23), rng.randint(0, 59)),
+                                    rng.uniform(8, 35), rng.uniform(70, 90), "", "Asia/Kolkata"), now=NOW)
+        for q in ("Give me my full reading", "Which planets are favourable for me?", "What is my current period?", "What does the next five years look like?",
+                  "What are my yogas?", "Why does Venus matter?", "Why does Ketu matter?", "Tell me about my luck and fortune"):
+            a = ask(b, q, now=NOW)
+            assert a["plain_answer"] and all(blk["heading"] and blk["points"] for blk in a["plain_answer"]), q
+            verify(b, a)
+
+
+def test_pdf_report_is_built_from_the_chart():
+    import base64
+    import re as _re
+    import zlib
+    from jyotisha.report import build_pdf
+    pdf = build_pdf(B, NOW)
+    assert pdf[:5] == b"%PDF-" and len(pdf) > 8000
+    text = b""
+    for raw in _re.findall(rb"stream\r?\n(.*?)endstream", pdf, _re.S):
+        try:
+            text += zlib.decompress(base64.a85decode(raw.strip(), adobe=True))
+        except Exception:
+            try:
+                text += zlib.decompress(raw.strip())
+            except Exception:
+                pass
+    ident = B["record"]["birth_identity"]
+    for needed in (ident["janma_nakshatra"], "Rashi \\(D1\\)", "Navamsa \\(D9\\)", "Planetary positions", "Vimshottari Dasha", "not been reviewed"):
+        assert needed.encode() in text, needed
+    api_pdf = client.post("/v1/report.pdf", json=BODY)
+    assert api_pdf.status_code == 200 and api_pdf.headers["content-type"] == "application/pdf"
+    assert 'filename="jyotisha-kundli.pdf"' in api_pdf.headers["content-disposition"] and api_pdf.content[:5] == b"%PDF-"
+    assert client.post("/v1/report.pdf", json={"birth_date": "1990-01-15"}).status_code == 422

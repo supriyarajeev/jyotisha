@@ -9,7 +9,7 @@ cd backend
 python -m pytest -q
 ```
 
-## 2. Current result (version 0.3.0)
+## 2. Current result (version 0.4.0)
 
 | Suite | Tests | Passed | Skipped |
 |---|---|---|---|
@@ -20,15 +20,15 @@ python -m pytest -q
 | `test_dasha.py` | 120 | 120 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 |
 | `test_analysis_rules.py` | 47 | 47 | 0 |
-| `test_consult.py` | 31 | 31 | 0 |
+| `test_consult.py` | 46 | 46 | 0 |
 | `test_reference_pyjhora.py` | 4 | 4 | 0 |
 | `test_web_interface.py` | 6 | 6 | 0 |
-| `test_privacy.py` | 6 | 6 | 0 |
-| Total | 669 | 668 | 1 |
+| `test_privacy.py` | 7 | 7 | 0 |
+| Total | 685 | 684 | 1 |
 
 The 1 skipped test is the golden chart comparison, which waits for human entered reference charts (section 5).
 
-Two optional tools widen the run. Without them the totals read 662 passed, 4 skipped.
+Two optional tools widen the run. Without them the totals read 678 passed, 4 skipped.
 
 1. Playwright with Chrome runs the 2 browser tests. `pip install playwright`.
 2. PyJHora runs the 4 reference tests. `pip install --no-deps PyJHora`, then `pip install geocoder geopy pytz python-dateutil numpy pandas`.
@@ -45,11 +45,25 @@ Two optional tools widen the run. Without them the totals read 662 passed, 4 ski
 | Dasha | All 27 birth stars at start, middle and end. Correct starting lord and balance. 9, 81 and 729 periods with no gap or overlap at any level. Two hand worked examples. Boundary instant convention | Yes. Pure arithmetic |
 | Divisional charts | 54 hand worked cases across all 12 divisional rules. Navamsa equals the Pada sequence. Equal part charts change exactly at their boundaries | Yes |
 | Chart facts and rules | 34 dignity cases, lordship, aspects, combustion orbs, Moon phase. Each yoga has a firing case and a non firing case | Yes |
-| Consultation | Routing, declined topics, fixed fallback sentence, depth changes wording but not facts, and the verifier over 25 random charts | Checks every answer against the record |
+| Consultation | A multi part question is answered part by part in plain words. Timing windows are real Antardashas with correct ages. Ratings carry an everyday meaning. Routing, declined topics, fixed fallback sentence, depth changes wording but not facts, and the verifier over 25 random charts | Checks every answer against the record |
 | Reference library | Against PyJHora on random charts. 60 charts of longitudes and Lagna within 1.5 arcminutes. 80 charts times 12 divisional charts times 10 points, all 9600 placements equal. 4860 Dasha periods equal to within 2 minutes under the same year convention | Yes. Separate implementation of the Jyotisha layer |
 | Birth identity | Record completeness, internal consistency, exact reproducibility, fingerprint behavior, boundary warnings, API status codes | Partly |
 
 Tolerances in the astronomy suite are set by the accuracy of the reference (PyMeeus), not by the engine. Swiss Ephemeris itself is far more precise.
+
+## 3a. Large reference run
+
+`python tools/verify_reference.py 1000` compares 1000 random charts with PyJHora. Result on December 9, 2026.
+
+| Comparison | Count | Result |
+|---|---|---|
+| Longitudes and Lagna | 10000 | Worst difference 60.6 arcseconds. PyJHora uses true positions and this engine uses apparent positions |
+| Same sign | 10000 | 9998 equal. The 2 others lie within 1 arcminute of a sign boundary |
+| Same Nakshatra | 10000 | 9996 equal. The 4 others lie within 1 arcminute of a boundary |
+| Divisional chart placements | 120000 | 0 mismatches |
+| Dasha periods, same mean year | 16200 | 0 wrong lords. 16119 within 2 minutes. Worst 28 minutes, on one chart |
+
+The owner also checked one Kundli by hand against a known horoscope and confirmed it correct.
 
 ## 4. What is not yet proven
 

@@ -36,6 +36,9 @@ Fixed fallback sentence. "I do not have sufficient verified chart evidence or cl
 11. Death and length of life are never predicted. Health answers carry a no diagnosis notice. Wealth answers carry a no financial advice notice. Questions asking for a guarantee get a notice that no chart guarantees an event.
 12. Answers contain no percentages. Only the five support categories are used.
 
+13. The interface shows plain English answers. The technical evidence list, the rule records and the factor counts are still returned by the API with every answer, so each statement stays traceable even though the screen keeps them out of the way.
+14. Plain sentences are assembled from fixed tables keyed to calculated facts. The tables are listed in `ASTROLOGY_RULES.md` and are all marked unverified.
+
 ## 3a. What is still not true
 
 1. No rule has a verified classical source. Every rule is labelled unverified and no citation is shown.

@@ -223,3 +223,15 @@ details.gloss p { margin: .5rem 0 0; color: var(--indigo-soft); font-size: .93re
 .lesson summary { cursor: pointer; min-height: 32px; }
 .lesson + .lesson { margin-top: 1rem; }
 @media (max-width: 720px) { .chat-form { flex-direction: column; } .msg.user { max-width: 100%; } }
+
+.msg .direct { font-size: 1.05rem; color: var(--indigo); font-weight: 600; }
+.plain-block { margin-top: 1rem; }
+.plain-block h3 { font-family: var(--sans); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); margin-bottom: .35rem; }
+.plain-block p, .plain-block li { font-size: .98rem; }
+.plain-block ul { margin: 0; padding-left: 1.2rem; }
+details.reasoning { margin-top: 1.1rem; border-top: 1px solid var(--line); padding-top: .7rem; }
+details.reasoning > summary { cursor: pointer; font-weight: 600; color: var(--emerald); min-height: 32px; }
+table.windows tr.past td { color: var(--muted); }
+
+.answer-note { margin: 1.1rem 0 0; padding-top: .7rem; border-top: 1px solid var(--line); }
+.site-footer .link-btn { font-size: inherit; min-height: 0; padding: 0; }

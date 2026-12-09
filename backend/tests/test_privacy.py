@@ -24,6 +24,7 @@ def test_frontend_talks_to_no_third_party():
         assert "sendBeacon" not in text and "XMLHttpRequest" not in text and "WebSocket" not in text
     js = (WEB / "app.js").read_text()
     assert set(re.findall(r'api\("(/[^"?]*)', js)) <= {"/v1/chart", "/v1/ask", "/v1/learn", "/v1/locations/search", "/v1/conventions"}
+    assert set(re.findall(r'fetch\("(/[^"?]*)', js)) <= {"/v1/report.pdf"}
     assert "document.cookie" not in js
 
 
@@ -50,6 +51,7 @@ def test_calculating_a_chart_writes_nothing_to_the_project_folder():
     client.post("/v1/chart", json=body)
     client.post("/v1/ask", json={**body, "question": "Tell me about my career and the next five years"})
     client.post("/v1/learn", json=body)
+    assert client.post("/v1/report.pdf", json=body).status_code == 200
     assert _snapshot(ROOT) == before
 
 
@@ -83,3 +85,33 @@ def test_tracked_files_are_product_files_only():
         if name == "backend/tests/golden/reference_charts.csv":
             continue
         assert (p.suffix or p.name if p.name.startswith(".") else p.suffix) in allowed or p.name in {"Dockerfile", "LICENSE"}, name
+
+
+def test_public_deployment_guards():
+    import jyotisha.api as api
+    client = TestClient(app)
+    for path in ("/", "/static/app.js", "/v1/health", "/v1/conventions"):
+        h = client.get(path).headers
+        assert "default-src 'self'" in h["content-security-policy"] and "script-src 'self'" in h["content-security-policy"]
+        assert h["x-content-type-options"] == "nosniff" and h["x-frame-options"] == "DENY" and h["referrer-policy"] == "no-referrer"
+    body = {"birth_date": "1975-06-15", "birth_time": "10:20:00", "latitude": 13.08784, "longitude": 80.27847}
+    assert client.post("/v1/chart", json=body).headers["cache-control"] == "no-store"       # personal results are never cached
+    assert "access-control-allow-origin" not in client.get("/v1/conventions", headers={"Origin": "https://example.org"}).headers
+
+    # Rate limiter. A fixed number of calls per minute per client, then 429.
+    api._hits.clear()
+    assert all(api._allow("a", 3, 100.0 + i) for i in range(3))
+    assert not api._allow("a", 3, 103.0) and api._allow("b", 3, 103.0)
+    assert api._allow("a", 3, 161.0)                                    # the window slides after 60 seconds
+    saved = api.RATE_LIMIT_PER_MIN
+    api.RATE_LIMIT_PER_MIN = 2
+    api._hits.clear()
+    try:
+        codes = [client.post("/v1/chart", json=body).status_code for _ in range(4)]
+        assert codes == [200, 200, 429, 429]
+        r = client.post("/v1/chart", json=body)
+        assert r.status_code == 429 and r.headers["retry-after"] == "60" and "wait a minute" in r.json()["detail"]["message"]
+        assert client.get("/v1/health").status_code == 200              # health checks are never limited
+    finally:
+        api.RATE_LIMIT_PER_MIN = saved
+        api._hits.clear()

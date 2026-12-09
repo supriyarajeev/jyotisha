@@ -52,6 +52,7 @@ CONVENTIONS = {
     "aspects": "Whole sign graha drishti. Every planet aspects the 7th. Mars also the 4th and 8th, Jupiter the 5th and 9th, Saturn the 3rd and 10th.",
     "benefics": "Natural benefics are Jupiter, Venus, a waxing Moon, and Mercury when not joined by a natural malefic. Natural malefics are Sun, Mars, Saturn, Rahu, Ketu, a waning Moon and an afflicted Mercury.",
     "vargottama": "A point is Vargottama when it holds the same sign in the Rashi and Navamsa charts.",
+    "functional": "Helpful or challenging by lordship. The rising sign lord and lords of the 5th and 9th are favourable. A planet ruling an angular house (4, 7, 10) and a 5th or 9th is most favourable. Lords of the 6th, 8th and 12th are challenging, of the 3rd and 11th mildly so. Others are neutral.",
 }
 
 
@@ -83,6 +84,26 @@ def dignity_in_sign(planet: str, sign: int, degree: float | None = None) -> dict
     if lord in ENEMIES[planet]:
         return {"status": "enemy's sign", "strength": -1, "detail": f"In {RASHIS[sign][0]}, ruled by its natural enemy {lord}."}
     return {"status": "neutral sign", "strength": 0, "detail": f"In {RASHIS[sign][0]}, ruled by {lord}, a natural neutral."}
+
+
+def functional_nature(owned: list[int]) -> dict:
+    """Helpful or challenging for this Lagna, from the houses a planet rules. A simplified, commonly taught scheme."""
+    good = [h for h in owned if h in (1, 5, 9)]
+    bad = [h for h in owned if h in (6, 8, 12)]
+    mild = [h for h in owned if h in (3, 11)]
+    if any(h in (4, 7, 10) for h in owned) and any(h in (5, 9) for h in owned):
+        return {"label": "most favourable", "reason": "It rules both an angular house and a house of fortune."}
+    if 1 in owned:
+        return {"label": "favourable", "reason": "It rules the rising sign."}
+    if good and not bad:
+        return {"label": "favourable", "reason": "It rules a house of fortune."}
+    if good and bad:
+        return {"label": "mixed", "reason": "It rules one house of fortune and one house of difficulty."}
+    if bad:
+        return {"label": "challenging", "reason": "It rules a house of difficulty."}
+    if mild:
+        return {"label": "mildly challenging", "reason": "It rules a house of effort and desire."}
+    return {"label": "neutral", "reason": "It rules angular or neutral houses only."}
 
 
 def analyse(record) -> dict:
@@ -151,11 +172,14 @@ def analyse(record) -> dict:
             if any(h in (4, 7, 10) for h in owned[n]) and any(h in (5, 9) for h in owned[n]):
                 roles.append("yogakaraka")
             entry["roles"] = roles
+            entry["functional"] = functional_nature(owned[n])
         if n in COMBUSTION_ORB:
             direct, retro = COMBUSTION_ORB[n]
             orb = retro if entry["retrograde"] else direct
             sep = _sep(pt.longitude, g["Sun"].longitude)
             entry["combust"] = {"is_combust": sep <= orb, "separation": sep, "orb": orb}
+        if n in NODES:
+            entry["functional"] = {"label": "varies", "reason": "Rahu and Ketu rule no house. They act through the planets they are with and the lord of their sign."}
         planets[n] = entry
 
     houses = {}

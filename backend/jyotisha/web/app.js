@@ -31,7 +31,7 @@
     bundle: null,
     varga: 1,
     chat: [],
-    chatDepth: "detailed",
+    chatDepth: "simple",
     chatBusy: false,
     lessons: null,
     signNames: null,
@@ -574,7 +574,7 @@
       ["Birth identity and confirmation", true], ["South Indian Rashi chart", true], ["Planetary positions", true],
       ["Navamsa and 11 other divisional charts", true], ["Vimshottari Dasha explorer", true],
       ["Dignity, combustion, aspects and yogas", true], ["Transits and Sade Sati", true],
-      ["Ask My Astrologer (rule based)", true], ["Learn Jyotisha", true],
+      ["Ask My Astrologer", true], ["Download Kundli as PDF", true], ["Learn Jyotisha", true],
       ["Review by practicing astrologers", false], ["Verified classical verse citations", false]
     ];
     return el("ul", { class: "status-list" }, items.map(function (i) {
@@ -592,6 +592,7 @@
           el("h3", { text: "Your Kundli" }),
           el("div", { class: "kundli-wrap" }, kundli(rec, function (n) { state.selected = n; go("app", "kundli"); })),
           el("div", { class: "actions" },
+            downloadButton("btn"),
             el("button", { class: "btn quiet", type: "button", text: "Open My Kundli", onclick: function () { go("app", "kundli"); } }),
             el("button", { class: "btn quiet", type: "button", text: "Planetary positions", onclick: function () { go("app", "planets"); } }))
         ),
@@ -634,7 +635,9 @@
     draw();
     return [
       el("div", { class: "section-title" }, el("h2", { text: "My Kundli" }), el("span", { class: "muted small", text: "South Indian style. Signs stay fixed and the planets move." })),
-      el("div", { class: "card", style: "margin-bottom:1.25rem" }, chips),
+      el("div", { class: "card", style: "margin-bottom:1.25rem" }, chips,
+        el("div", { class: "actions", style: "margin-top:1rem" }, downloadButton("btn"),
+          el("span", { class: "small muted", style: "align-self:center", text: "Saves a PDF with your charts, planets, Dasha periods and reading to your Downloads folder." }))),
       el("div", { class: "grid two" },
         el("div", { class: "card" }, wrap,
           el("div", { class: "legend" }, Object.keys(ABBR).map(function (k) {
@@ -796,18 +799,56 @@
   function answerNode(a) {
     var box = el("div", { class: "msg bot" });
     box.appendChild(el("div", { class: "msg-head" }, el("strong", { text: a.title }),
-      a.support_category ? el("span", { class: "pill " + (/Strong|Moderate/.test(a.support_category) ? "ready" : "later"), text: a.support_category }) : null));
+      a.rating ? el("span", { class: "pill " + (/^(Favourable|Fairly)/.test(a.rating) ? "ready" : "later"), text: a.rating }) : null));
     box.appendChild(el("p", { class: "direct", text: a.direct_answer }));
-    a.sections.forEach(function (sec, i) {
-      box.appendChild(el("details", { class: "gloss", open: i < 3 }, el("summary", { text: sec.title }),
-        el("ul", { class: "small" }, sec.items.map(function (t) { return el("li", { text: t }); }))));
+    var blocks = (a.plain_answer && a.plain_answer.length) ? a.plain_answer
+      : (a.sections || []).map(function (sec) { return { heading: sec.title, points: sec.items }; });
+    blocks.forEach(function (blk) {
+      box.appendChild(el("div", { class: "plain-block" }, el("h3", { text: blk.heading }),
+        blk.points.length === 1 ? el("p", { text: blk.points[0] }) : el("ul", null, blk.points.map(function (t) { return el("li", { text: t }); }))));
     });
-    if (a.limitations && a.limitations.length) {
-      box.appendChild(el("details", { class: "gloss" }, el("summary", { text: "Limitations and uncertainty" }),
-        el("ul", { class: "small" }, a.limitations.map(function (t) { return el("li", { text: t }); }))));
+    if (a.windows && a.windows.length) {
+      box.appendChild(el("div", { class: "plain-block" }, el("h3", { text: "Timing windows" }),
+        el("table", { class: "planets windows" },
+          el("thead", null, el("tr", null, ["Period", "From", "To", "Age", "Strength", ""].map(function (c) { return el("th", { scope: "col", text: c }); }))),
+          el("tbody", null, a.windows.map(function (w) {
+            return el("tr", { class: w.status === "past" ? "past" : "" },
+              el("td", { class: "name", "data-label": "Period", text: w.mahadasha + " / " + w.antardasha }),
+              el("td", { "data-label": "From", text: fmtDay(w.start) }), el("td", { "data-label": "To", text: fmtDay(w.end) }),
+              el("td", { "data-label": "Age", text: w.age_from + " to " + w.age_to }),
+              el("td", { "data-label": "Strength", text: w.strength }),
+              el("td", { "data-label": "Status" }, w.status === "now" ? el("span", { class: "pill ready", text: "Now" }) : el("span", { class: "muted small", text: w.status === "past" ? "Past" : "Ahead" })));
+          }))),
+        el("p", { class: "small muted", text: "Period shows the main period and sub period. Stronger means both belong to planets tied to this subject." })));
     }
-    box.appendChild(el("p", { class: "small muted", style: "margin:.6rem 0 0", text: a.generated_by }));
+    var note = "Traditional interpretation for learning and reflection. Not a prediction, a guarantee or professional advice.";
+    if (a.topic === "health") note = "This is not medical advice and nothing here diagnoses a condition. Please see a doctor for any health concern. " + note;
+    if (a.topic === "wealth") note = "This is not financial or investment advice. " + note;
+    box.appendChild(el("p", { class: "small muted answer-note", text: note }));
     return box;
+  }
+
+  function downloadKundli(btn) {
+    if (!state.lastBody || btn.disabled) return;
+    var label = btn.textContent;
+    btn.disabled = true; btn.textContent = "Preparing your Kundli";
+    fetch("/v1/report.pdf", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state.lastBody) })
+      .then(function (res) { if (!res.ok) throw new Error("The Kundli could not be prepared (" + res.status + "). Please try again."); return res.blob(); })
+      .then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = el("a", { href: url, download: "jyotisha-kundli.pdf" });
+        document.body.appendChild(a); a.click(); a.remove();
+        window.setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        btn.textContent = "Downloaded. Check your Downloads folder";
+        window.setTimeout(function () { btn.disabled = false; btn.textContent = label; }, 3500);
+      })
+      .catch(function (err) {
+        btn.textContent = err.message;
+        window.setTimeout(function () { btn.disabled = false; btn.textContent = label; }, 4000);
+      });
+  }
+  function downloadButton(cls) {
+    return el("button", { class: cls || "btn", type: "button", "data-action": "download-kundli", text: "Download Kundli (PDF)", onclick: function (e) { downloadKundli(e.currentTarget); } });
   }
 
   function sendQuestion(text) {
@@ -832,34 +873,29 @@
   }
 
   function tabAsk() {
-    var starters = ["Give me an overview", "Tell me about my career", "Tell me about marriage", "How is my wealth and finances?",
-      "What is my current Dasha?", "What does the next five years look like?", "What are my yogas?", "Why does Saturn matter in my chart?"];
+    var starters = ["Give me my full reading", "Which planets are favourable for me?", "What are my yogas?", "Tell me about my luck and fortune",
+      "When is my marriage window and what kind of partner?", "What kind of work suits me?", "What is my current period?", "What does the next five years look like?"];
     var lastAnswer = null;
     state.chat.forEach(function (m) { if (m.role === "bot" && m.answer) lastAnswer = m.answer; });
     var chips = (lastAnswer && lastAnswer.suggested_followups ? lastAnswer.suggested_followups : starters);
-    var input = el("input", { type: "text", id: "chat-input", maxlength: "400", autocomplete: "off", placeholder: "Ask about career, marriage, a planet, your Dasha, the coming years", "aria-label": "Your question" });
+    var input = el("input", { type: "text", id: "chat-input", maxlength: "400", autocomplete: "off", placeholder: "For example, when is a good period for marriage, or which planets are strong for me", "aria-label": "Your question" });
     var form = el("form", { class: "chat-form", onsubmit: function (e) { e.preventDefault(); sendQuestion(input.value); } },
       input, el("button", { class: "btn", type: "submit", disabled: state.chatBusy }, state.chatBusy ? "Working" : "Ask"));
-    var depth = el("select", { id: "chat-depth", "aria-label": "Depth of explanation", onchange: function (e) { state.chatDepth = e.target.value; } },
-      [["simple", "Simple explanation"], ["detailed", "Detailed analysis"], ["expert", "Expert level analysis"], ["teach", "Teach me the principles"]].map(function (o) {
-        return el("option", { value: o[0], selected: o[0] === state.chatDepth, text: o[1] });
-      }));
     return [
       el("div", { class: "section-title" }, el("h2", { text: "Ask My Astrologer" }),
-        el("span", { class: "muted small", text: "Answers are built from your calculated chart and a traditional rule library." })),
-      el("div", { class: "notice small" }, "Every answer lists the chart evidence for and against. This is a rule based engine, not an AI model, and your birth details are not sent to any outside service. It has not been reviewed by practicing astrologers. It does not predict death, diagnose illness or give financial advice."),
-      el("div", { class: "card", style: "margin-top:1.25rem" },
+        el("span", { class: "muted small", text: "Plain answers from your own chart." })),
+      el("div", { class: "card" },
         el("div", { id: "chat-log", class: "chat-log", "aria-live": "polite" },
           state.chat.length ? state.chat.map(function (m) {
             if (m.role === "user") return el("div", { class: "msg user", text: m.text });
             if (m.error) return el("div", { class: "msg bot" }, el("div", { class: "notice error", text: m.error }));
             return answerNode(m.answer);
-          }) : el("p", { class: "muted", text: "Ask a question, or pick one below to begin." })),
+          }) : el("p", { class: "muted", text: "Ask anything about your chart, or pick a question below to begin." })),
         el("div", { class: "chips", style: "margin:1rem 0" }, chips.map(function (c) {
           return el("button", { class: "chip", type: "button", text: c, onclick: function () { sendQuestion(c); } });
         })),
-        el("div", { class: "field", style: "margin-bottom:.75rem" }, depth),
-        form)
+        form),
+      el("p", { class: "small muted", style: "margin-top:1rem", text: "Answers are written from your calculated chart using traditional rules, for learning and reflection. This beta has not been reviewed by practicing astrologers. It does not predict death, diagnose illness or give financial advice. Your questions are not saved." })
     ];
   }
 
@@ -892,6 +928,21 @@
     ];
   }
 
+  function viewPrivacy() {
+    function sec(h, ps) { return el("div", { class: "card" }, el("h3", { text: h }), ps.map(function (t) { return el("p", { class: "small", text: t }); })); }
+    return el("div", { class: "narrow" },
+      el("h2", { text: "Privacy and terms" }),
+      sec("What you enter", ["You enter a date, a time and a place of birth. That is all this application asks for. It does not ask for your name, email or phone number, and there are no accounts."]),
+      sec("Where it is kept", ["Your birth details are saved only in your own browser on your own device, so the chart opens again next time. You can remove them at any time under Settings, Delete my birth details.",
+        "To calculate a chart or answer a question, your browser sends those details to this site's server. The server calculates the result, sends it back and keeps nothing. It has no database of users or charts.",
+        "Questions you ask and the answers are not saved. They disappear when you close the page."]),
+      sec("What is not done", ["No advertising, no tracking, no analytics and no cookies.", "No AI service or other outside company receives your details.", "The hosting provider may keep ordinary technical logs such as time and address of requests, as all web hosts do. Birth details are not written to this application's logs."]),
+      sec("What this application is", ["Jyotisha is an educational tool. Astrology is a traditional system of interpretation and is not scientifically established. Nothing here is a prediction, a guarantee, or medical, financial, legal or other professional advice. Do not make important decisions on the basis of a reading.",
+        "The calculations are tested against independent references. The readings come from a rule based engine and have not been reviewed by practicing astrologers.",
+        "The software is open source under the GNU Affero General Public License version 3 and comes with no warranty."]),
+      el("div", { class: "actions" }, el("button", { class: "btn quiet", type: "button", text: "Back", onclick: function () { state.record && state.confirmed ? go("app") : go("landing"); } })));
+  }
+
   function viewApp() {
     var rec = state.record;
     if (!rec) return viewLanding();
@@ -907,7 +958,8 @@
   function render() {
     renderNav();
     app.textContent = "";
-    var view = state.view === "form" ? viewForm()
+    var view = state.view === "privacy" ? viewPrivacy()
+      : state.view === "form" ? viewForm()
       : state.view === "confirm" ? viewConfirm()
       : state.view === "app" ? viewApp()
       : viewLanding();
@@ -916,6 +968,7 @@
 
   /* ---------- start ---------- */
 
+  document.getElementById("privacy-link").addEventListener("click", function () { go("privacy"); });
   document.getElementById("brand").addEventListener("click", function () {
     state.record && state.confirmed ? go("app", "dashboard") : go("landing");
   });

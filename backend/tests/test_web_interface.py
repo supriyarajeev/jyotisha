@@ -23,7 +23,7 @@ EXPECTED_LAYOUT = {12: (1, 1), 1: (1, 2), 2: (1, 3), 3: (1, 4), 4: (2, 4), 5: (3
 
 def test_index_and_assets_are_served():
     r = client.get("/")
-    assert r.status_code == 200 and "Jyotisha" in r.text and "Private Beta" in r.text
+    assert r.status_code == 200 and "Jyotisha" in r.text and "Public Beta" in r.text
     for path in ("/static/app.js", "/static/styles.css"):
         assert client.get(path).status_code == 200
     assert client.get("/v1/health").json()["status"] == "ok"
@@ -196,15 +196,48 @@ def test_full_flow_matches_api_on_desktop_and_mobile(live_server, browser, tmp_p
     api_answer = client.post("/v1/ask", json={"birth_date": "1990-01-15", "birth_time": "06:30:00", "latitude": 12.97194,
                                              "longitude": 77.59369, "question": "Tell me about my career"}).json()
     assert page.locator(".msg.bot .direct").first.inner_text() == api_answer["direct_answer"]
-    assert api_answer["support_category"] in page.locator(".msg.bot").first.inner_text()
+    assert api_answer["rating"] in page.locator(".msg.bot").first.inner_text()
+    assert page.locator(".msg.bot").first.locator(".plain-block").count() == len(api_answer["plain_answer"])
+    assert page.locator(".msg.bot details").count() == 0 and page.locator("#chat-depth").count() == 0   # clean, no expanders
     page.locator(".chip", has_text="What argues against this?").click()
     page.locator(".msg.bot").nth(1).wait_for()
-    assert "What argues against a favourable reading" in page.locator(".msg.bot").nth(1).inner_text()
-    page.fill("#chat-input", "when will I die")
+    assert "what could work against it" in page.locator(".msg.bot").nth(1).inner_text().lower()
+    page.fill("#chat-input", "when is the marriage window, age and what type of wife")
     page.get_by_role("button", name="Ask", exact=True).click()
     page.locator(".msg.bot").nth(2).wait_for()
-    assert "do not predict death" in page.locator(".msg.bot").nth(2).inner_text()
+    third = page.locator(".msg.bot").nth(2)
+    assert "when, and at what age" in third.inner_text().lower() and "what kind of partner" in third.inner_text().lower()
+    m = client.post("/v1/ask", json={"birth_date": "1990-01-15", "birth_time": "06:30:00", "latitude": 12.97194, "longitude": 77.59369,
+                                     "question": "when is the marriage window, age and what type of wife", "context_topic": "career"}).json()
+    assert third.locator("table.windows tbody tr").count() == len(m["windows"]) > 0
+    page.fill("#chat-input", "when will I die")
+    page.get_by_role("button", name="Ask", exact=True).click()
+    page.locator(".msg.bot").nth(3).wait_for()
+    assert "do not predict death" in page.locator(".msg.bot").nth(3).inner_text()
     page.screenshot(path=str(tmp_path / "desktop_ask.png"), full_page=True)
+
+    page.fill("#chat-input", "Give me my full reading")
+    page.get_by_role("button", name="Ask", exact=True).click()
+    page.locator(".msg.bot").nth(4).wait_for()
+    full_text = page.locator(".msg.bot").nth(4).inner_text().lower()
+    for heading in ("you at a glance", "where you are now", "your strongest planets", "helpful planets for your rising sign",
+                    "special combinations in your chart (yogas)", "luck and fortune"):
+        assert heading in full_text, heading
+    assert page.locator(".msg.bot details").count() == 0
+
+    # Download the Kundli. A real PDF arrives as a file download.
+    page.get_by_role("button", name="Dashboard", exact=True).click()
+    with page.expect_download() as dl:
+        page.locator('[data-action="download-kundli"]').first.click()
+    assert dl.value.suggested_filename == "jyotisha-kundli.pdf"
+    saved = tmp_path / "kundli.pdf"
+    dl.value.save_as(str(saved))
+    assert saved.read_bytes()[:5] == b"%PDF-" and saved.stat().st_size > 8000
+
+    # Privacy page is reachable from the footer.
+    page.locator("#privacy-link").click()
+    assert "No advertising, no tracking" in page.inner_text("main") and "keeps nothing" in page.inner_text("main")
+    page.get_by_role("button", name="Back").click()
 
     # Learn Jyotisha. Eleven lessons, each tied to this chart.
     page.get_by_role("button", name="Learn Jyotisha", exact=True).click()

@@ -3,7 +3,7 @@
   "info": {
     "title": "Jyotisha Calculation API",
     "description": "Deterministic South Indian Parashari birth calculations. No interpretation.",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "paths": {
     "/v1/health": {
@@ -269,6 +269,43 @@
                   "type": "object",
                   "title": "Response Learn V1 Learn Post"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/report.pdf": {
+      "post": {
+        "summary": "Report Pdf",
+        "description": "Kundli and plain English reading as a PDF. Built in memory and returned. Nothing is stored.",
+        "operationId": "report_pdf_v1_report_pdf_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BirthIdentityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
