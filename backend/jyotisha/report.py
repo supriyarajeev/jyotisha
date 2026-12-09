@@ -151,7 +151,7 @@ def build_pdf(bundle: dict, now: datetime) -> bytes:
         canvas.saveState()
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(colors.HexColor("#6b6f85"))
-        canvas.drawCentredString(A4[0] / 2, 8 * mm, f"My Janma Patrika  |  Educational Jyotisha application  |  Page {doc_.page}")
+        canvas.drawCentredString(A4[0] / 2, 8 * mm, f"My Janma Patrika  |  Educational Jyotisha application  |  Developed by Supriya Rajeev  |  Page {doc_.page}")
         canvas.restoreState()
 
     doc.build(story, onFirstPage=footer, onLaterPages=footer)

@@ -47,10 +47,30 @@ def _associated(a: dict, b: dict) -> Optional[str]:
     return None
 
 
+def _weakness(c: dict, names) -> str:
+    """Conditions that tradition reads as reducing a yoga. They never cancel it here. They are stated beside it."""
+    p, lagna_lord, notes = c["planets"], c["lagna"]["lord"], []
+    for n in names:
+        e, why = p[n], []
+        if e["dignity"]["status"] == "debilitated":
+            why.append("debilitated")
+        if e.get("combust", {}).get("is_combust"):
+            why.append("combust")
+        if e["house"] in DUSTHANAS:
+            why.append(f"placed in house {e['house']}, a house of difficulty")
+        bad = [h for h in e.get("owns_houses", ()) if h in DUSTHANAS]
+        if bad and n != lagna_lord:
+            why.append(f"also lord of house {', '.join(map(str, bad))}")
+        if why:
+            notes.append(f"{n} is {', '.join(why)}")
+    return (" Weakening factors. " + ". ".join(notes) + ". Tradition reads these as reducing the result.") if notes else ""
+
+
 def _gajakesari(c):
     p = c["planets"]
     if _kendra_from(p["Jupiter"]["house"], p["Moon"]["house"]):
-        return {"facts": f"Jupiter is in house {p['Jupiter']['house']} and the Moon in house {p['Moon']['house']}, a kendra apart."}
+        return {"facts": f"Jupiter is in house {p['Jupiter']['house']} and the Moon in house {p['Moon']['house']}, a kendra apart."
+                         + _weakness(c, ("Jupiter", "Moon"))}
 
 
 def _budhaditya(c):
@@ -70,13 +90,14 @@ def _mahapurusha(planet: str):
     def check(c):
         e = c["planets"][planet]
         if e["house"] in KENDRAS and e["dignity"]["status"] in ("own sign", "exalted", "moolatrikona"):
-            return {"facts": f"{planet} is {e['dignity']['status']} in {e['sign']}, in house {e['house']}, a kendra from the Lagna."}
+            note = f" {planet} is combust here, which tradition treats as weakening." if e.get("combust", {}).get("is_combust") else ""
+            return {"facts": f"{planet} is {e['dignity']['status']} in {e['sign']}, in house {e['house']}, a kendra from the Lagna.{note}"}
     return check
 
 
 def _raja(c):
     p = c["planets"]
-    found = []
+    found, involved = [], []
     names = list(PLANETS)
     for i, a in enumerate(names):
         for b in names[i + 1:]:
@@ -88,14 +109,16 @@ def _raja(c):
                 continue
             how = _associated(p[a], p[b])
             if how:
+                involved += [a, b]
                 found.append(f"{a} (lord of {', '.join(map(str, p[a]['owns_houses']))}) and {b} "
                              f"(lord of {', '.join(map(str, p[b]['owns_houses']))}) are linked by {how}")
     for n in PLANETS:
         if "yogakaraka" in p[n]["roles"]:
             found.append(f"{n} alone rules a kendra and a trikona (houses {', '.join(map(str, p[n]['owns_houses']))}), "
                          f"which makes it the yogakaraka for this Lagna")
+            involved.append(n)
     if found:
-        return {"facts": ". ".join(found) + "."}
+        return {"facts": ". ".join(found) + "." + _weakness(c, sorted(set(involved), key=PLANETS.index))}
 
 
 def _dhana(c):
@@ -106,7 +129,7 @@ def _dhana(c):
         hs = [h for h in p[n]["owns_houses"] if h in wealth]
         if hs:
             lords[n] = hs
-    found = []
+    found, involved = [], []
     names = sorted(lords)
     for i, a in enumerate(names):
         for b in names[i + 1:]:
@@ -114,9 +137,10 @@ def _dhana(c):
                 continue
             how = _associated(p[a], p[b])
             if how:
+                involved += [a, b]
                 found.append(f"{a} (lord of {', '.join(map(str, lords[a]))}) and {b} (lord of {', '.join(map(str, lords[b]))}) are linked by {how}")
     if found:
-        return {"facts": ". ".join(found) + "."}
+        return {"facts": ". ".join(found) + "." + _weakness(c, sorted(set(involved), key=PLANETS.index))}
 
 
 def _viparita(c):
@@ -126,7 +150,8 @@ def _viparita(c):
         lord = h[str(house)]["lord"]
         placed = p[lord]["house"]
         if placed in DUSTHANAS:
-            found.append(f"The lord of house {house}, {lord}, sits in house {placed} ({label})")
+            same = " This planet is also the Lagna lord, and tradition reads a Lagna lord in a house of difficulty as a strain, so the two readings pull against each other." if lord == c["lagna"]["lord"] else ""
+            found.append(f"The lord of house {house}, {lord}, sits in house {placed} ({label}).{same}".rstrip("."))
     if found:
         return {"facts": ". ".join(found) + "."}
 

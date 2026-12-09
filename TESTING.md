@@ -9,7 +9,7 @@ cd backend
 python -m pytest -q
 ```
 
-## 2. Current result (version 0.4.0)
+## 2. Current result (version 0.5.0)
 
 | Suite | Tests | Passed | Skipped |
 |---|---|---|---|
@@ -23,15 +23,25 @@ python -m pytest -q
 | `test_consult.py` | 47 | 47 | 0 |
 | `test_reference_pyjhora.py` | 4 | 4 | 0 |
 | `test_web_interface.py` | 6 | 6 | 0 |
-| `test_privacy.py` | 7 | 7 | 0 |
-| Total | 686 | 685 | 1 |
+| `test_privacy.py` | 8 | 8 | 0 |
+| `test_regression_api.py` | 91 | 91 | 0 |
+| `test_regression_browser.py` | 21 | 21 | 0 |
+| `test_fixture_chennai.py` | 10 | 10 | 0 |
+| Total | 809 | 808 | 1 |
 
 The 1 skipped test is the golden chart comparison, which waits for human entered reference charts (section 5).
 
-Two optional tools widen the run. Without them the totals read 679 passed, 4 skipped.
+The last three suites were added in the December 2026 audit. `docs/END_TO_END_TEST_REPORT.md` lists them test by test and is generated from a real run.
 
-1. Playwright with Chrome runs the 2 browser tests. `pip install playwright`.
-2. PyJHora runs the 4 reference tests. `pip install --no-deps PyJHora`, then `pip install geocoder geopy pytz python-dateutil numpy pandas`.
+    cd backend
+    python -m pytest --junitxml=/tmp/junit.xml
+    python tools/make_test_report.py /tmp/junit.xml
+
+Optional tools widen the run. Tests that need a missing tool are skipped, never passed.
+
+1. Playwright with Chrome runs the 23 browser tests. `pip install playwright`.
+2. PyJHora runs the 4 reference tests and 1 fixture test. `pip install --no-deps PyJHora`, then `pip install geocoder geopy pytz python-dateutil numpy pandas`.
+3. PyMeeus runs the independent astronomy tests. It is in `requirements.txt`.
 
 ## 3. What each suite proves
 
@@ -69,7 +79,7 @@ The owner also checked one Kundli by hand against a known horoscope and confirme
 
 1. Agreement with the Jagannatha Hora program and Drik Panchang on full charts entered by a person. The PyJHora comparison is strong evidence for the calculation layer, but it is a library, not the reference program an astrologer uses.
 2. Agreement with the Rashtriya Panchang.
-3. Behavior for dates before 1200 or after 2399.
+3. Dates before 1201 or after 2399 are rejected with a clear message. See tests REG 006 and REG 007.
 4. Geocoding of places with population under 15000.
 5. That any reading matches what a practicing astrologer would say. No expert has reviewed one.
 6. That any rule matches its classical source. No verse has been checked.

@@ -1,6 +1,6 @@
 # My Janma Patrika
 
-Calculation first South Indian Parashari Jyotisha platform. Version 0.4.0. Birth chart calculation, 13 divisional charts, Vimshottari Dasha to three levels, chart facts and yogas, transits, a rule based question and answer screen, and lessons, all in a web interface.
+Calculation first South Indian Parashari Jyotisha platform. Version 0.5.0. Birth chart calculation, 13 divisional charts, Vimshottari Dasha to three levels, chart facts and yogas, transits, a rule based question and answer screen, and lessons, all in a web interface.
 
 Readings come from a deterministic rule engine. No AI model is used and no data leaves the machine. No rule has a verified classical citation yet and no astrologer has reviewed the readings.
 
@@ -18,6 +18,11 @@ Licensed under the GNU Affero General Public License version 3. See `LICENSE` an
 | `DEPLOYMENT.md` | Putting it online and operating it |
 | `PRIVACY.md` | What data is handled and where |
 | `USER_GUIDE.md` | How to use the application |
+| `docs/REGRESSION_AUDIT.md` | The December 2026 audit. Baseline, defects, changes, rule audit, performance and security |
+| `docs/END_TO_END_TEST_REPORT.md` | Every test with its result |
+| `docs/ASTRONOMICAL_VALIDATION.md` | Independent check of one fixed chart, number by number |
+| `docs/UX_AUDIT.md` | Interface review at three screen sizes |
+| `docs/KNOWN_ISSUES.md` | What remains open |
 
 ## Run locally
 
@@ -96,7 +101,7 @@ Real birth details do not belong in this repository. The golden chart file shoul
 
 1. Place search covers cities above 15000 population. Smaller places need latitude and longitude.
 2. Before 1970 the time zone history is reliable only for each zone's reference city. The engine warns on every such chart.
-3. Bundled ephemeris files cover years 1200 to 2399.
+3. Birth years 1201 to 2399 are supported. The bundled ephemeris files begin on 8 January 1200, so 1200 is excluded to keep whole years.
 4. No hand entered golden chart comparison has been run yet. See `TESTING.md` section 5.
 4a. Readings are rule based counts of supporting and opposing factors. They do not weigh factors the way an experienced astrologer does.
 5. Structural tables (sign lords, Nakshatra lords) have no verified verse level source record yet.

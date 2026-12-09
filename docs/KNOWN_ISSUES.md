@@ -1,0 +1,56 @@
+# Known issues and limits
+
+Audit date 9 December 2026. Branch `audit-improvements`. These items are open after the audit. None affects a calculated chart value. Ranked by importance.
+
+## 1. Open items
+
+| ID | Priority | Area | Issue | Effect | Suggested next step |
+|---|---|---|---|---|---|
+| K 01 | High | Interpretation | 0 of 15 rules has been checked against a classical text by a reviewer, and no practicing astrologer has reviewed any reading | Readings follow commonly taught rules and are labelled unverified. The product must not be described as expert verified | Engage a practicing South Indian astrologer to review the 15 rules and a sample of readings. Record edition, chapter and verse for each rule in `ASTROLOGY_RULES.md` |
+| K 02 | High | Validation | The hand entered reference set is empty, so 1 test is skipped. Jagannatha Hora itself was not run | Comparison rests on PyMeeus and PyJHora. Both are sound, and a second Jyotisha program would add assurance | Enter 20 to 50 charts from Jagannatha Hora on a Windows computer into `backend/tests/golden/reference_charts.csv`. Use invented births only |
+| K 03 | Medium | Interpretation | Yogas are present or absent, with no grading of strength. Cancellation rules such as Neecha Bhanga are not implemented. Raja Yoga and Budhaditya fire in a large share of charts. Dhana Yoga does not count the Lagna lord. Shadbala and Ashtakavarga are not implemented | A reading can list a yoga that an astrologer would call weak. Weakening factors are now stated beside it, which reduces the risk | Add strength grading after K 01, so the grading itself is reviewed |
+| K 04 | Medium | Hosting | On Render's free plan the first visit after about 15 minutes of quiet waits up to about a minute on a blank tab | First impression for a new visitor arriving by a shared link | Either move to a paid plan, priced on the Render website, or keep the service awake with a free uptime monitor that requests `/v1/health` every 10 minutes |
+| K 05 | Medium | Deployment | The exact commit running on Render was inferred from the live page, not read from Render. Render may show an older repository name after two renames | Low risk, since GitHub forwards old names | In Render open the service, then Settings. Confirm the repository reads `supriyarajeev/my-janma-patrika` and note the deployed commit |
+| K 06 | Medium | Abuse protection | The rate limiter lives in the memory of one process and identifies a client by network address. It resets on restart. Visitors behind one shared address share one allowance | Enough for a beta. A determined sender could still load the service | Put the site behind a free CDN tier with its own rate limiting when traffic grows |
+| K 07 | Medium | Licensing | The source code link was removed from the site at the owner's request. The engine uses the Swiss Ephemeris under the GNU Affero General Public License version 3. That licence asks an operator of a network service to offer its users the source code | A licence compliance question, not a technical one | Either restore a small link, for example on the Privacy and terms page, or buy the Swiss Ephemeris Professional Licence from Astrodienst, which removes the obligation. The repository itself remains public either way. This is not legal advice |
+| K 08 | Low | Interface | Three small items. The Kundli tab is about 6000 px tall on a phone. The scrolling navigation row has no hint that it scrolls. Chart centre text is about 8 px tall when the chart is 315 px wide | Cosmetic | Collapse the position list on phones, add an edge fade to the navigation, trim the centre text to 6 lines on small charts |
+| K 09 | Low | Dasha | Dasha dates depend on the Moon's position to the arcsecond and on the length of year chosen. This product uses 365.25 days. Other programs use other lengths and can differ by days | Dates can differ from another program by up to about 5 days over a lifetime | Documented in `CALCULATION_CONVENTIONS.md`. A setting for year length could be added |
+| K 10 | Low | Time zones | Before 1970 the time zone database is reliable only for the main city of each zone. Local practice in a smaller town may have differed | A wrong offset moves the Lagna | The application already warns on every pre 1970 birth and shows the offset used |
+| K 11 | Low | Testing | Browser tests ran in Chrome only. Safari and Firefox were not available in the audit environment. No screen reader walk through and no measured colour contrast | Unknown behaviour on Safari, the default on iPhone | Open the site once on an iPhone and on Firefox. Chart scaling uses container units, supported since Safari 16 and Firefox 110. Older browsers fall back to the previous sizes |
+| K 12 | Low | Error handling | The PDF download is not retried automatically. It shows an error and the button can be pressed again | One extra tap after a cold start | Route the download through the same retry helper |
+| K 13 | Low | Feedback | "Send feedback" in Settings opens the public GitHub issues page, which needs a GitHub account and shows the repository | Most visitors cannot use it | Replace with an email address or a form chosen by the owner |
+| K 14 | Low | API | The depth value `technical` is accepted as an alias of `detailed` and is not listed in `/v1/topics` | None for visitors | Remove the alias in a later version |
+| K 15 | Low | Date range | Births in 1200 and earlier, or 2400 and later, are refused | None in practice | None |
+
+## 2. Tests that could not be run
+
+Reported as Blocked in `END_TO_END_TEST_REPORT.md`. None is counted as passed.
+
+| ID | Test | Why blocked | Who can run it |
+|---|---|---|---|
+| B 01 | Comparison with Jagannatha Hora | Windows desktop program, not available | Owner, on a Windows computer |
+| B 02 | Cold start time on the live site | The audit environment can fetch the live page but cannot time it or reach its health address | Owner. Visit after 20 minutes of quiet and time the wait |
+| B 03 | Response times and rate limiting on the live site | Same | Owner or a load testing service |
+| B 04 | Exact commit deployed on Render | Render dashboard not reachable | Owner |
+| B 05 | Safari and Firefox | Browsers not installed | Owner |
+| B 06 | Hand entered reference charts | File is empty. Appears as the 1 skipped test | Owner, see K 02 |
+
+## 3. Limits by design
+
+These are deliberate and are stated to visitors.
+
+1. Astrology is a traditional system of interpretation and is not scientifically established prediction. The validation in this repository concerns astronomy and arithmetic only.
+2. The product declines questions about death, length of life, gemstones, remedies, mantras, lucky numbers and chart matching.
+3. Nothing is stored. A visitor who clears their browser must enter their details again.
+4. There are no accounts, so there is no saved history of questions.
+5. The readings are generated by fixed rules. No AI model is involved at any point.
+
+## 4. Review before going live
+
+This branch has not been deployed. Before merging to `main`.
+
+1. Read `REGRESSION_AUDIT.md` section 2 and confirm each fix is wanted.
+2. Decide K 07.
+3. Run the site locally and look at the new landing page on a phone.
+4. Merge. Render deploys `main` automatically within about 10 minutes.
+5. After deployment, confirm `/v1/health` reports `ok` and create one chart.

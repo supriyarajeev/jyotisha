@@ -39,7 +39,7 @@ jyotisha/
   backend/
     jyotisha/        config, zodiac, timeres, geocoding, birth, api, cli
       ephemeris/     base (interface), swiss (adapter)
-    ephe/            Swiss Ephemeris data files, years 1200 to 2399
+    ephe/            Swiss Ephemeris data files, 8 January 1200 to early 2400. Birth years 1201 to 2399 are accepted
     tests/           4 suites plus golden/reference_charts.csv
   db/schema.sql
   docs/              ARCHITECTURE, MASTER_BUILD_PROMPT, openapi.json

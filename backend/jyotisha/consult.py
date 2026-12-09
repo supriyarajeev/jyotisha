@@ -580,6 +580,15 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
 
     if focus == "against":
         plain = [{"heading": "What could work against it", "points": _distinct(r["opposing"], 8) or ["Nothing in the rule library counts against this area in the chart."]}] + [p for p in plain if p["heading"] != "What to watch"]
+        n_op = len(_distinct(r["opposing"], 8))
+        direct = (f"{n_op} thing{'s' if n_op != 1 else ''} in your chart count{'' if n_op != 1 else 's'} against {label.lower()}. {'They are' if n_op != 1 else 'It is'} listed first, followed by what helps."
+                  if n_op else f"Nothing in the rule library counts against {label.lower()} in your chart.")
+    if focus == "rules":
+        named = [f"{x['name']}. {R.YOGA_PLAIN.get(x['rule_id'], x['traditional_result'])} In your chart. {x['chart_facts']}" for x in r["rules"]]
+        basis = [f"The reading weighs {len(r['supporting'])} sign{'s' if len(r['supporting']) != 1 else ''} in favour against {len(r['opposing'])} that count against. That balance gives the rating {RATING.get(r['category'], r['category'])}."]
+        plain = [{"heading": "What this reading is based on", "points": basis + (named or ["No named combination applies to this area in your chart. The reading rests on where the planets tied to this area sit and how strong they are."])
+                  + ["These are commonly taught traditional rules. None has yet been checked against a classical text by a reviewer, so no verse is quoted."]}] + plain
+        direct = f"Here is what the reading of {label.lower()} rests on. The overall rating stays {str(RATING.get(r['category'], r['category'])).lower()}."
 
     limits = list(LIMITS)
     if key == "health":
@@ -745,6 +754,10 @@ def _yoga_answer(bundle: dict) -> dict:
                               else f"None of the {sum(1 for _ in _yoga_names())} special combinations this app checks for is fully formed in your chart. That is common and is not a bad sign."),
             "sections": [{"title": r["name"], "items": [f"Condition. {r['condition']}", f"In this chart. {r['chart_facts']}", f"Traditional reading. {r['traditional_result']}", f"Source status. {r['verification_status']}. {r['source_note']}"]} for r in rs]
             + [{"title": "Note", "items": ["A yoga is declared only when every required condition is satisfied. The library is small and does not cover every classical yoga."]}],
+            "tables": ([{"title": "Why each one applies to your chart",
+                         "columns": ["Combination", "What it needs", "What your chart has"],
+                         "rows": [[r["name"], r["condition"], r["chart_facts"]] for r in rs],
+                         "note": "Each combination is listed only when every condition in the middle column is met. These are commonly taught rules. They have not yet been checked against a classical text by a reviewer."}] if rs else []),
             "evidence": [], "rules": rs, "limitations": LIMITS, "suggested_followups": ["Tell me about my career", "What is my current Dasha?"]}
 
 
@@ -931,7 +944,7 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
             ans = _planet_answer(bundle, planet, depth, now)
         elif re.search(r"dasha|dasa|mahadasha|antardasha|sudasha|period|bhukti|running", q):
             ans = _dasha_answer(bundle, now)
-        elif context_topic in AREAS and (focus != "all" or wants_time or depth in ("teach", "simple") or re.search(r" why | more | explain | detail|what kind|what type|which field|suit", q)):
+        elif context_topic in AREAS and (focus != "all" or wants_time or depth == "teach" or re.search(r" why | more | explain | detail|what kind|what type|which field|suit| this | that | it |elaborate|go on|continue", q)):
             ans = _area_answer(bundle, context_topic, "expert" if re.search(r" more | detail", q) else depth, focus, now, q)
         elif context_topic and context_topic.startswith("planet:") and re.search(r" why | more | explain | when ", q):
             ans = _planet_answer(bundle, context_topic.split(":", 1)[1], depth, now)

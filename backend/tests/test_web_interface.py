@@ -56,39 +56,8 @@ def test_prefix_search_for_type_ahead():
     assert client.get("/v1/locations/search", params={"q": "x" * 81}).status_code == 422
 
 
-@pytest.fixture(scope="module")
-def live_server():
-    uvicorn = pytest.importorskip("uvicorn")
-    sock = socket.socket(); sock.bind(("127.0.0.1", 0)); port = sock.getsockname()[1]; sock.close()
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    for _ in range(100):
-        if server.started:
-            break
-        _time.sleep(0.05)
-    yield f"http://127.0.0.1:{port}"
-    server.should_exit = True
-    thread.join(timeout=5)
-
-
-@pytest.fixture(scope="module")
-def browser():
-    sync_api = pytest.importorskip("playwright.sync_api")
-    with sync_api.sync_playwright() as pw:
-        try:
-            b = pw.chromium.launch(channel="chrome")
-        except Exception:
-            try:
-                b = pw.chromium.launch()
-            except Exception as exc:          # no browser installed on this machine
-                pytest.skip(f"No browser available for the interface test ({exc.__class__.__name__})")
-        yield b
-        b.close()
-
-
 def _fill_and_submit(page, date, hhmm, typed, pick):
-    page.get_by_role("button", name="Create my birth chart").click()
+    page.get_by_role("button", name="Create my birth chart").first.click()
     page.fill("#bdate", date)
     page.fill("#bplace", typed)
     page.locator(".suggestions button", has_text=pick).first.click()
@@ -107,7 +76,7 @@ def test_full_flow_matches_api_on_desktop_and_mobile(live_server, browser, tmp_p
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.goto(live_server)
-    assert page.get_by_role("heading", name="Understand your chart. Explore your journey.").is_visible()
+    assert page.get_by_role("heading", name="Your birth chart, explained in plain English").is_visible()
     assert page.locator("#main-nav").is_hidden()
 
     _fill_and_submit(page, "1990-01-15", "06:30", "Beng", "Bengaluru")
@@ -277,7 +246,7 @@ def test_full_flow_matches_api_on_desktop_and_mobile(live_server, browser, tmp_p
 
     # Delete removes the stored details.
     page.get_by_role("button", name="Delete my birth details").click()
-    page.get_by_role("heading", name="Understand your chart. Explore your journey.").wait_for()
+    page.get_by_role("heading", name="Your birth chart, explained in plain English").wait_for()
     assert page.evaluate("window.localStorage.getItem('jyotisha.profile.v1')") is None
     assert errors == []
     ctx.close()

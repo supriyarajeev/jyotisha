@@ -36,7 +36,9 @@
     lessons: null,
     signNames: null,
     confirmed: false,
-    selected: "Moon"
+    selected: "Moon",
+    sample: null,
+    startError: null
   };
 
   var app = document.getElementById("app");
@@ -66,15 +68,39 @@
     node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
   }
 
-  function api(path, options) {
+  /* Requests. The free host puts the engine to sleep when idle, and the first request afterwards
+     can take up to a minute. So a request that fails to connect, or meets a gateway error, is
+     tried again a few times, and a notice explains the wait. Every request is a pure calculation,
+     so repeating one is safe. */
+  var pending = 0, slowTimer = null, slowNote = document.getElementById("slow-note");
+  function begin() {
+    pending++;
+    if (!slowTimer) slowTimer = window.setTimeout(function () {
+      if (pending > 0 && slowNote) {
+        slowNote.textContent = "Waking up the calculation engine. After a quiet spell the first request can take up to a minute. Please keep this page open.";
+        slowNote.hidden = false;
+      }
+    }, 4000);
+  }
+  function finish() {
+    pending = Math.max(0, pending - 1);
+    if (pending === 0) { window.clearTimeout(slowTimer); slowTimer = null; if (slowNote) slowNote.hidden = true; }
+  }
+  var RETRY_WAIT = [2500, 6000, 12000];
+  function wait(ms) { return new Promise(function (resolve) { window.setTimeout(resolve, ms); }); }
+  function attempt(path, options, n) {
     return fetch(path, options).then(function (res) {
       return res.json().catch(function () { return null; }).then(function (body) {
         if (!res.ok) {
           var detail = body && body.detail;
+          if (!detail && (res.status === 502 || res.status === 503 || res.status === 504) && n < RETRY_WAIT.length) {
+            return wait(RETRY_WAIT[n]).then(function () { return attempt(path, options, n + 1); });
+          }
           var err = new Error(
             (detail && detail.message) ||
             (Array.isArray(detail) && detail[0] && detail[0].msg) ||
-            "The calculation service returned an error (" + res.status + ")."
+            (res.status === 429 ? "Too many requests in a short time. Please wait a minute and try again."
+              : "The calculation service returned an error (" + res.status + "). Please try again.")
           );
           err.status = res.status;
           err.detail = detail;
@@ -83,8 +109,13 @@
         return body;
       });
     }, function () {
-      throw new Error("Could not reach the calculation service. Check that it is running, then try again.");
+      if (n < RETRY_WAIT.length) return wait(RETRY_WAIT[n]).then(function () { return attempt(path, options, n + 1); });
+      throw new Error("Could not reach the calculation service. Please check your internet connection and try again.");
     });
+  }
+  function api(path, options) {
+    begin();
+    return attempt(path, options, 0).then(function (v) { finish(); return v; }, function (e) { finish(); throw e; });
   }
 
   function loadSaved() {
@@ -133,9 +164,20 @@
     return names;
   }
 
+  /* Optional visit counting. Runs only when the operator has switched it on. Sends a fixed
+     page or event name and nothing else. Birth details, charts and questions are never sent. */
+  var COUNTING = !!document.querySelector('meta[name="visit-counter"]');
+  function track(name, isEvent) {
+    try {
+      if (!COUNTING || !window.goatcounter || !window.goatcounter.count) return;
+      window.goatcounter.count({ path: name, title: "My Janma Patrika", referrer: "", event: !!isEvent });
+    } catch (e) { /* counting must never break the page */ }
+  }
+
   function go(view, tab) {
     state.view = view;
     if (tab) state.tab = tab;
+    track("/" + view + (view === "app" ? "/" + state.tab : ""));
     render();
     window.scrollTo(0, 0);
     app.focus({ preventScroll: true });
@@ -162,6 +204,7 @@
       state.bundle = bundle;
       state.record = bundle.record;
       state.lessons = null;
+      track("chart-created", true);
       return bundle.record;
     });
   }
@@ -196,39 +239,92 @@
 
   /* ---------- views ---------- */
 
+  var LIFE_AREAS = ["Health", "Wealth", "Career", "Education", "Higher studies", "Fortune and luck", "Effort and courage",
+    "Love", "Marriage", "Friends", "Parents", "Children", "Home", "Struggles", "Travel abroad", "Spiritual life"];
+
   function viewLanding() {
     var saved = !!state.record;
+    function openChart() { saved ? go("app", "dashboard") : go("form"); }
+    function cta(cls) {
+      return el("button", { class: cls || "btn", type: "button", "data-action": "start",
+        text: saved ? "Open my birth chart" : "Create my birth chart", onclick: openChart });
+    }
+    function step(n, title, text) {
+      return el("li", { class: "step" }, el("span", { class: "step-n", "aria-hidden": "true", text: String(n) }),
+        el("div", null, el("h3", { text: title }), el("p", { text: text })));
+    }
+    var sampleSlot = el("div", { class: "kundli-wrap", id: "sample-chart" });
+    if (state.sample) {
+      sampleSlot.appendChild(kundli(state.sample.record, function () {}, 1, state.sample));
+    } else {
+      sampleSlot.appendChild(el("p", { class: "muted small", style: "text-align:center;padding:2rem 0", text: "Loading the sample chart" }));
+    }
     return [
+      state.startError ? el("div", { class: "notice error", role: "alert", style: "margin-bottom:1rem" },
+        el("span", { text: state.startError + " " }),
+        el("button", { class: "link-btn", type: "button", text: "Try again", onclick: function () { state.startError = null; openSaved(); } })) : null,
       el("section", { class: "hero" },
         el("div", { class: "eyebrow", text: "South Indian Vedic Astrology" }),
-        el("h1", { text: "Understand your chart. Explore your journey." }),
-        el("p", { class: "lead", text: "Discover your Vedic birth chart, planetary influences and the traditional timing of important life periods." }),
-        el("div", { class: "actions" },
-          el("button", { class: "btn", type: "button", text: saved ? "Open my birth chart" : "Create my birth chart",
-            onclick: function () { saved ? go("app", "dashboard") : go("form"); } }),
-          el("button", { class: "btn secondary", type: "button", text: "Explore My Janma Patrika",
-            onclick: function () { document.getElementById("explore").scrollIntoView({ behavior: "smooth" }); } })
+        el("h1", { text: "Your birth chart, explained in plain English" }),
+        el("p", { class: "lead", text: "Enter your date, place and time of birth. See your Rashi, Nakshatra, Kundli and Dasha periods, with readings for every area of life." }),
+        el("div", { class: "actions" }, cta(),
+          el("button", { class: "btn secondary", type: "button", text: "See a sample chart",
+            onclick: function () { document.getElementById("sample").scrollIntoView({ behavior: "smooth" }); } })
+        ),
+        el("ul", { class: "trust" },
+          el("li", { text: "Free" }), el("li", { text: "No sign up" }), el("li", { text: "Only 3 details needed" }), el("li", { text: "Nothing stored on our servers" }))
+      ),
+      el("section", { "aria-labelledby": "how-title" },
+        el("h2", { id: "how-title", class: "center-title", text: "How it works" }),
+        el("ol", { class: "steps" },
+          step(1, "Enter three details", "Your date, place and time of birth. Nothing else is asked for."),
+          step(2, "Check your birth star", "Confirm your Rashi, Nakshatra and Lagna against what your family already knows."),
+          step(3, "Explore your reading", "Open your Kundli, your Dasha periods and plain readings, or ask your own question.")
         )
       ),
-      el("section", { class: "grid two", id: "explore" },
+      el("section", { class: "grid two", id: "sample", style: "margin-top:2rem" },
+        el("div", { class: "card" },
+          el("h2", { text: "A sample chart" }),
+          sampleSlot,
+          el("p", { class: "muted small", style: "text-align:center;margin:.75rem 0 0",
+            text: (state.sample ? state.sample.label + ". " : "") + "An invented birth, calculated live by the same engine that will draw your chart. The shaded box is the Lagna." })
+        ),
+        el("div", { class: "card" },
+          el("h2", { text: "What you will get" }),
+          el("ul", { class: "ticks" },
+            el("li", { text: "Your Janma Rashi, Nakshatra, Pada and Lagna" }),
+            el("li", { text: "Your South Indian Kundli, with Navamsa and 11 more divisional charts" }),
+            el("li", { text: "Every planet's position in one clear table" }),
+            el("li", { text: "Your Mahadasha, Antardasha and Pratyantardasha dates" }),
+            el("li", { text: "Plain readings for 16 areas of life" }),
+            el("li", { text: "Answers to your own questions, drawn from your chart" }),
+            el("li", { text: "Your Kundli as a PDF to keep" })
+          ),
+          el("div", { class: "area-tags", "aria-label": "Areas of life covered" }, LIFE_AREAS.map(function (a) { return el("span", { text: a }); })),
+          el("div", { class: "actions" }, cta())
+        )
+      ),
+      el("section", { class: "grid two", id: "explore", style: "margin-top:1.25rem" },
         el("div", { class: "card" },
           el("h2", { text: "How this chart is calculated" }),
           el("ul", { class: "convention-list" },
             convRow("Tradition", "South Indian Parashari"),
             convRow("Zodiac", "Sidereal"),
             convRow("Ayanamsha", "Lahiri"),
+            convRow("Houses", "Whole sign from the Lagna"),
             convRow("Lunar mansions", "27 Nakshatras"),
-            convRow("Primary timing system", "Vimshottari Dasha")
+            convRow("Primary timing system", "Vimshottari Dasha"),
+            convRow("Astronomy", "Swiss Ephemeris")
           ),
-          el("p", { class: "muted small", text: "Every chart shows these settings, and Ayanamsha and node type can be changed." })
+          el("p", { class: "muted small", text: "Every chart shows these settings. Ayanamsha and node type can be changed in Settings." })
         ),
         el("div", { class: "card" },
-          el("h2", { text: "What you will see" }),
-          el("p", { text: "Enter a date, a place and a time of birth. The engine works out where the Sun, the Moon and the planets stood at that moment, and draws them in the traditional South Indian square chart." }),
-          el("p", { text: "You will see your Janma Rashi, Janma Nakshatra and Lagna, the divisional charts, your Vimshottari Dasha timeline, and you can ask questions about any area of life and see the reasoning behind each answer." }),
+          el("h2", { text: "What to expect" }),
+          el("p", { text: "The positions of the Sun, the Moon and the planets are astronomy. They are calculated precisely and tested against independent references." }),
+          el("p", { text: "The readings are traditional interpretation. They come from commonly taught rules, and each one shows what in the chart supports it and what counts against it." }),
           el("div", { class: "notice" },
             el("h3", { text: "An educational tool" }),
-            el("span", { text: "Astrology is a traditional system of interpretation. It is not scientifically established prediction. Readings here list the chart evidence for and against, and never guarantee an event." })
+            el("span", { text: "Astrology is a traditional system of interpretation. It is not scientifically established prediction. Readings here never guarantee an event, and have not yet been reviewed by practicing astrologers." })
           )
         )
       )
@@ -242,7 +338,9 @@
     var foldBox = el("div", { class: "field", hidden: true });
     var submit = el("button", { class: "btn", type: "submit" }, "Calculate my chart");
 
-    var dateInput = el("input", { type: "date", id: "bdate", required: true, value: f.birth_date, min: "1200-01-01", max: "2399-12-31",
+    var today = new Date(), pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    var todayIso = today.getFullYear() + "-" + pad(today.getMonth() + 1) + "-" + pad(today.getDate());
+    var dateInput = el("input", { type: "date", id: "bdate", required: true, value: f.birth_date, min: "1201-01-01", max: todayIso,
       onchange: function (e) { f.birth_date = e.target.value; f.fold = null; foldBox.hidden = true; } });
     var timeInput = el("input", { type: "time", id: "btime", required: true, step: "60", value: f.birth_time,
       onchange: function (e) { f.birth_time = e.target.value; f.fold = null; foldBox.hidden = true; } });
@@ -346,6 +444,9 @@
       e.preventDefault();
       errorBox.hidden = true;
       if (!f.birth_date) { showError("Please choose the date of birth."); dateInput.focus(); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f.birth_date)) { showError("Please enter the full date of birth, with a four digit year."); dateInput.focus(); return; }
+      if (f.birth_date > todayIso) { showError("The date of birth is in the future. Please check the date."); dateInput.focus(); return; }
+      if (f.birth_date < "1201-01-01") { showError("Dates from the year 1201 onward are supported. Please check the year of birth."); dateInput.focus(); return; }
       if (!f.place) { showError("Please choose the place of birth from the list."); return; }
       if (!f.birth_time) { showError("Please enter the time of birth."); timeInput.focus(); return; }
       submit.disabled = true;
@@ -383,7 +484,7 @@
 
     return el("div", { class: "narrow" },
       el("h2", { text: "Your birth details" }),
-      el("p", { class: "muted", text: "Three details are all the engine needs. You can correct them at any time." }),
+      el("p", { class: "muted", text: "Three details are all the engine needs. You can correct them at any time. No name, email or phone number is asked for." }),
       form
     );
   }
@@ -451,9 +552,10 @@
     );
   }
 
-  function kundli(rec, onSelect, vargaNum) {
+  function kundli(rec, onSelect, vargaNum, source) {
     var v = vargaNum || 1;
-    var varga = state.bundle.vargas[String(v)];
+    var bundle = source || state.bundle;
+    var varga = bundle.vargas[String(v)];
     var place = varga.placements;
     var byRashi = {};
     points(rec).forEach(function (p) { (byRashi[place[p.name]] = byRashi[place[p.name]] || []).push(p); });
@@ -475,7 +577,7 @@
       );
       grid.appendChild(cell);
     });
-    var b = rec.birth_identity, run = state.bundle.running, rt = rec.resolved_time;
+    var b = rec.birth_identity, run = bundle.running, rt = rec.resolved_time;
     var hm = /^(\d{2}):(\d{2})/.exec(rec.input.birth_time || "");
     var clock = hm ? ((+hm[1] % 12 === 0 ? 12 : +hm[1] % 12) + "." + hm[2] + (+hm[1] < 12 ? " am" : " pm")) : "";
     grid.appendChild(el("div", { class: "center" },
@@ -516,7 +618,7 @@
   function planetTable(rec) {
     var cols = ["Planet", "Sign", "Degree", "Nakshatra", "Pada", "Nakshatra lord", "House", "Motion", "Dignity", "Rules houses", "Notes"];
     var facts = state.bundle.analysis.planets;
-    return el("table", { class: "planets" },
+    return el("div", { class: "table-scroll" }, el("table", { class: "planets" },
       el("thead", null, el("tr", null, cols.map(function (c) { return el("th", { scope: "col", text: c }); }))),
       el("tbody", null, points(rec).map(function (p) {
         var motion = p.name === "Lagna" ? el("span", { class: "muted", text: "–" })
@@ -536,7 +638,7 @@
           el("td", { "data-label": "Notes", text: facts[p.name] ? planetNotes(facts[p.name]) : "\u2013" })
         );
       }))
-    );
+    ));
   }
 
   function planetNotes(f) {
@@ -582,10 +684,19 @@
     }));
   }
 
+  var EXPLORE = [["Full reading", "Give me my full reading"], ["Health", "Tell me about my health"],
+    ["Wealth", "How is my wealth and finances?"], ["Career", "Tell me about my career"], ["Education", "Tell me about my education"],
+    ["Love", "Tell me about love and relationships"], ["Marriage", "When is my marriage window and what kind of partner?"],
+    ["Children", "Tell me about children"], ["Parents", "Tell me about my parents"], ["Luck", "Tell me about my fortune and luck"],
+    ["Next 5 years", "What does the next five years look like?"]];
+
+  function askAbout(question) { go("app", "ask"); sendQuestion(question); }
+
   function tabDashboard(rec) {
     return [
       el("div", { class: "section-title" }, el("h2", { text: "Welcome" }),
         el("span", { class: "muted small", text: niceDate(rec.input.birth_date) + " · " + (rec.input.place_name || "") })),
+      el("div", { class: "kind-label", text: "Calculated from your birth details" }),
       el("div", { class: "card" }, identityTiles(rec)),
       el("div", { class: "grid two", style: "margin-top:1.25rem" },
         el("div", { class: "card" },
@@ -598,9 +709,17 @@
         ),
         el("div", null,
           runningCard(),
-          el("div", { class: "card" }, el("h3", { text: "Birth details" }), birthSummary(rec)),
-          el("div", { class: "card" }, el("h3", { text: "What is available in this beta" }), featureStatus())
+          el("div", { class: "card" }, el("h3", { text: "Birth details" }), birthSummary(rec))
         )
+      ),
+      el("div", { class: "kind-label interp", style: "margin-top:1.5rem", text: "Traditional interpretation" }),
+      el("div", { class: "card", id: "explore-card" },
+        el("h3", { text: "Explore your reading" }),
+        el("p", { class: "small muted", text: "Pick an area of life for a plain reading from your chart. Each one shows what helps, what to watch and when it comes into focus." }),
+        el("div", { class: "chips" }, EXPLORE.map(function (x) {
+          return el("button", { class: "chip", type: "button", text: x[0], onclick: function () { askAbout(x[1]); } });
+        })),
+        el("p", { class: "small muted", style: "margin:1rem 0 0", text: "Readings follow commonly taught traditional rules. They are for learning and reflection, and are not predictions." })
       ),
       warningsBox(rec) ? el("div", { style: "margin-top:1.25rem" }, warningsBox(rec)) : null
     ];
@@ -709,6 +828,7 @@
             el("h3", { text: "Privacy" }),
             el("p", { class: "small", text: "Your birth details are kept only in this browser on this device, so that the chart opens again next time. They are sent to the calculation engine to compute the chart and answer questions, and are not stored there. Questions and answers are not saved anywhere and disappear when the page is closed. Nothing is sent to any AI service. Deleting removes your details from this browser." })
           ),
+          el("div", { class: "card" }, el("h3", { text: "What is available in this beta" }), featureStatus()),
           el("div", { class: "card" },
             el("h3", { text: "Beta feedback" }),
             el("p", { class: "small", text: "Found an unexpected result, a confusing term or a display problem? Suggestions are welcome too." }),
@@ -851,6 +971,7 @@
         var a = el("a", { href: url, download: "my-janma-patrika.pdf" });
         document.body.appendChild(a); a.click(); a.remove();
         window.setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        track("kundli-downloaded", true);
         btn.textContent = "Downloaded. Check your Downloads folder";
         window.setTimeout(function () { btn.disabled = false; btn.textContent = label; }, 3500);
       })
@@ -874,6 +995,7 @@
     var body = Object.assign({}, state.lastBody, { question: text.slice(0, 400), depth: state.chatDepth, context_topic: last });
     api("/v1/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (a) {
       state.chat.push({ role: "bot", answer: a });
+      track("question-asked", true);
     }).catch(function (err) {
       state.chat.push({ role: "bot", error: err.message + " No answer was generated." });
     }).then(function () {
@@ -948,7 +1070,9 @@
       sec("Where it is kept", ["Your birth details are saved only in your own browser on your own device, so the chart opens again next time. You can remove them at any time under Settings, Delete my birth details.",
         "To calculate a chart or answer a question, your browser sends those details to this site's server. The server calculates the result, sends it back and keeps nothing. It has no database of users or charts.",
         "Questions you ask and the answers are not saved. They disappear when you close the page."]),
-      sec("What is not done", ["No advertising, no tracking, no analytics and no cookies.", "No AI service or other outside company receives your details.", "The hosting provider may keep ordinary technical logs such as time and address of requests, as all web hosts do. Birth details are not written to this application's logs."]),
+      sec("What is not done", [COUNTING
+        ? "No advertising and no cookies. This site counts visits with GoatCounter, a privacy focused counter. It records which screen was opened, the site you came from, and your browser type, screen size and country. It never receives your birth details, your chart or your questions."
+        : "No advertising, no tracking, no analytics and no cookies.", "No AI service or other outside company receives your details.", "The hosting provider may keep ordinary technical logs such as time and address of requests, as all web hosts do. Birth details are not written to this application's logs."]),
       sec("What this application is", ["My Janma Patrika is an educational tool. Astrology is a traditional system of interpretation and is not scientifically established. Nothing here is a prediction, a guarantee, or medical, financial, legal or other professional advice. Do not make important decisions on the basis of a reading.",
         "The calculations are tested against independent references. The readings come from a rule based engine and have not been reviewed by practicing astrologers.",
         "The software is open source under the GNU Affero General Public License version 3 and comes with no warranty."]),
@@ -971,6 +1095,10 @@
     renderNav();
     app.textContent = "";
     var view = state.view === "privacy" ? viewPrivacy()
+      : state.view === "loading" ? el("div", { class: "narrow loading-card card", role: "status" },
+          el("span", { class: "spinner dark", "aria-hidden": "true" }),
+          el("div", null, el("h2", { text: "Opening your saved chart" }),
+            el("p", { class: "muted", text: "Your chart is recalculated each time, so it is always fresh. This usually takes a few seconds." })))
       : state.view === "form" ? viewForm()
       : state.view === "confirm" ? viewConfirm()
       : state.view === "app" ? viewApp()
@@ -985,20 +1113,30 @@
     state.record && state.confirmed ? go("app", "dashboard") : go("landing");
   });
 
-  function start() {
+  function openSaved() {
     var saved = loadSaved();
     if (saved && saved.form && saved.form.place && saved.form.birth_date && saved.form.birth_time) {
       state.form = saved.form;
       if (saved.config) state.config = saved.config;
+      state.view = "loading";
       // Results are never read from storage. The chart is recalculated by the engine every time.
       calculate().then(function () {
         state.confirmed = !!saved.confirmed;
         state.view = state.confirmed ? "app" : "confirm";
         render();
-      }).catch(function () { state.record = null; render(); });
+      }).catch(function (err) {
+        state.record = null; state.view = "landing";
+        state.startError = "Your saved chart could not be opened just now. " + err.message;
+        render();
+      });
     }
     render();
   }
+  function start() { openSaved(); }
+
+  // The landing page preview. Real engine output for an invented birth.
+  api("/v1/sample").then(function (s) { state.sample = s; if (state.view === "landing") render(); })
+    .catch(function () { /* the landing page works without the preview */ });
 
   // The 12 sign names for empty chart boxes come from the backend, not from this file.
   api("/v1/conventions").then(function (c) {

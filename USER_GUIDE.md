@@ -55,3 +55,14 @@ Answers describe what the tradition expects. Timing windows are periods when a s
 | My Lagna differs | The Lagna changes about every 2 hours. A birth time off by minutes can change it near a boundary |
 | The page says too many requests | Wait one minute |
 | The first page load is slow | On a free hosting plan the service sleeps when idle and takes a while to wake |
+
+## What changed in version 0.5.0
+
+| Where | Change |
+|---|---|
+| First page | Shows the three steps, a sample chart and what you will get |
+| Dashboard | "Explore your reading" opens a reading for an area of life in one tap |
+| Ask My Astrologer | "What argues against this?" and "Which rules support this?" now give their own answers |
+| Yogas | A table shows what each combination needs and what your chart has |
+| Slow start | If the site has been idle, a notice explains the wait and the request is retried for you |
+| Dates | A birth date in the future is refused. Years 1201 to 2399 are supported |

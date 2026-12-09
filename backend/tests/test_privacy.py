@@ -23,7 +23,7 @@ def test_frontend_talks_to_no_third_party():
             assert host in ALLOWED_HOSTS, f"{f.name} references {host}"
         assert "sendBeacon" not in text and "XMLHttpRequest" not in text and "WebSocket" not in text
     js = (WEB / "app.js").read_text()
-    assert set(re.findall(r'api\("(/[^"?]*)', js)) <= {"/v1/chart", "/v1/ask", "/v1/learn", "/v1/locations/search", "/v1/conventions"}
+    assert set(re.findall(r'api\("(/[^"?]*)', js)) <= {"/v1/chart", "/v1/ask", "/v1/learn", "/v1/locations/search", "/v1/conventions", "/v1/sample"}
     assert set(re.findall(r'fetch\("(/[^"?]*)', js)) <= {"/v1/report.pdf"}
     assert "document.cookie" not in js
 
@@ -115,3 +115,36 @@ def test_public_deployment_guards():
     finally:
         api.RATE_LIMIT_PER_MIN = saved
         api._hits.clear()
+
+
+def test_visit_counting_is_off_by_default_and_sends_fixed_names_only():
+    from jyotisha.api import analytics_code, build_security_headers, render_index
+
+    html = (WEB / "index.html").read_text()
+    # Off. Nothing changes and no outside host is allowed.
+    assert analytics_code(None) is None and analytics_code("") is None
+    assert render_index(html, None) == html
+    off = build_security_headers(None)["Content-Security-Policy"]
+    assert "goatcounter" not in off and "zgo.at" not in off
+    # A malformed code can never inject markup or another host.
+    for bad in ('x"><script>', "a.b", "a/b", "evil.com/x", " ", "-abc"):
+        assert analytics_code(bad) is None
+    # On. Exactly one script, one counting host, nothing else opened up.
+    code = analytics_code("MySite-1")
+    assert code == "mysite-1"
+    on = build_security_headers(code)["Content-Security-Policy"]
+    assert "script-src 'self' https://gc.zgo.at;" in on
+    assert "connect-src 'self' https://mysite-1.goatcounter.com;" in on
+    assert "'unsafe-inline'" not in on.split("script-src")[1].split(";")[0]
+    page = render_index(html, code)
+    assert page.count("<script") == html.count("<script") + 1
+    assert 'data-goatcounter="https://mysite-1.goatcounter.com/count"' in page
+    # Every call passes a literal name or the screen name. No birth field, chart or question text.
+    js = (WEB / "app.js").read_text()
+    calls = re.findall(r"track\(([^;]*)\);", js)
+    assert len(calls) == 4
+    for c in calls:
+        code_only = re.sub(r'"[^"]*"', '""', c)          # drop the fixed names, keep any variables
+        assert set(re.findall(r"[A-Za-z_.]+", code_only)) <= {"view", "state.tab", "true"}, c
+    body = js[js.index("function track("):js.index("function go(")]
+    assert "state." not in body and "localStorage" not in body

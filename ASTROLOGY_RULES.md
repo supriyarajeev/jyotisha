@@ -30,6 +30,12 @@ Every rule in the product is marked `unverified`. The conditions are the commonl
 
 Deliberately left out because their conditions are contested between sources. Kemadruma, Kala Sarpa, Neecha Bhanga, Mangal Dosha, gemstones, remedies and chart matching. The consultation engine declines these by name.
 
+## 2.1 Weakening factors
+
+From version 0.5.0 a yoga's chart evidence also states conditions that tradition reads as reducing it. A participating planet that is debilitated, combust, placed in house 6, 8 or 12, or that also rules one of those houses. For Viparita Raja Yoga, the case where the planet is also the Lagna lord. These never cancel or hide a yoga. They are shown beside it so the reader sees both. Cancellation rules and strength grading are not implemented. Like the rules themselves, these notes are commonly taught and unverified.
+
+The yoga answer shows a table with one row per yoga. The rule's conditions are in one column and the facts of the chart that meet them in the next.
+
 ## 2a. Structural tables
 
 Sign lords, Nakshatra lords and the Vimshottari order are definitions of the system. They are universally used. Their verse records are also pending.

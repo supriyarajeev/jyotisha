@@ -131,6 +131,12 @@ def calculate_birth_identity(
             f"coordinates ({derived_tz}). The supplied zone was used."
         )
 
+    if tz_id.startswith("Etc/"):
+        warnings.append(
+            f"No country time zone covers these coordinates, so a zone based on longitude alone ({tz_id}) was used. "
+            "Check that the UTC offset shown matches the clocks used at the birthplace."
+        )
+
     resolved: ResolvedTime = resolve_local_time(birth.birth_date, birth.birth_time, tz_id, birth.fold)
     warnings.extend(resolved.warnings)
 

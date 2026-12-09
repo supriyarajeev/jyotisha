@@ -10,7 +10,7 @@ How to put My Janma Patrika online with a shareable link. The setup is one web s
 | Serves | The web interface at `/` and the calculation API at `/v1` |
 | Stores | Nothing. Birth details stay in each visitor's browser |
 | Health check | `/v1/health` |
-| Settings | `JYOTISHA_RATE_LIMIT_PER_MIN`, optional, default 40 |
+| Settings | `JYOTISHA_RATE_LIMIT_PER_MIN`, optional, default 40. `JYOTISHA_GOATCOUNTER_CODE`, optional, switches on visit counting |
 
 ## Option A. Render (recommended, about 10 minutes)
 
@@ -76,3 +76,23 @@ Put it behind HTTPS. The container listens on the port in the `PORT` variable, o
 3. The readings have not been reviewed by a practicing astrologer and the interface says so. Keep that notice in place.
 4. The source code must stay available under AGPL 3. The footer links to it.
 5. The Docker image has been written but confirm the first build log on your host.
+
+## Optional visit counting with GoatCounter
+
+1. Create a free account at goatcounter.com and choose a code. Your dashboard is then `CODE.goatcounter.com`.
+2. In Render, open the service, then Environment, then Add Environment Variable.
+3. Key `JYOTISHA_GOATCOUNTER_CODE`. Value is the code only, without `.goatcounter.com`.
+4. Save. Render redeploys in a few minutes and counting starts.
+
+To switch counting off, delete the variable. Only fixed screen and event names are sent. See `PRIVACY.md`.
+
+## Reviewing a change before it goes live
+
+Render builds the `main` branch only. Work pushed to any other branch is not deployed.
+
+1. Push the change to a branch, for example `audit-improvements`.
+2. Review it on GitHub or run it locally.
+3. Merge the branch into `main`. Render deploys within about 10 minutes.
+4. Open `/v1/health` on the live site and create one chart.
+
+The canonical repository is `supriyarajeev/my-janma-patrika`. If Render shows an older repository name under Settings, reconnect it to this one.

@@ -122,3 +122,4 @@ Positions are apparent positions. Some programs use true positions without light
 |---|---|
 | 0.1.0 | Initial conventions for Phase 2 |
 | 0.3.0 | Divisional charts, Vimshottari Dasha, chart facts and transits |
+| 0.5.0 | No convention changed. Supported birth years stated as 1201 to 2399, because the data files begin on 8 January 1200. A birth in the future is refused. Coordinates with no country time zone now carry a warning. The scan for future sign changes of Saturn, Jupiter and Rahu is shared per UTC day, which can move a reported sign change by under 2 minutes, inside its stated precision. Lahiri is confirmed as the Indian Astronomical Ephemeris definition, 23 degrees 15 minutes 00.658 seconds true ayanamsha on 21 March 1956. See `docs/ASTRONOMICAL_VALIDATION.md` |

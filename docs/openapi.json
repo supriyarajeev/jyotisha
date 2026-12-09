@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Jyotisha Calculation API",
+    "title": "My Janma Patrika Calculation API",
     "description": "Deterministic South Indian Parashari birth calculations. No interpretation.",
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "paths": {
     "/v1/health": {
@@ -322,6 +322,27 @@
         }
       }
     },
+    "/v1/sample": {
+      "get": {
+        "summary": "Sample",
+        "description": "The landing page preview. Real engine output for an invented birth, so the preview is never a mock up.",
+        "operationId": "sample_v1_sample_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Sample V1 Sample Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/topics": {
       "get": {
         "summary": "Topics",
@@ -371,6 +392,7 @@
           },
           "place_name": {
             "type": "string",
+            "maxLength": 120,
             "title": "Place Name",
             "default": ""
           },
@@ -413,6 +435,7 @@
           },
           "depth": {
             "type": "string",
+            "pattern": "^(simple|detailed|expert|teach|technical)$",
             "title": "Depth",
             "description": "simple, detailed, expert or teach",
             "default": "detailed"
@@ -466,6 +489,7 @@
           },
           "place_name": {
             "type": "string",
+            "maxLength": 120,
             "title": "Place Name",
             "default": ""
           },
