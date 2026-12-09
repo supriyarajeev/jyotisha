@@ -1,6 +1,8 @@
 # Jyotisha
 
-Calculation first South Indian Parashari Jyotisha platform. Version 0.2.0 covers the foundation, the birth calculation engine and a web interface with the South Indian chart. There is no interpretation or prediction code yet, by design.
+Calculation first South Indian Parashari Jyotisha platform. Version 0.3.0. Birth chart calculation, 13 divisional charts, Vimshottari Dasha to three levels, chart facts and yogas, transits, a rule based question and answer screen, and lessons, all in a web interface.
+
+Readings come from a deterministic rule engine. No AI model is used and no data leaves the machine. No rule has a verified classical citation yet and no astrologer has reviewed the readings.
 
 Licensed under the GNU Affero General Public License version 3. See `LICENSE` and `LICENSING.md`.
 
@@ -29,7 +31,7 @@ python -m jyotisha.cli --date 1990-01-15 --time 06:30 --place Bengaluru --countr
 uvicorn jyotisha.api:app --reload
 ```
 
-The test line should end with `393 passed, 3 skipped` (or `395 passed, 1 skipped` when Playwright and Chrome are installed).
+The test line should end with `662 passed, 4 skipped` (or `668 passed, 1 skipped` with the optional test tools in `TESTING.md`).
 
 ## Use the web interface
 
@@ -65,28 +67,37 @@ Real birth details do not belong in this repository. The golden chart file shoul
 | HTTP API and command line tool | Working, tested |
 | Web interface (landing, birth form with city type ahead, confirmation, dashboard, South Indian chart, planetary table, settings) | Working, tested in a real browser at desktop, tablet and phone widths |
 | Birth details saved in the browser only, with delete | Working, tested |
-| Comparison with Jagannatha Hora and Drik Panchang | Not done. Harness ready, 0 rows entered |
+| 13 divisional charts with the method shown for each | Working, 9600 placements equal to PyJHora |
+| Vimshottari Dasha, Mahadasha to Pratyantardasha, running period, five year view | Working, 100 percent continuity, equal to PyJHora under the same year convention |
+| Dignity, combustion, lordship, aspects, conjunctions, exchanges, Vargottama | Working, tested |
+| 15 named rules including 12 yogas | Working, each with a firing and non firing test. All unverified as to source |
+| Transits, slow planet sign changes, Sade Sati | Working |
+| Ask My Astrologer. 14 life areas, planets, Dasha, outlook, yogas, overview, four depths, follow ups | Working. Verifier test over 3000 statements |
+| Learn Jyotisha. 11 lessons built from the user's chart | Working |
+| Comparison with the Jagannatha Hora program and Drik Panchang by hand | Not done. Harness ready, 0 rows entered |
+| Verified classical verse citations | Not done. Needs a source reviewer |
+| Review of readings by practicing astrologers | Not done |
+| Language model phrasing layer | Not built. Would be opt in because it sends chart data to a provider |
+| Bhava chart, Shadbala, Ashtakavarga, other Dasha systems, Jaimini | Not built |
 | PostgreSQL persistence | Schema drafted, not wired or tested |
 | Docker image | Dockerfile written, not built or tested here |
 | Sign in, invite only access, server side profiles | Not started |
 | Online hosting | Not started |
-| Divisional charts, dignity, combustion, aspects | Not started |
-| Vimshottari Dasha | Phase 4, not started |
-| Rule library, interpretation, conversation, learning mode | Phases 5 to 8, not started |
 
 ## Known limitations
 
 1. Place search covers cities above 15000 population. Smaller places need latitude and longitude.
 2. Before 1970 the time zone history is reliable only for each zone's reference city. The engine warns on every such chart.
 3. Bundled ephemeris files cover years 1200 to 2399.
-4. No golden chart comparison has been run yet. See `TESTING.md` section 5.
+4. No hand entered golden chart comparison has been run yet. See `TESTING.md` section 5.
+4a. Readings are rule based counts of supporting and opposing factors. They do not weigh factors the way an experienced astrologer does.
 5. Structural tables (sign lords, Nakshatra lords) have no verified verse level source record yet.
 6. The web interface has no sign in yet. It is meant to run on your own computer until access control is added.
 7. Feedback goes to the public GitHub issues page.
 
 ## Next steps
 
-1. Enter 50 or more golden charts and clear the gate in `TESTING.md` section 7.
-2. Sign in, invite only access and a database, then hosting.
-3. Navamsa with a documented method.
-4. Phase 4. Vimshottari Dasha with continuity tests.
+1. Have a practicing astrologer review 20 readings and the rule conditions.
+2. Verify sources for the 15 rules and add citations only where verified.
+3. Enter 50 golden charts by hand from reference software.
+4. Sign in, invite only access and a database, then hosting.

@@ -15,11 +15,11 @@ flowchart TD
     BIRTH --> ZOD[zodiac.py<br/>Rashi, Nakshatra, Pada<br/>exact rational arithmetic]
     BIRTH --> REC[(CalculationRecord<br/>facts + conventions + fingerprint)]
     REC --> DB[(PostgreSQL<br/>db/schema.sql)]
-    REC --> DASHA[Dasha engine<br/>Phase 4]
-    REC --> RULES[Rule engine<br/>Phase 5 and 6]
+    REC --> DASHA[dasha.py vargas.py<br/>analysis.py transits.py]
+    DASHA --> RULES[rules.py consult.py<br/>deterministic rule engine]
     SRC[(Verified source library)] --> RULES
     RULES --> EVID[Evidence objects]
-    EVID --> LLM[LLM phrasing<br/>Phase 7]
+    EVID --> LLM[Optional LLM phrasing<br/>not built]
     REC --> LLM
     LLM --> VER[Deterministic verifier]
     VER -->|pass| UI
@@ -52,7 +52,11 @@ jyotisha/
 | GET | `/v1/health` | Liveness and version |
 | GET | `/v1/conventions` | Default conventions and allowed options |
 | GET | `/v1/locations/search?q=&country=` | Candidate places. Always needs user confirmation |
-| POST | `/v1/birth-identity` | Full calculation record |
+| POST | `/v1/birth-identity` | Calculation record only |
+| POST | `/v1/chart` | Record, chart facts, 13 divisional charts, Dasha tree, running period, fired rules, transits |
+| POST | `/v1/ask` | Answer to a question, built from the chart. Takes `question`, `depth`, `context_topic` |
+| POST | `/v1/learn` | 11 lessons built from the chart |
+| GET | `/v1/topics` | Life areas and depth options |
 
 Error codes for `/v1/birth-identity`. 409 repeated local hour (response lists both options). 422 nonexistent time, unknown zone or invalid input. 503 ephemeris data unavailable. The complete machine readable contract is `docs/openapi.json`.
 

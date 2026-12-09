@@ -14,6 +14,9 @@ from pydantic import BaseModel, Field
 
 from . import __version__
 from .birth import BirthInput, calculate_birth_identity
+from .chart import build_bundle
+from .consult import AREAS, ask
+from .learn import lessons
 from .config import AYANAMSHAS, NODE_TYPES, CalculationConfig
 from .ephemeris import EphemerisError
 from .geocoding import OfflineGazetteer
@@ -95,6 +98,54 @@ def birth_identity(req: BirthIdentityRequest) -> dict:
     except ValueError as exc:
         raise HTTPException(422, {"error": "invalid_input", "message": str(exc)})
     return record.to_dict()
+
+
+
+class AskRequest(BirthIdentityRequest):
+    question: str = Field(..., min_length=1, max_length=400)
+    depth: str = Field("detailed", description="simple, detailed, expert or teach")
+    context_topic: Optional[str] = Field(None, max_length=40)
+
+
+def _bundle(req: BirthIdentityRequest) -> dict:
+    try:
+        config = CalculationConfig(ayanamsha=req.config.ayanamsha, node_type=req.config.node_type)
+        return build_bundle(
+            BirthInput(req.birth_date, req.birth_time, req.latitude, req.longitude,
+                       req.place_name, req.timezone_id, req.fold),
+            config,
+        )
+    except AmbiguousLocalTime as exc:
+        raise HTTPException(409, {"error": "ambiguous_local_time", "message": str(exc), "options": exc.options})
+    except TimeResolutionError as exc:
+        raise HTTPException(422, {"error": "time_resolution", "message": str(exc)})
+    except EphemerisError as exc:
+        raise HTTPException(503, {"error": "ephemeris", "message": str(exc)})
+    except ValueError as exc:
+        raise HTTPException(422, {"error": "invalid_input", "message": str(exc)})
+
+
+@app.post("/v1/chart")
+def chart(req: BirthIdentityRequest) -> dict:
+    """Everything calculated for a birth. Record, chart facts, divisional charts, Dasha, yogas and transits."""
+    return _bundle(req)
+
+
+@app.post("/v1/ask")
+def ask_question(req: AskRequest) -> dict:
+    """Answer a question from chart evidence. Deterministic. No AI model and no outside service."""
+    return ask(_bundle(req), req.question, req.depth, req.context_topic)
+
+
+@app.post("/v1/learn")
+def learn(req: BirthIdentityRequest) -> dict:
+    return {"lessons": lessons(_bundle(req))}
+
+
+@app.get("/v1/topics")
+def topics() -> dict:
+    return {"areas": [{"key": k, "label": a["label"]} for k, a in AREAS.items()],
+            "depths": ["simple", "detailed", "expert", "teach"]}
 
 
 # Web interface. Static files only. Every astrological value shown in the

@@ -23,7 +23,7 @@ def test_frontend_talks_to_no_third_party():
             assert host in ALLOWED_HOSTS, f"{f.name} references {host}"
         assert "sendBeacon" not in text and "XMLHttpRequest" not in text and "WebSocket" not in text
     js = (WEB / "app.js").read_text()
-    assert set(re.findall(r'api\("(/[^"?]*)', js)) <= {"/v1/birth-identity", "/v1/locations/search", "/v1/conventions"}
+    assert set(re.findall(r'api\("(/[^"?]*)', js)) <= {"/v1/chart", "/v1/ask", "/v1/learn", "/v1/locations/search", "/v1/conventions"}
     assert "document.cookie" not in js
 
 
@@ -46,7 +46,19 @@ def test_calculating_a_chart_writes_nothing_to_the_project_folder():
     client.post("/v1/birth-identity", json={"birth_date": "1975-06-15", "birth_time": "10:20:00",
                                            "latitude": 13.08784, "longitude": 80.27847, "place_name": "Chennai"})
     client.get("/v1/locations/search", params={"q": "Chennai", "prefix": "true"})
+    body = {"birth_date": "1975-06-15", "birth_time": "10:20:00", "latitude": 13.08784, "longitude": 80.27847}
+    client.post("/v1/chart", json=body)
+    client.post("/v1/ask", json={**body, "question": "Tell me about my career and the next five years"})
+    client.post("/v1/learn", json=body)
     assert _snapshot(ROOT) == before
+
+
+def test_consultation_uses_no_ai_service_and_no_network_library():
+    # Answers come from the rule engine. No model provider, key or HTTP client appears in the backend.
+    for f in (ROOT / "backend" / "jyotisha").rglob("*.py"):
+        text = f.read_text()
+        for banned in ("import requests", "import httpx", "urllib.request", "anthropic", "openai", "http.client", "import socket"):
+            assert banned not in text, f"{f.name} contains {banned}"
 
 
 def test_gitignore_blocks_exports_and_secrets():

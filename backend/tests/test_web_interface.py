@@ -120,10 +120,19 @@ def test_full_flow_matches_api_on_desktop_and_mobile(live_server, browser, tmp_p
     page.get_by_role("button", name="Confirm and generate my Kundli").click()
     page.get_by_role("heading", name="Welcome").wait_for()
     assert [b.inner_text() for b in page.locator("#main-nav button").all()] == \
-        ["Dashboard", "My Kundli", "Planetary Positions", "Settings"]
+        ["Dashboard", "My Kundli", "Planetary Positions", "Dasha", "Ask My Astrologer", "Learn Jyotisha", "Settings"]
+
+    # The dashboard shows the running Dasha exactly as the engine computed it.
+    full = client.post("/v1/chart", json={"birth_date": "1990-01-15", "birth_time": "06:30:00", "latitude": 12.97194, "longitude": 77.59369}).json()
+    run = full["running"]
+    card = page.locator("#running-card").inner_text()
+    assert run["mahadasha"]["lord"] in card and run["antardasha"]["lord"] in card and run["pratyantardasha"]["lord"] in card
 
     page.locator("#main-nav button", has_text="My Kundli").click()
     grid = page.locator(".kundli").first
+    centre = grid.locator(".center").inner_text()
+    assert "6.30 am" in centre and ident["janma_nakshatra"] in centre and "Lagna " + ident["lagna"] in centre
+    assert "UTC+05:30" in centre and run["mahadasha"]["lord"] + " / " + run["antardasha"]["lord"] in centre
     box = grid.bounding_box()
     # Every sign box sits in its traditional position.
     for num, (row, col) in EXPECTED_LAYOUT.items():
@@ -140,6 +149,18 @@ def test_full_flow_matches_api_on_desktop_and_mobile(live_server, browser, tmp_p
     assert grid.locator(".sign.lagna").get_attribute("data-rashi") == str(api["lagna"]["rashi_number"])
     assert grid.locator(".sign.lagna").count() == 1
 
+    # Every divisional chart places every point in the sign the engine calculated.
+    for n, v in full["vargas"].items():
+        page.locator(f'.chip[data-varga="{n}"]').click()
+        g2 = page.locator(".kundli").first
+        for name, sign in v["placements"].items():
+            cell = g2.locator(f'.body-chip[data-point="{name}"]').locator("xpath=ancestor::div[contains(@class,'sign')]")
+            assert cell.get_attribute("data-rashi") == str(sign), (n, name)
+        assert g2.locator(".sign.lagna").get_attribute("data-rashi") == str(v["placements"]["Lagna"])
+    assert "reliable" in page.inner_text("main")                      # D60 birth time warning is showing
+    page.locator('.chip[data-varga="1"]').click()
+    grid = page.locator(".kundli").first
+
     grid.locator('.body-chip[data-point="Saturn"]').click()
     detail = page.locator(".detail-panel").inner_text()
     sat = api["grahas"]["Saturn"]
@@ -152,7 +173,43 @@ def test_full_flow_matches_api_on_desktop_and_mobile(live_server, browser, tmp_p
         cells = rows.nth(i).locator("td").all_inner_texts()
         assert cells[:7] == [name, p["rashi"], p["degrees_in_rashi_dms"], p["nakshatra"], str(p["pada"]),
                              p["nakshatra_lord"], str(p["house"])], name
+    assert rows.nth(1).locator("td").all_inner_texts()[8] == full["analysis"]["planets"]["Sun"]["dignity"]["status"]
     page.screenshot(path=str(tmp_path / "desktop_planets.png"), full_page=True)
+
+    # Dasha tab. Nine Mahadashas at most, the running one open, dates from the engine.
+    page.get_by_role("button", name="Dasha", exact=True).click()
+    assert page.locator(".dasha-md").count() == sum(1 for m in full["dasha"]["mahadashas"] if m["end"] > full["dasha"]["birth"])
+    open_md = page.locator(".dasha-md[open]")
+    assert open_md.count() == 1 and open_md.get_attribute("data-lord") == run["mahadasha"]["lord"]
+    assert page.locator("#outlook-table tbody tr").count() == len(full["upcoming"])
+    assert full["dasha"]["birth_nakshatra"] in page.inner_text("main")
+    open_md.locator(".dasha-ad").first.locator("summary").click()
+    open_md.locator(".dasha-ad").first.locator(".dasha-pd").first.wait_for()
+    assert open_md.locator(".dasha-ad").first.locator(".dasha-pd").count() == 9
+    page.screenshot(path=str(tmp_path / "desktop_dasha.png"), full_page=True)
+
+    # Ask My Astrologer. The answer on screen is the engine's answer, word for word.
+    page.get_by_role("button", name="Ask My Astrologer", exact=True).click()
+    page.fill("#chat-input", "Tell me about my career")
+    page.get_by_role("button", name="Ask", exact=True).click()
+    page.locator(".msg.bot .direct").first.wait_for()
+    api_answer = client.post("/v1/ask", json={"birth_date": "1990-01-15", "birth_time": "06:30:00", "latitude": 12.97194,
+                                             "longitude": 77.59369, "question": "Tell me about my career"}).json()
+    assert page.locator(".msg.bot .direct").first.inner_text() == api_answer["direct_answer"]
+    assert api_answer["support_category"] in page.locator(".msg.bot").first.inner_text()
+    page.locator(".chip", has_text="What argues against this?").click()
+    page.locator(".msg.bot").nth(1).wait_for()
+    assert "What argues against a favourable reading" in page.locator(".msg.bot").nth(1).inner_text()
+    page.fill("#chat-input", "when will I die")
+    page.get_by_role("button", name="Ask", exact=True).click()
+    page.locator(".msg.bot").nth(2).wait_for()
+    assert "do not predict death" in page.locator(".msg.bot").nth(2).inner_text()
+    page.screenshot(path=str(tmp_path / "desktop_ask.png"), full_page=True)
+
+    # Learn Jyotisha. Eleven lessons, each tied to this chart.
+    page.get_by_role("button", name="Learn Jyotisha", exact=True).click()
+    page.locator(".lesson").first.wait_for()
+    assert page.locator(".lesson").count() == 11 and "Dhanu" in page.locator(".lesson").first.inner_text()
 
     # Settings change goes through the engine and changes the fingerprint.
     page.locator("#main-nav button", has_text="Settings").click()
@@ -169,8 +226,8 @@ def test_full_flow_matches_api_on_desktop_and_mobile(live_server, browser, tmp_p
 
     # Mobile. No horizontal overflow on any screen, tap targets large enough.
     page.set_viewport_size({"width": 375, "height": 740})
-    for tab in ("Dashboard", "My Kundli", "Planetary Positions", "Settings"):
-        page.locator("#main-nav button", has_text=tab).click()
+    for tab in ("Dashboard", "My Kundli", "Planetary Positions", "Dasha", "Ask My Astrologer", "Learn Jyotisha", "Settings"):
+        page.get_by_role("button", name=tab, exact=True).click()
         page.wait_for_timeout(100)
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), tab
         for b in page.locator("button.btn, #main-nav button").all():

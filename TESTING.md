@@ -9,7 +9,7 @@ cd backend
 python -m pytest -q
 ```
 
-## 2. Current result (version 0.2.0)
+## 2. Current result (version 0.3.0)
 
 | Suite | Tests | Passed | Skipped |
 |---|---|---|---|
@@ -17,13 +17,21 @@ python -m pytest -q
 | `test_time_resolution.py` | 12 | 12 | 0 |
 | `test_astronomy_independent.py` | 102 | 102 | 0 |
 | `test_birth_identity.py` | 10 | 9 | 1 |
+| `test_dasha.py` | 120 | 120 | 0 |
+| `test_vargas.py` | 70 | 70 | 0 |
+| `test_analysis_rules.py` | 47 | 47 | 0 |
+| `test_consult.py` | 31 | 31 | 0 |
+| `test_reference_pyjhora.py` | 4 | 4 | 0 |
 | `test_web_interface.py` | 6 | 6 | 0 |
-| `test_privacy.py` | 5 | 5 | 0 |
-| Total | 396 | 395 | 1 |
+| `test_privacy.py` | 6 | 6 | 0 |
+| Total | 669 | 668 | 1 |
 
-The 1 skipped test is the golden chart comparison. It waits for human entered reference charts (section 5).
+The 1 skipped test is the golden chart comparison, which waits for human entered reference charts (section 5).
 
-Two of the web interface tests drive a real Chrome browser through Playwright. On a machine without Playwright they are skipped, and the totals read 393 passed, 3 skipped. To run them, `pip install playwright` and have Chrome installed.
+Two optional tools widen the run. Without them the totals read 662 passed, 4 skipped.
+
+1. Playwright with Chrome runs the 2 browser tests. `pip install playwright`.
+2. PyJHora runs the 4 reference tests. `pip install --no-deps PyJHora`, then `pip install geocoder geopy pytz python-dateutil numpy pandas`.
 
 ## 3. What each suite proves
 
@@ -34,17 +42,23 @@ Two of the web interface tests drive a real Chrome browser through Playwright. O
 | Astronomy | Sun within 0.001 deg and Moon within 0.005 deg of PyMeeus. Mercury to Saturn within 0.01 deg of VSOP87. Sun at published equinox and solstice instants. Elongation at published new and full moons. Ascendant within 0.01 deg of a first principles formula at 6 latitudes. Lahiri value and its spacing from KP and Raman | Yes. PyMeeus shares no code with Swiss Ephemeris |
 | Web interface | Pages and assets are served. The frontend holds no calculation code. In a real browser, every value on the confirmation screen, the chart and the table equals the API value, all 12 sign boxes sit in their South Indian positions, each planet sits in exactly one box, the Lagna box is marked, and no screen overflows at 375 or 768 pixels wide | Compares the screen against the API |
 | Privacy | The frontend contacts no third party host, stores inputs under one browser key with a delete path, a calculation writes no file into the project, the ignore rules block images, PDFs, spreadsheets, CSV exports, databases and secrets, and only product file types are tracked by Git | Yes |
+| Dasha | All 27 birth stars at start, middle and end. Correct starting lord and balance. 9, 81 and 729 periods with no gap or overlap at any level. Two hand worked examples. Boundary instant convention | Yes. Pure arithmetic |
+| Divisional charts | 54 hand worked cases across all 12 divisional rules. Navamsa equals the Pada sequence. Equal part charts change exactly at their boundaries | Yes |
+| Chart facts and rules | 34 dignity cases, lordship, aspects, combustion orbs, Moon phase. Each yoga has a firing case and a non firing case | Yes |
+| Consultation | Routing, declined topics, fixed fallback sentence, depth changes wording but not facts, and the verifier over 25 random charts | Checks every answer against the record |
+| Reference library | Against PyJHora on random charts. 60 charts of longitudes and Lagna within 1.5 arcminutes. 80 charts times 12 divisional charts times 10 points, all 9600 placements equal. 4860 Dasha periods equal to within 2 minutes under the same year convention | Yes. Separate implementation of the Jyotisha layer |
 | Birth identity | Record completeness, internal consistency, exact reproducibility, fingerprint behavior, boundary warnings, API status codes | Partly |
 
 Tolerances in the astronomy suite are set by the accuracy of the reference (PyMeeus), not by the engine. Swiss Ephemeris itself is far more precise.
 
 ## 4. What is not yet proven
 
-1. Agreement with Jagannatha Hora and Drik Panchang on full charts. No such comparison has been run. The harness exists and is empty.
+1. Agreement with the Jagannatha Hora program and Drik Panchang on full charts entered by a person. The PyJHora comparison is strong evidence for the calculation layer, but it is a library, not the reference program an astrologer uses.
 2. Agreement with the Rashtriya Panchang.
-3. Behavior for dates before 1200 or after 2399 (outside the bundled data files).
+3. Behavior for dates before 1200 or after 2399.
 4. Geocoding of places with population under 15000.
-5. Anything about interpretation. None exists.
+5. That any reading matches what a practicing astrologer would say. No expert has reviewed one.
+6. That any rule matches its classical source. No verse has been checked.
 
 ## 5. Golden charts (action needed from a human)
 
@@ -67,13 +81,17 @@ No single program is treated as the authority. A disagreement is investigated an
 | Reproducible chart output | Met |
 | Positions agree with an independent astronomical source | Met at the stated tolerances |
 | 50 or more golden charts agree within 1 arcminute | Not started |
-| 100 percent pass on Dasha sequence and continuity | Phase 4 |
-| Zero fabricated source references | Phase 5 onward. Trivially true today (zero references exist) |
-| Zero unsupported planetary facts in interpretations | Phase 7 |
+| 100 percent pass on Dasha sequence and continuity | Met |
+| Zero fabricated source references | Met. No citation is shown and a test enforces it |
+| Zero unsupported planetary facts in interpretations | Met on the verifier test (over 3000 statements, 0 mismatches) |
 | Blind benchmark with 3 practitioners, a source reviewer and a calculation reviewer | Phase 9 |
 
 These are engineering targets. They do not show that astrological predictions are objectively correct.
 
 ## 7. Gate
 
-Phase 3 and later may start only after section 5 holds at least 50 passing rows. Prediction features may not start before that gate and the Phase 4 Dasha gate are both met.
+The original gate said later phases wait for 50 golden charts. The owner chose to build the remaining features before that gate was met. In its place.
+
+1. The PyJHora comparison now covers the calculation layer automatically on every run.
+2. The interface states that the beta has not been reviewed by astrologers.
+3. The gate still applies to one thing. The product must not be described as validated against reference software or as expert level until section 5 holds 50 passing rows and an expert review has taken place.

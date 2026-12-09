@@ -28,6 +28,12 @@
     form: { birth_date: "", birth_time: "", place: null, fold: null },
     config: { ayanamsha: "lahiri", node_type: "mean" },
     record: null,
+    bundle: null,
+    varga: 1,
+    chat: [],
+    chatDepth: "detailed",
+    chatBusy: false,
+    lessons: null,
     signNames: null,
     confirmed: false,
     selected: "Moon"
@@ -149,17 +155,31 @@
       config: state.config
     };
     if (f.fold === 0 || f.fold === 1) body.fold = f.fold;
-    return api("/v1/birth-identity", {
+    state.lastBody = body;
+    return api("/v1/chart", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
-    }).then(function (rec) {
-      state.record = rec;
-      return rec;
+    }).then(function (bundle) {
+      state.bundle = bundle;
+      state.record = bundle.record;
+      state.lessons = null;
+      return bundle.record;
     });
+  }
+
+  function fmtDay(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return iso;
+    return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+  }
+  function ordinal(n) {
+    var t = n % 100, u = n % 10;
+    return n + (t >= 11 && t <= 13 ? "th" : u === 1 ? "st" : u === 2 ? "nd" : u === 3 ? "rd" : "th");
   }
 
   /* ---------- navigation ---------- */
 
-  var TABS = [["dashboard", "Dashboard"], ["kundli", "My Kundli"], ["planets", "Planetary Positions"], ["settings", "Settings"]];
+  var TABS = [["dashboard", "Dashboard"], ["kundli", "My Kundli"], ["planets", "Planetary Positions"], ["dasha", "Dasha"],
+    ["ask", "Ask My Astrologer"], ["learn", "Learn Jyotisha"], ["settings", "Settings"]];
 
   function renderNav() {
     nav.textContent = "";
@@ -200,15 +220,15 @@
             convRow("Lunar mansions", "27 Nakshatras"),
             convRow("Primary timing system", "Vimshottari Dasha")
           ),
-          el("p", { class: "muted small", text: "Dasha timelines are part of the plan and are not available in this beta yet." })
+          el("p", { class: "muted small", text: "Every chart shows these settings, and Ayanamsha and node type can be changed." })
         ),
         el("div", { class: "card" },
           el("h2", { text: "What you will see" }),
           el("p", { text: "Enter a date, a place and a time of birth. The engine works out where the Sun, the Moon and the planets stood at that moment, and draws them in the traditional South Indian square chart." }),
-          el("p", { text: "You will see your Janma Rashi (Moon sign), your Janma Nakshatra (birth star) with its Pada, and your Lagna (rising sign), each with plain explanations." }),
+          el("p", { text: "You will see your Janma Rashi, Janma Nakshatra and Lagna, the divisional charts, your Vimshottari Dasha timeline, and you can ask questions about any area of life and see the reasoning behind each answer." }),
           el("div", { class: "notice" },
             el("h3", { text: "An educational tool" }),
-            el("span", { text: "Astrology is a traditional system of interpretation. It is not scientifically established prediction. This beta shows calculated positions and explains terms. It makes no predictions." })
+            el("span", { text: "Astrology is a traditional system of interpretation. It is not scientifically established prediction. Readings here list the chart evidence for and against, and never guarantee an event." })
           )
         )
       )
@@ -332,7 +352,7 @@
       submit.textContent = "";
       append(submit, [el("span", { class: "spinner", "aria-hidden": "true" }), "Calculating"]);
       calculate().then(function () {
-        state.confirmed = false;
+        state.confirmed = false; state.chat = []; state.varga = 1;
         go("confirm");
       }).catch(function (err) {
         submit.disabled = false; submit.textContent = "Calculate my chart";
@@ -431,31 +451,44 @@
     );
   }
 
-  function kundli(rec, onSelect) {
+  function kundli(rec, onSelect, vargaNum) {
+    var v = vargaNum || 1;
+    var varga = state.bundle.vargas[String(v)];
+    var place = varga.placements;
     var byRashi = {};
-    points(rec).forEach(function (p) { (byRashi[p.rashi_number] = byRashi[p.rashi_number] || []).push(p); });
+    points(rec).forEach(function (p) { (byRashi[place[p.name]] = byRashi[place[p.name]] || []).push(p); });
     var names = state.signNames || signNamesFrom(rec);
     var grid = el("div", { class: "kundli", role: "group", "aria-label": "South Indian birth chart. Signs are fixed in place. Select a planet for details." });
     Object.keys(SIGN_CELLS).forEach(function (num) {
       var pos = SIGN_CELLS[num], n = +num;
-      var isLagna = rec.lagna.rashi_number === n;
+      var isLagna = place.Lagna === n;
       var cell = el("div", { class: "sign" + (isLagna ? " lagna" : ""), style: "grid-row:" + pos[0] + ";grid-column:" + pos[1], "data-rashi": String(n) },
         el("div", { class: "sname", text: names[n] || "" }),
         el("div", { class: "bodies" }, (byRashi[n] || []).map(function (p) {
           var showRetro = p.retrograde === true && p.name !== "Rahu" && p.name !== "Ketu";
           return el("button", { class: "body-chip" + (p.name === "Lagna" ? " asc" : ""), type: "button", "data-point": p.name,
             "aria-pressed": state.selected === p.name ? "true" : "false",
-            "aria-label": p.name + " in " + p.rashi + (showRetro ? ", retrograde" : ""),
+            "aria-label": p.name + " in " + (names[n] || "") + (showRetro ? ", retrograde" : ""),
             onclick: function () { onSelect(p.name); } },
             ABBR[p.name] || p.name, showRetro ? el("sup", { text: "R" }) : null);
         }))
       );
       grid.appendChild(cell);
     });
+    var b = rec.birth_identity, run = state.bundle.running, rt = rec.resolved_time;
+    var hm = /^(\d{2}):(\d{2})/.exec(rec.input.birth_time || "");
+    var clock = hm ? ((+hm[1] % 12 === 0 ? 12 : +hm[1] % 12) + "." + hm[2] + (+hm[1] < 12 ? " am" : " pm")) : "";
     grid.appendChild(el("div", { class: "center" },
-      el("div", { class: "t", text: "Rashi" }),
-      el("div", { class: "d", text: niceDate(rec.input.birth_date) }),
-      el("div", { class: "d", text: rec.input.place_name || "" })
+      el("div", { class: "t", text: varga.name + (v === 1 ? "" : " D" + v) }),
+      el("div", { class: "d", text: niceDate(rec.input.birth_date) + (clock ? ", " + clock : "") }),
+      el("div", { class: "d", text: (rec.input.place_name || "") }),
+      el("div", { class: "d", text: "UTC" + rt.utc_offset + " " + rt.zone_abbreviation }),
+      el("div", { class: "c-rule" }),
+      el("div", { class: "d k", text: "Lagna " + (names[place.Lagna] || "") + (v === 1 ? " " + b.lagna_degrees.split("'")[0] + "'" : "") }),
+      el("div", { class: "d k", text: "Rashi " + b.janma_rashi }),
+      el("div", { class: "d k", text: b.janma_nakshatra + ", Pada " + b.nakshatra_pada }),
+      run ? el("div", { class: "d k", text: "Dasha " + run.mahadasha.lord + " / " + run.antardasha.lord }) : null,
+      el("div", { class: "d", text: (AYANAMSHA_LABEL[rec.config.ayanamsha] || rec.config.ayanamsha).split(" ")[0] + " ayanamsha" })
     ));
     return grid;
   }
@@ -481,7 +514,8 @@
   }
 
   function planetTable(rec) {
-    var cols = ["Planet", "Sign", "Degree", "Nakshatra", "Pada", "Nakshatra lord", "House", "Motion"];
+    var cols = ["Planet", "Sign", "Degree", "Nakshatra", "Pada", "Nakshatra lord", "House", "Motion", "Dignity", "Rules houses", "Notes"];
+    var facts = state.bundle.analysis.planets;
     return el("table", { class: "planets" },
       el("thead", null, el("tr", null, cols.map(function (c) { return el("th", { scope: "col", text: c }); }))),
       el("tbody", null, points(rec).map(function (p) {
@@ -496,10 +530,22 @@
           el("td", { "data-label": "Pada", text: String(p.pada) }),
           el("td", { "data-label": "Nakshatra lord", text: p.nakshatra_lord }),
           el("td", { "data-label": "House", text: String(p.house) }),
-          el("td", { "data-label": "Motion" }, motion)
+          el("td", { "data-label": "Motion" }, motion),
+          el("td", { "data-label": "Dignity", text: facts[p.name] ? facts[p.name].dignity.status : "\u2013" }),
+          el("td", { "data-label": "Rules houses", text: facts[p.name] && facts[p.name].owns_houses ? facts[p.name].owns_houses.join(", ") : "\u2013" }),
+          el("td", { "data-label": "Notes", text: facts[p.name] ? planetNotes(facts[p.name]) : "\u2013" })
         );
       }))
     );
+  }
+
+  function planetNotes(f) {
+    var n = [];
+    if (f.combust && f.combust.is_combust) n.push("Combust");
+    if (f.vargottama) n.push("Vargottama");
+    if (f.roles && f.roles.indexOf("yogakaraka") >= 0) n.push("Yogakaraka");
+    if (f.conjunct && f.conjunct.length) n.push("With " + f.conjunct.join(", "));
+    return n.length ? n.join(". ") : "\u2013";
   }
 
   var GLOSSARY = [
@@ -511,6 +557,10 @@
     ["House", "The Lagna sign is the first house, the next sign is the second house, and so on through twelve. This is the whole sign method."],
     ["Retrograde", "Seen from Earth, a planet sometimes appears to move backward against the stars. That apparent motion is called retrograde. The Sun and Moon are never retrograde."],
     ["Rahu and Ketu", "The two points where the Moon's path crosses the Sun's path. They are always exactly opposite each other."],
+    ["Dignity", "How comfortable a planet is in its sign. Exalted and own sign are strong. Debilitated is weak. Friend's, neutral and enemy's sign come from the natural relationship between the planet and the lord of the sign."],
+    ["Combust", "A planet very close to the Sun in longitude. Tradition reads it as weakened. The distance allowed differs by planet."],
+    ["Vargottama", "A planet in the same sign in both the Rashi chart and the Navamsa chart. Tradition reads this as added strength."],
+    ["Rules houses", "The houses whose signs the planet owns for this Lagna. A planet carries the affairs of those houses to the house where it sits."],
     ["Ayanamsha", "The angle between the tropical zodiac used in Western astrology and the sidereal zodiac used in Jyotisha. Different schools use slightly different values. This application defaults to Lahiri."]
   ];
   function glossary() {
@@ -522,11 +572,13 @@
   function featureStatus() {
     var items = [
       ["Birth identity and confirmation", true], ["South Indian Rashi chart", true], ["Planetary positions", true],
-      ["Navamsa and other divisional charts", false], ["Vimshottari Dasha explorer", false],
-      ["Ask My Astrologer", false], ["Learn Jyotisha", false]
+      ["Navamsa and 11 other divisional charts", true], ["Vimshottari Dasha explorer", true],
+      ["Dignity, combustion, aspects and yogas", true], ["Transits and Sade Sati", true],
+      ["Ask My Astrologer (rule based)", true], ["Learn Jyotisha", true],
+      ["Review by practicing astrologers", false], ["Verified classical verse citations", false]
     ];
     return el("ul", { class: "status-list" }, items.map(function (i) {
-      return el("li", null, el("span", { text: i[0] }), el("span", { class: "pill " + (i[1] ? "ready" : "later"), text: i[1] ? "Available" : "Not built yet" }));
+      return el("li", null, el("span", { text: i[0] }), el("span", { class: "pill " + (i[1] ? "ready" : "later"), text: i[1] ? "Available" : "Not done yet" }));
     }));
   }
 
@@ -544,6 +596,7 @@
             el("button", { class: "btn quiet", type: "button", text: "Planetary positions", onclick: function () { go("app", "planets"); } }))
         ),
         el("div", null,
+          runningCard(),
           el("div", { class: "card" }, el("h3", { text: "Birth details" }), birthSummary(rec)),
           el("div", { class: "card" }, el("h3", { text: "What is available in this beta" }), featureStatus())
         )
@@ -555,14 +608,33 @@
   function tabKundli(rec) {
     var detail = el("div", { class: "card", "aria-live": "polite" });
     var wrap = el("div", { class: "kundli-wrap" });
+    var info = el("div");
+    var chips = el("div", { class: "chips", role: "group", "aria-label": "Divisional chart" });
+    var order = [1, 9, 2, 3, 4, 7, 10, 12, 16, 20, 24, 30, 60];
     function draw() {
-      wrap.textContent = ""; detail.textContent = "";
-      wrap.appendChild(kundli(rec, function (n) { state.selected = n; draw(); }));
+      wrap.textContent = ""; detail.textContent = ""; info.textContent = ""; chips.textContent = "";
+      var v = state.bundle.vargas[String(state.varga)];
+      order.forEach(function (n) {
+        chips.appendChild(el("button", { class: "chip", type: "button", "data-varga": String(n), "aria-pressed": state.varga === n ? "true" : "false",
+          text: "D" + n + " " + state.bundle.vargas[String(n)].name, onclick: function () { state.varga = n; draw(); } }));
+      });
+      wrap.appendChild(kundli(rec, function (n) { state.selected = n; draw(); }, state.varga));
       detail.appendChild(pointDetail(rec, state.selected));
+      if (state.varga !== 1) {
+        var names = state.signNames || {};
+        detail.appendChild(el("p", { class: "small", style: "margin-top:.75rem", text: "In the " + v.name + " chart (D" + state.varga + ") this point is in " + (names[v.placements[state.selected]] || "sign " + v.placements[state.selected]) + "." }));
+      }
+      append(info, [
+        el("h3", { text: v.name + " (D" + state.varga + ")" }),
+        el("p", { class: "small", text: "Traditionally used for. " + v.area + "." }),
+        el("p", { class: "small muted", text: "How it is calculated. " + v.method }),
+        v.birth_time_warning ? el("div", { class: "notice warn small", text: v.birth_time_warning }) : null
+      ]);
     }
     draw();
     return [
       el("div", { class: "section-title" }, el("h2", { text: "My Kundli" }), el("span", { class: "muted small", text: "South Indian style. Signs stay fixed and the planets move." })),
+      el("div", { class: "card", style: "margin-bottom:1.25rem" }, chips),
       el("div", { class: "grid two" },
         el("div", { class: "card" }, wrap,
           el("div", { class: "legend" }, Object.keys(ABBR).map(function (k) {
@@ -570,7 +642,7 @@
           })),
           el("p", { class: "small muted", style: "text-align:center;margin:.75rem 0 0", text: "The shaded box with the gold corner is the Lagna. A small R marks a retrograde planet." })
         ),
-        el("div", null, detail,
+        el("div", null, detail, el("div", { class: "card" }, info),
           el("div", { class: "card" }, el("h3", { text: "Reading the chart" }),
             el("p", { class: "small", text: "Meena (Pisces) is always the top left box and the signs run clockwise from there. Find the Lagna box, call it the first house, and count clockwise to find the other houses." })))
       ),
@@ -584,7 +656,7 @@
         el("span", { class: "muted small", text: "Sidereal, " + (AYANAMSHA_LABEL[rec.config.ayanamsha] || rec.config.ayanamsha) })),
       el("div", { class: "card" }, planetTable(rec)),
       el("div", { class: "card" }, el("h3", { text: "What these terms mean" }), glossary()),
-      el("p", { class: "small muted", style: "margin-top:1rem", text: "Dignity, combustion and aspects are not shown because they have not been validated yet." })
+      el("p", { class: "small muted", style: "margin-top:1rem", text: "No dignity is assigned to Rahu and Ketu because schools differ. Dignity uses natural relationships only." })
     ];
   }
 
@@ -624,14 +696,15 @@
               el("button", { class: "btn quiet", type: "button", text: "Edit birth details", onclick: function () { go("form"); } }),
               el("button", { class: "btn danger", type: "button", text: "Delete my birth details", onclick: function () {
                 clearSaved();
-                state.record = null; state.confirmed = false; state.selected = "Moon";
+                state.record = null; state.bundle = null; state.chat = []; state.lessons = null; state.lastBody = null; state.varga = 1;
+                state.confirmed = false; state.selected = "Moon";
                 state.form = { birth_date: "", birth_time: "", place: null, fold: null };
                 go("landing");
               } }))
           ),
           el("div", { class: "card" },
             el("h3", { text: "Privacy" }),
-            el("p", { class: "small", text: "Your birth details are kept only in this browser on this device, so that the chart opens again next time. They are sent to the calculation engine to compute the chart and are not stored there. Nothing is sent to any AI service. Deleting removes them from this browser." })
+            el("p", { class: "small", text: "Your birth details are kept only in this browser on this device, so that the chart opens again next time. They are sent to the calculation engine to compute the chart and answer questions, and are not stored there. Questions and answers are not saved anywhere and disappear when the page is closed. Nothing is sent to any AI service. Deleting removes your details from this browser." })
           ),
           el("div", { class: "card" },
             el("h3", { text: "Beta feedback" }),
@@ -644,11 +717,189 @@
     ];
   }
 
+  function runningCard() {
+    var r = state.bundle.running;
+    if (!r) return el("div", { class: "card" }, el("h3", { text: "Current Dasha" }), el("p", { class: "small muted", text: "Today falls outside the 120 year cycle calculated for this chart." }));
+    function row(k, x) { return [el("dt", { text: k }), el("dd", { text: x.lord + ", until " + fmtDay(x.end) })]; }
+    return el("div", { class: "card", id: "running-card" },
+      el("h3", { text: "Current Dasha" }),
+      el("dl", { class: "kv" }, row("Mahadasha", r.mahadasha), row("Antardasha", r.antardasha), row("Pratyantardasha", r.pratyantardasha)),
+      el("div", { class: "actions", style: "margin-top:1rem" },
+        el("button", { class: "btn quiet", type: "button", text: "Open Dasha timeline", onclick: function () { go("app", "dasha"); } }),
+        el("button", { class: "btn quiet", type: "button", text: "Ask a question", onclick: function () { go("app", "ask"); } })));
+  }
+
+  function tabDasha(rec) {
+    var b = state.bundle, d = b.dasha, r = b.running, now = new Date(b.as_of);
+    var bal = d.balance_at_birth.as_years_months_days;
+    function isNow(x) { return new Date(x.start) <= now && now < new Date(x.end); }
+    function line(label, x, cls) {
+      return el("span", { class: "dline " + (cls || "") }, el("b", { text: label }), el("span", { class: "muted", text: fmtDay(x.start) + " to " + fmtDay(x.end) }),
+        isNow(x) ? el("span", { class: "pill ready", text: "Now" }) : null);
+    }
+    var tree = el("div", { class: "dasha-tree" }, d.mahadashas.map(function (md) {
+      if (new Date(md.end) <= new Date(d.birth)) return null;
+      var body = el("div", { class: "dasha-children" });
+      var det = el("details", { class: "dasha-md", "data-lord": md.lord, open: isNow(md) },
+        el("summary", null, line(md.lord + " Mahadasha (" + md.years + " years)", md)), body);
+      function fill() {
+        if (body.childNodes.length) return;
+        md.antardashas.forEach(function (ad) {
+          if (new Date(ad.end) <= new Date(d.birth)) return;
+          var pbody = el("div", { class: "dasha-children" });
+          var adet = el("details", { class: "dasha-ad", open: false }, el("summary", null, line(md.lord + " / " + ad.lord, ad)), pbody);
+          adet.addEventListener("toggle", function () {
+            if (!adet.open || pbody.childNodes.length) return;
+            ad.pratyantardashas.forEach(function (pd) { pbody.appendChild(el("div", { class: "dasha-pd" }, line(md.lord + " / " + ad.lord + " / " + pd.lord, pd))); });
+          });
+          body.appendChild(adet);
+        });
+      }
+      det.addEventListener("toggle", function () { if (det.open) fill(); });
+      if (isNow(md)) fill();
+      return det;
+    }));
+    var t = b.transits;
+    return [
+      el("div", { class: "section-title" }, el("h2", { text: "Vimshottari Dasha" }),
+        el("span", { class: "muted small", text: "Year of " + d.year_days + " days. Dates are calculated boundaries, not events." })),
+      el("div", { class: "grid two" },
+        runningCard(),
+        el("div", { class: "card" }, el("h3", { text: "At birth" }),
+          el("dl", { class: "kv" },
+            el("dt", { text: "Birth star" }), el("dd", { text: d.birth_nakshatra }),
+            el("dt", { text: "First Mahadasha" }), el("dd", { text: d.starting_lord }),
+            el("dt", { text: "Balance at birth" }), el("dd", { text: bal[0] + " years, " + bal[1] + " months, " + bal[2] + " days" })),
+          el("p", { class: "small muted", style: "margin-top:.75rem", text: "The starting period comes from the lord of the Moon's Nakshatra. The balance is the unfinished share of that Nakshatra." }))
+      ),
+      el("div", { class: "card", style: "margin-top:1.25rem" }, el("h3", { text: "Next five years" }),
+        el("table", { class: "planets", id: "outlook-table" },
+          el("thead", null, el("tr", null, ["Mahadasha", "Antardasha", "From", "To", ""].map(function (c) { return el("th", { scope: "col", text: c }); }))),
+          el("tbody", null, b.upcoming.map(function (u) {
+            return el("tr", null, el("td", { class: "name", "data-label": "Mahadasha", text: u.mahadasha }), el("td", { "data-label": "Antardasha", text: u.antardasha }),
+              el("td", { "data-label": "From", text: fmtDay(u.start) }), el("td", { "data-label": "To", text: fmtDay(u.end) }),
+              el("td", { "data-label": "Status" }, u.is_current ? el("span", { class: "pill ready", text: "Now" }) : el("span", { class: "muted", text: "–" })));
+          })))),
+      el("div", { class: "card" }, el("h3", { text: "Full 120 year timeline" }),
+        el("p", { class: "small muted", text: "Open a Mahadasha to see its Antardashas. Open an Antardasha to see its Pratyantardashas." }), tree),
+      el("div", { class: "card" }, el("h3", { text: "Transits today" }),
+        el("p", { class: "small muted", text: "Transits are calculated separately from the birth chart and from the Dasha." }),
+        el("dl", { class: "kv" }, ["Saturn", "Jupiter", "Rahu", "Ketu"].map(function (n) {
+          var x = t.positions[n];
+          return [el("dt", { text: n }), el("dd", { text: x.sign + ", the " + ordinal(x.house_from_moon) + " from your Moon and the " + ordinal(x.house_from_lagna) + " from your Lagna" })];
+        }), el("dt", { text: "Sade Sati" }), el("dd", { text: t.sade_sati.active ? "Active, " + t.sade_sati.phase : "Not active" })),
+        el("h3", { text: "Upcoming sign changes", style: "margin-top:1rem" }),
+        el("ul", { class: "small" }, t.ingresses.slice(0, 12).map(function (i) { return el("li", { text: i.planet + " enters " + i.enters + " on " + fmtDay(i.at) }); })))
+    ];
+  }
+
+  function answerNode(a) {
+    var box = el("div", { class: "msg bot" });
+    box.appendChild(el("div", { class: "msg-head" }, el("strong", { text: a.title }),
+      a.support_category ? el("span", { class: "pill " + (/Strong|Moderate/.test(a.support_category) ? "ready" : "later"), text: a.support_category }) : null));
+    box.appendChild(el("p", { class: "direct", text: a.direct_answer }));
+    a.sections.forEach(function (sec, i) {
+      box.appendChild(el("details", { class: "gloss", open: i < 3 }, el("summary", { text: sec.title }),
+        el("ul", { class: "small" }, sec.items.map(function (t) { return el("li", { text: t }); }))));
+    });
+    if (a.limitations && a.limitations.length) {
+      box.appendChild(el("details", { class: "gloss" }, el("summary", { text: "Limitations and uncertainty" }),
+        el("ul", { class: "small" }, a.limitations.map(function (t) { return el("li", { text: t }); }))));
+    }
+    box.appendChild(el("p", { class: "small muted", style: "margin:.6rem 0 0", text: a.generated_by }));
+    return box;
+  }
+
+  function sendQuestion(text) {
+    text = (text || "").trim();
+    if (!text || state.chatBusy || !state.lastBody) return;
+    var last = null;
+    for (var i = state.chat.length - 1; i >= 0; i--) { if (state.chat[i].role === "bot" && state.chat[i].answer) { last = state.chat[i].answer.topic; break; } }
+    state.chat.push({ role: "user", text: text });
+    state.chatBusy = true;
+    render();
+    var body = Object.assign({}, state.lastBody, { question: text.slice(0, 400), depth: state.chatDepth, context_topic: last });
+    api("/v1/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (a) {
+      state.chat.push({ role: "bot", answer: a });
+    }).catch(function (err) {
+      state.chat.push({ role: "bot", error: err.message + " No answer was generated." });
+    }).then(function () {
+      state.chatBusy = false; render();
+      var log = document.getElementById("chat-log");
+      if (log && log.lastElementChild) log.lastElementChild.scrollIntoView({ behavior: "smooth", block: "start" });
+      var box = document.getElementById("chat-input"); if (box) box.focus({ preventScroll: true });
+    });
+  }
+
+  function tabAsk() {
+    var starters = ["Give me an overview", "Tell me about my career", "Tell me about marriage", "How is my wealth and finances?",
+      "What is my current Dasha?", "What does the next five years look like?", "What are my yogas?", "Why does Saturn matter in my chart?"];
+    var lastAnswer = null;
+    state.chat.forEach(function (m) { if (m.role === "bot" && m.answer) lastAnswer = m.answer; });
+    var chips = (lastAnswer && lastAnswer.suggested_followups ? lastAnswer.suggested_followups : starters);
+    var input = el("input", { type: "text", id: "chat-input", maxlength: "400", autocomplete: "off", placeholder: "Ask about career, marriage, a planet, your Dasha, the coming years", "aria-label": "Your question" });
+    var form = el("form", { class: "chat-form", onsubmit: function (e) { e.preventDefault(); sendQuestion(input.value); } },
+      input, el("button", { class: "btn", type: "submit", disabled: state.chatBusy }, state.chatBusy ? "Working" : "Ask"));
+    var depth = el("select", { id: "chat-depth", "aria-label": "Depth of explanation", onchange: function (e) { state.chatDepth = e.target.value; } },
+      [["simple", "Simple explanation"], ["detailed", "Detailed analysis"], ["expert", "Expert level analysis"], ["teach", "Teach me the principles"]].map(function (o) {
+        return el("option", { value: o[0], selected: o[0] === state.chatDepth, text: o[1] });
+      }));
+    return [
+      el("div", { class: "section-title" }, el("h2", { text: "Ask My Astrologer" }),
+        el("span", { class: "muted small", text: "Answers are built from your calculated chart and a traditional rule library." })),
+      el("div", { class: "notice small" }, "Every answer lists the chart evidence for and against. This is a rule based engine, not an AI model, and your birth details are not sent to any outside service. It has not been reviewed by practicing astrologers. It does not predict death, diagnose illness or give financial advice."),
+      el("div", { class: "card", style: "margin-top:1.25rem" },
+        el("div", { id: "chat-log", class: "chat-log", "aria-live": "polite" },
+          state.chat.length ? state.chat.map(function (m) {
+            if (m.role === "user") return el("div", { class: "msg user", text: m.text });
+            if (m.error) return el("div", { class: "msg bot" }, el("div", { class: "notice error", text: m.error }));
+            return answerNode(m.answer);
+          }) : el("p", { class: "muted", text: "Ask a question, or pick one below to begin." })),
+        el("div", { class: "chips", style: "margin:1rem 0" }, chips.map(function (c) {
+          return el("button", { class: "chip", type: "button", text: c, onclick: function () { sendQuestion(c); } });
+        })),
+        el("div", { class: "field", style: "margin-bottom:.75rem" }, depth),
+        form)
+    ];
+  }
+
+  function tabLearn() {
+    var holder = el("div");
+    function draw() {
+      holder.textContent = "";
+      if (!state.lessons) { holder.appendChild(el("p", { class: "muted", text: "Preparing lessons from your chart" })); return; }
+      state.lessons.forEach(function (l, i) {
+        holder.appendChild(el("details", { class: "card lesson", open: i === 0 },
+          el("summary", null, el("h3", { text: l.title, style: "display:inline" })),
+          el("p", { style: "margin-top:.8rem", text: l.principle }),
+          el("h3", { text: "In your chart", style: "font-size:.95rem" }),
+          el("ul", { class: "small" }, l.in_your_chart.map(function (t) { return el("li", { text: t }); })),
+          el("h3", { text: "Exceptions", style: "font-size:.95rem" }), el("p", { class: "small", text: l.exception }),
+          el("h3", { text: "A contrasting case", style: "font-size:.95rem" }), el("p", { class: "small", text: l.contrast })));
+      });
+    }
+    if (!state.lessons && state.lastBody) {
+      api("/v1/learn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state.lastBody) })
+        .then(function (r) { state.lessons = r.lessons; draw(); })
+        .catch(function (err) { holder.textContent = ""; holder.appendChild(el("div", { class: "notice error", text: err.message })); });
+    }
+    draw();
+    return [
+      el("div", { class: "section-title" }, el("h2", { text: "Learn Jyotisha" }),
+        el("span", { class: "muted small", text: "Each idea is shown through your own chart." })),
+      holder,
+      el("div", { class: "actions" }, el("button", { class: "btn quiet", type: "button", text: "Ask a follow up question", onclick: function () { go("app", "ask"); } }))
+    ];
+  }
+
   function viewApp() {
     var rec = state.record;
     if (!rec) return viewLanding();
     if (state.tab === "kundli") return tabKundli(rec);
     if (state.tab === "planets") return tabPlanets(rec);
+    if (state.tab === "dasha") return tabDasha(rec);
+    if (state.tab === "ask") return tabAsk();
+    if (state.tab === "learn") return tabLearn();
     if (state.tab === "settings") return tabSettings(rec);
     return tabDashboard(rec);
   }

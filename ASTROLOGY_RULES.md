@@ -1,23 +1,53 @@
 # Astrology Rules
 
-Governing document for the classical rule library. The library is empty of interpretive rules today. That is deliberate. No interpretive rule is merged until it meets section 3.
+Governing document for the rule library. Rules may be merged as `unverified` and used for readings without citation. A rule may be shown with a classical citation only after it meets every item in section 3.
 
 ## 1. Rule count
 
 | Kind | Count | Status |
 |---|---|---|
-| Interpretive rules (yogas, results of placements, Dasha results) | 0 | Phase 5 |
+| Named rules (12 yogas, 1 strength rule, 2 Lagna lord rules) | 15 | In `rules.py`. All `unverified` |
+| Generic judging principles (lord placement, dignity, occupants, aspects, significators, divisional confirmation) | 12 | In `consult.py`. All `unverified` |
 | Structural tables used by the calculation engine | 3 | In code, source records pending |
+| Rules with a verified chapter and verse record | 0 | Needs a source reviewer |
 
-## 2. Structural tables in code
+Every rule in the product is marked `unverified`. The conditions are the commonly taught Parashari ones, but nobody has checked a verse in an identified edition. So the product never shows a classical citation, and an automated test fails if a rule text mentions a chapter, verse or text name.
 
-These are definitions of the coordinate system, not predictions. They are universally used in Parashari practice. Exact chapter and verse records have not yet been verified by a source reviewer, so none is cited here.
+## 2. Rules in the library
 
-| Table | Location | Verification status |
-|---|---|---|
-| 12 Rashis and their lords | `zodiac.py` RASHIS | Source record pending |
-| 27 Nakshatras and their Vimshottari lords | `zodiac.py` NAKSHATRAS | Source record pending |
-| Nakshatra span 13 deg 20 min, Pada span 3 deg 20 min | `zodiac.py` | Arithmetic (360 / 27 and 360 / 108) |
+| Rule | Required condition |
+|---|---|
+| Gajakesari | Jupiter in a kendra from the Moon |
+| Budhaditya | Sun and Mercury in the same sign |
+| Chandra Mangala | Moon and Mars in the same sign |
+| Ruchaka, Bhadra, Hamsa, Malavya, Shasha | Mars, Mercury, Jupiter, Venus or Saturn in own or exaltation sign and in a kendra from the Lagna. Both parts are required |
+| Raja Yoga | A kendra lord and a trikona lord joined by conjunction, mutual aspect or exchange, or one planet ruling a kendra and a trikona |
+| Dhana Yoga | Lords of the 2nd, 5th, 9th and 11th joined by conjunction, mutual aspect or exchange |
+| Viparita Raja Yoga | Lord of the 6th, 8th or 12th placed in the 6th, 8th or 12th |
+| Parivartana | Two planets in each other's signs. Classed Maha, Dainya or Khala by the houses involved |
+| Vargottama | Same sign in D1 and D9 |
+| Lagna lord strong or strained | Lagna lord in a kendra or trikona with adequate dignity, or in a dusthana or debilitated |
+
+Deliberately left out because their conditions are contested between sources. Kemadruma, Kala Sarpa, Neecha Bhanga, Mangal Dosha, gemstones, remedies and chart matching. The consultation engine declines these by name.
+
+## 2a. Structural tables
+
+Sign lords, Nakshatra lords and the Vimshottari order are definitions of the system. They are universally used. Their verse records are also pending.
+
+## 2b. Support categories
+
+The category shown with a reading is a fixed function of two counts, the supporting factors S and the opposing factors O.
+
+| Condition, checked in order | Category |
+|---|---|
+| S plus O under 3 | Insufficient evidence |
+| S at least 4 and S at least twice O | Strong traditional support |
+| S and O within 1 of each other and both at least 2 | Mixed indications |
+| S greater than O | Moderate traditional support |
+| S equal to O | Mixed indications |
+| Otherwise | Limited traditional support |
+
+This is a counting rule, not a weighting by importance. A practicing astrologer weighs factors by judgment, which this rule does not reproduce. It is a statement about agreement inside the tradition and never a probability.
 
 ## 3. Admission criteria for an interpretive rule
 
