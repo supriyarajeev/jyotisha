@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# Secrets and local configuration. Never commit these.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Personal data. Birth profiles and local databases stay off GitHub.
+*.sqlite
+*.sqlite3
+*.db
+data/
+profiles/
+backend/tests/golden/private_*.csv
+
+# Node (frontend, later phases)
+node_modules/
+.next/
+out/
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
+
+# Exports and screenshots. Charts and reports of real people stay off GitHub.
+*.png
+*.jpg
+*.jpeg
+*.pdf
+*.xlsx
+*.xls
+Screenshot*
+exports/
+charts/
+*.csv
+!backend/tests/golden/reference_charts.csv
