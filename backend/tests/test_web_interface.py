@@ -23,7 +23,7 @@ EXPECTED_LAYOUT = {12: (1, 1), 1: (1, 2), 2: (1, 3), 3: (1, 4), 4: (2, 4), 5: (3
 
 def test_index_and_assets_are_served():
     r = client.get("/")
-    assert r.status_code == 200 and "Jyotisha" in r.text and "Public Beta" in r.text
+    assert r.status_code == 200 and "My Janma Patrika" in r.text and "Public Beta" in r.text
     for path in ("/static/app.js", "/static/styles.css"):
         assert client.get(path).status_code == 200
     assert client.get("/v1/health").json()["status"] == "ok"
@@ -220,16 +220,21 @@ def test_full_flow_matches_api_on_desktop_and_mobile(live_server, browser, tmp_p
     page.get_by_role("button", name="Ask", exact=True).click()
     page.locator(".msg.bot").nth(4).wait_for()
     full_text = page.locator(".msg.bot").nth(4).inner_text().lower()
-    for heading in ("you at a glance", "where you are now", "your strongest planets", "helpful planets for your rising sign",
-                    "special combinations in your chart (yogas)", "luck and fortune"):
+    for heading in ("you at a glance", "health and vitality", "wealth and finances", "career and profession", "love and relationships",
+                    "marriage, husband or wife", "struggles and resilience", "special combinations in your chart (yogas)",
+                    "planetary positions", "main periods (mahadasha)", "sub periods (antardasha)"):
         assert heading in full_text, heading
+    assert "your strongest planets" not in full_text and "planets that need care" not in full_text
+    reading = page.locator(".msg.bot").nth(4)
+    assert reading.locator("table.data").count() == 3 and reading.locator("table.data").first.locator("tbody tr").count() == 10
+    assert reading.locator("table.data").nth(1).locator(".pill", has_text="Now").count() == 1
     assert page.locator(".msg.bot details").count() == 0
 
     # Download the Kundli. A real PDF arrives as a file download.
     page.get_by_role("button", name="Dashboard", exact=True).click()
     with page.expect_download() as dl:
         page.locator('[data-action="download-kundli"]').first.click()
-    assert dl.value.suggested_filename == "jyotisha-kundli.pdf"
+    assert dl.value.suggested_filename == "my-janma-patrika.pdf"
     saved = tmp_path / "kundli.pdf"
     dl.value.save_as(str(saved))
     assert saved.read_bytes()[:5] == b"%PDF-" and saved.stat().st_size > 8000

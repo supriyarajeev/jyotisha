@@ -77,7 +77,7 @@ def test_tracked_files_are_product_files_only():
         pytest.skip("Not a Git checkout")
     if not out.strip():
         pytest.skip("Not a Git checkout")
-    allowed = {".py", ".md", ".json", ".sql", ".txt", ".se1", ".html", ".css", ".js", ".example", ".gitignore", ""}
+    allowed = {".py", ".md", ".json", ".sql", ".txt", ".se1", ".html", ".css", ".js", ".example", ".gitignore", ".dockerignore", ".yaml", ""}
     for name in out.split("\n"):
         if not name:
             continue

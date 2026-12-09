@@ -75,7 +75,7 @@ def build_pdf(bundle: dict, now: datetime) -> bytes:
     def bullets(points):
         return ListFlowable([ListItem(Paragraph(p, body), leftIndent=10) for p in points], bulletType="bullet", bulletFontSize=6, leftIndent=12)
 
-    story = [Paragraph("Jyotisha", h1), Paragraph("Kundli and reading. South Indian Parashari. Educational use.", sub)]
+    story = [Paragraph("My Janma Patrika", h1), Paragraph("Kundli and reading. South Indian Parashari. Educational use.", sub)]
 
     hh, mm_ = rec["input"]["birth_time"][:5].split(":")
     clock = f"{int(hh) % 12 or 12}.{mm_} {'am' if int(hh) < 12 else 'pm'}"
@@ -145,13 +145,13 @@ def build_pdf(bundle: dict, now: datetime) -> bytes:
 
     buf = BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=14 * mm, bottomMargin=14 * mm,
-                            title="Jyotisha Kundli", author="Jyotisha")
+                            title="My Janma Patrika", author="My Janma Patrika")
 
     def footer(canvas, doc_):
         canvas.saveState()
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(colors.HexColor("#6b6f85"))
-        canvas.drawCentredString(A4[0] / 2, 8 * mm, f"Jyotisha  |  Educational Jyotisha application  |  Page {doc_.page}")
+        canvas.drawCentredString(A4[0] / 2, 8 * mm, f"My Janma Patrika  |  Educational Jyotisha application  |  Page {doc_.page}")
         canvas.restoreState()
 
     doc.build(story, onFirstPage=footer, onLaterPages=footer)

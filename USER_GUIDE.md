@@ -26,13 +26,13 @@ If the time fell in an hour that repeated when clocks were set back, the applica
 ## Questions you can ask
 
 1. Give me my full reading.
-2. Which planets are favourable for me. Which are strong or weak.
 3. What are my yogas.
 4. Tell me about my luck and fortune.
 5. When is my marriage window and what kind of partner.
 6. What kind of work suits me. Tell me about my career.
 7. What is my current period. What does the next five years look like.
-8. Any of 14 life areas, such as wealth, health, education, children, home, travel abroad or spirituality.
+8. Any of 16 life themes. Health, wealth and finances, career, education, advanced studies, fortune and luck, effort and siblings, love and relationships, marriage, friendship, parents, children, home and property, struggles, travel abroad, spirituality.
+8a. Show my Dasha periods, or show my planetary positions, for tables.
 9. Why does Saturn matter in my chart, or any other planet.
 
 Add "between 25 and 35" to a timing question to set the age range.
@@ -41,7 +41,7 @@ The application declines to predict death, diagnose illness, give investment adv
 
 ## Download your Kundli
 
-Click Download Kundli (PDF) on the Dashboard or on My Kundli. The file `jyotisha-kundli.pdf` is saved to your browser's Downloads folder. It contains both charts, the planet table, your Dasha periods and your full reading.
+Click Download Kundli (PDF) on the Dashboard or on My Kundli. The file `my-janma-patrika.pdf` is saved to your browser's Downloads folder. It contains both charts, the planet table, your Dasha periods and your full reading.
 
 ## Reading the answers
 

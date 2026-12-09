@@ -55,7 +55,8 @@ Readings lead with plain language. Three tables in `consult.py` supply it, and a
 
 | Table | Size | Used for |
 |---|---|---|
-| `MEANING` | 14 areas by 4 ratings, 56 sentences | What a rating traditionally means in daily life |
+| `MEANING` | 16 themes by 4 ratings, 64 sentences | What a rating traditionally means in daily life |
+| `GOOD_INFLUENCE`, `HARD_INFLUENCE`, `PUSH_INFLUENCE` | 4, 7 and 7 planets | What a planet's presence means for a theme in everyday terms, such as delay, friction or goodwill |
 | `SIGN_TRAITS` and `PARTNER_BY_PLANET` | 12 signs and 9 planets | The kind of partner shown by the 7th house |
 | `WORK_BY_PLANET` | 9 planets | The kind of work linked to the 10th house lord and occupants |
 

@@ -40,34 +40,38 @@ HOUSE_MEANS = {
 }
 
 AREAS = {
-    "career": dict(label="Career and profession", houses=(10,), support=(6, 2, 11), karakas=("Sun", "Saturn", "Mercury", "Jupiter"), varga=10,
-                   words=("career", "job", "profession", "work", "promotion", "business", "employment", "boss", "office")),
-    "marriage": dict(label="Marriage and spouse", houses=(7,), support=(2, 4), karakas=("Venus", "Jupiter"), varga=9,
-                     words=("marriage", "marry", "marri", "spouse", "husband", "wife", "wedding", "partner", "relationship", "love")),
-    "wealth": dict(label="Wealth and finances", houses=(2, 11), support=(5, 9), karakas=("Jupiter", "Venus"), varga=2,
-                   words=("wealth", "money", "finance", "income", "rich", "savings", "earn", "salary", "invest", "stock", "lottery")),
     "health": dict(label="Health and vitality", houses=(1,), support=(6, 8), karakas=("Sun", "Moon"), varga=1,
                    words=("health", "vitality", "illness", "disease", "sick", "energy", "body", "fitness")),
+    "wealth": dict(label="Wealth and finances", houses=(2, 11), support=(5, 9), karakas=("Jupiter", "Venus"), varga=2,
+                   words=("wealth", "money", "financ", "income", "rich", "savings", "earn", "salary", "invest", "stock", "lottery")),
+    "career": dict(label="Career and profession", houses=(10,), support=(6, 2, 11), karakas=("Sun", "Saturn", "Mercury", "Jupiter"), varga=10,
+                   words=("career", "job", "profession", "work", "promotion", "business", "employment", "boss", "office")),
+    "higher_education": dict(label="Advanced studies", houses=(9,), support=(5,), karakas=("Jupiter",), varga=24,
+                             words=("advanced stud", "higher stud", "higher education", "further stud", "masters", "master s", "phd", "doctorate", "postgrad", "research", "graduate school", "specialis", "specializ")),
     "education": dict(label="Education and learning", houses=(4, 5), support=(9, 2), karakas=("Mercury", "Jupiter"), varga=24,
-                      words=("education", "study", "studies", "exam", "college", "university", "degree", "learning", "school", "research", "phd")),
+                      words=("education", "study", "studies", "exam", "college", "university", "degree", "learning", "school")),
+    "fortune": dict(label="Fortune and luck", houses=(9,), support=(5, 11), karakas=("Jupiter",), varga=9,
+                    words=("fortune", "luck", "opportunit", "destiny", "bhagya")),
+    "courage": dict(label="Effort, courage and siblings", houses=(3,), support=(11,), karakas=("Mars",), varga=3,
+                    words=("sibling", "brother", "sister", "courage", "initiative", "effort", "hard work", "confidence")),
+    "love": dict(label="Love and relationships", houses=(5,), support=(7, 11), karakas=("Venus",), varga=9,
+                 words=("love", "relationship", "romance", "romantic", "dating", "girlfriend", "boyfriend", "crush")),
+    "marriage": dict(label="Marriage, husband or wife", houses=(7,), support=(2, 4), karakas=("Venus", "Jupiter"), varga=9,
+                     words=("marriage", "marry", "marri", "spouse", "husband", "wife", "wedding", "partner")),
+    "friends": dict(label="Friendship and gains", houses=(11,), support=(3,), karakas=("Jupiter",), varga=1,
+                    words=("friend", "network", "social", "gains")),
+    "parents": dict(label="Parents and family", houses=(9, 4), support=(), karakas=("Sun", "Moon"), varga=12,
+                    words=("parent", "father", "mother", "ancest", "family")),
     "children": dict(label="Children", houses=(5,), support=(9,), karakas=("Jupiter",), varga=7,
                      words=("child", "children", "kids", "son", "daughter", "progeny", "pregnan")),
     "home": dict(label="Home, property and comforts", houses=(4,), support=(2, 11), karakas=("Moon", "Mars", "Venus"), varga=4,
-                 words=("home", "house", "property", "land", "vehicle", "car", "comfort", "real estate", "mother")),
-    "parents": dict(label="Parents and ancestry", houses=(9, 4), support=(), karakas=("Sun", "Moon"), varga=12,
-                    words=("parent", "father", "ancest", "family")),
-    "courage": dict(label="Siblings, courage and effort", houses=(3,), support=(11,), karakas=("Mars",), varga=3,
-                    words=("sibling", "brother", "sister", "courage", "initiative", "effort")),
-    "spirituality": dict(label="Spirituality and inner life", houses=(9, 12), support=(5,), karakas=("Jupiter", "Ketu"), varga=20,
-                         words=("spiritual", "moksha", "meditation", "dharma", "religion", "inner", "god", "temple")),
+                 words=("home", "house", "property", "land", "vehicle", "car", "comfort", "real estate")),
+    "obstacles": dict(label="Struggles and resilience", houses=(6, 8, 12), support=(), karakas=("Saturn",), varga=30,
+                      words=("obstacle", "delay", "struggle", "difficult", "problem", "enemy", "debt", "setback", "recover", "hardship")),
     "foreign": dict(label="Foreign travel and settlement", houses=(12, 9), support=(7,), karakas=("Rahu",), varga=1,
                     words=("foreign", "abroad", "travel", "overseas", "settle", "visa", "immigra", "relocat")),
-    "fortune": dict(label="Fortune and opportunities", houses=(9,), support=(5, 11), karakas=("Jupiter",), varga=9,
-                    words=("fortune", "luck", "opportunit", "destiny", "bhagya")),
-    "friends": dict(label="Friends and gains", houses=(11,), support=(3,), karakas=("Jupiter",), varga=1,
-                    words=("friend", "network", "social", "gains")),
-    "obstacles": dict(label="Obstacles, delays and resilience", houses=(6, 8, 12), support=(), karakas=("Saturn",), varga=30,
-                      words=("obstacle", "delay", "struggle", "difficult", "problem", "enemy", "debt", "setback", "recover")),
+    "spirituality": dict(label="Spirituality and inner life", houses=(9, 12), support=(5,), karakas=("Jupiter", "Ketu"), varga=20,
+                         words=("spiritual", "moksha", "meditation", "dharma", "religion", "inner", "god", "temple")),
 }
 
 HOUSE_PLAIN = R.HOUSE_PLAIN
@@ -153,6 +157,14 @@ MEANING = {
                 "Friends are supportive and gains through contacts are likely.",
                 "Friendships and gains are uneven, with a few reliable people among many.",
                 "Tradition expects a small circle and gains that come slowly."),
+    "love": ("Tradition expects warm, happy relationships and affection that is returned.",
+             "Relationships are generally happy, with some ups and downs along the way.",
+             "Love brings both joy and heartache. Tradition would advise going slowly and being clear about expectations.",
+             "Tradition expects matters of the heart to take patience, with relationships that start late or need work."),
+    "higher_education": ("Tradition expects success in advanced study, research or specialised training.",
+                         "Higher study goes well, with steady effort needed to finish.",
+                         "Advanced study brings progress with interruptions, such as a change of subject or a gap.",
+                         "Tradition expects higher study to take extra persistence, or to be gained later or outside the usual route."),
     "obstacles": ("Tradition expects you to handle setbacks well and come out ahead of rivals.",
                   "Setbacks are manageable and are usually overcome with effort.",
                   "Setbacks come regularly, and so does the ability to recover.",
@@ -215,13 +227,61 @@ CATEGORY_RULE = ("Counts of supporting and opposing factors decide the category.
                  "2 on each side is mixed. Otherwise more supporting is moderate and more opposing is limited.")
 
 
+GOOD_INFLUENCE = {"Jupiter": "Good advice, goodwill and steady growth", "Venus": "Comfort, charm and supportive relationships",
+                  "Mercury": "Skill, clear thinking and good communication", "Moon": "Emotional support and public goodwill"}
+HARD_INFLUENCE = {"Saturn": "delays and extra responsibility, with rewards that come late through steady effort", "Mars": "impatience, haste or conflict",
+                  "Sun": "ego clashes or friction with people in authority", "Rahu": "restlessness and sudden, unconventional turns",
+                  "Ketu": "detachment or loss of interest at times", "Moon": "changing moods and unsettled feelings", "Mercury": "overthinking or miscommunication"}
+PUSH_INFLUENCE = {"Saturn": "Persistence and patience", "Mars": "Drive and competitive energy", "Sun": "Confidence and authority", "Rahu": "Ambition",
+                  "Ketu": "Sharp focus", "Moon": "Sensitivity to what people need", "Mercury": "Resourcefulness"}
+
+
+def _life(text: str, principle: str, polarity: str) -> str:
+    """What a factor means in everyday life. Chosen by the kind of factor and the planet involved."""
+    m = re.search(r"(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)", text.replace("The significator", "").replace(" lord ", " ~ ", 1) if principle.startswith(("A natural", "Malefics", "The aspect")) else "")
+    planet = m.group(1) if m else ""
+    karaka = text.startswith("The significator")
+    if principle.startswith(("A natural benefic", "The aspect of a natural benefic")):
+        return f"{GOOD_INFLUENCE.get(planet, 'Helpful influences')} work in your favour here."
+    if principle.startswith("Malefics in the 3rd"):
+        return f"{PUSH_INFLUENCE.get(planet, 'Determination')} helps you get results here."
+    if principle.startswith(("A natural malefic", "The aspect of Saturn or Mars")):
+        return f"Watch for {HARD_INFLUENCE.get(planet, 'pressure')}."
+    if principle.startswith("A planet in exaltation"):
+        return "The natural strengths behind this area are well developed in you." if karaka else "You have natural ability in this area."
+    if principle.startswith("A debilitated planet"):
+        return "The natural strengths behind this area need conscious effort to build." if karaka else "Confidence in this area has to be built over time."
+    if principle.startswith("A planet close to the Sun"):
+        return "Your efforts here can be overshadowed or go unnoticed at times."
+    if principle.startswith("Kendras and trikonas"):
+        return "The wider conditions around this area are on your side." if karaka else "This area has solid backing in your chart, so effort here tends to pay off."
+    if principle.startswith("The 6th, 8th and 12th"):
+        return "The wider conditions around this area bring some strain." if karaka else "Progress here tends to come after obstacles or delay."
+    if principle.startswith("Strength repeated"):
+        return "The promise here is deep rooted and dependable."
+    if principle.startswith("Weakness in the relevant"):
+        return "Results here can fall short of first impressions unless you follow through."
+    if " is present." in text:
+        name = text.split(" is present.")[0]
+        return f"A special combination in your chart ({name}) {'adds support to' if polarity == 'supporting' else 'adds strain to' if polarity == 'opposing' else 'is linked to'} this area."
+    return ""
+
+
+def _distinct(items: list[dict], n: int) -> list[str]:
+    out = []
+    for x in items:
+        if x["life"] and x["life"] not in out:
+            out.append(x["life"])
+    return out[:n]
+
+
 class _Factors:
     def __init__(self) -> None:
         self.items: list[dict] = []
 
     def add(self, polarity: str, text: str, principle: str, plain: str = "") -> None:
         self.items.append({"id": f"E{len(self.items) + 1}", "polarity": polarity, "text": text, "principle": principle,
-                           "plain": plain or text})
+                           "plain": plain or text, "life": _life(text, principle, polarity)})
 
     def of(self, polarity: str) -> list[dict]:
         return [f for f in self.items if f["polarity"] == polarity]
@@ -421,9 +481,9 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
     direct = PLAIN_CATEGORY[r["category"]].format(x=label.lower()) + (" In everyday terms. " + meaning(key, r["category"]) if r["category"] in _LEVEL else "")
     if r["category"] != "Insufficient evidence":
         if r["supporting"]:
-            plain.append({"heading": "Why. The helpful signs", "points": [x["plain"] for x in r["supporting"][:3]]})
+            plain.append({"heading": "What helps", "points": _distinct(r["supporting"], 4)})
         if r["opposing"]:
-            plain.append({"heading": "Why. The difficult signs", "points": [x["plain"] for x in r["opposing"][:3]]})
+            plain.append({"heading": "What to watch", "points": _distinct(r["opposing"], 4)})
 
     # Timing, in plain words, always for marriage and whenever asked.
     windows = []
@@ -474,6 +534,9 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
         lb = R.luck_block(bundle, meaning("fortune", r["category"]))
         plain.insert(0, {"heading": lb["heading"], "points": lb["points"][1:]})
 
+    if not (wants_when or key == "marriage"):
+        plain.append({"heading": "Timing", "points": [_when_active(bundle, r, now)]})
+
     sections = []
 
     def items(fs, with_principle):
@@ -516,7 +579,7 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
             ]})
 
     if focus == "against":
-        plain = [{"heading": "What could work against it", "points": [x["plain"] for x in r["opposing"]] or ["Nothing in the rule library counts against this area in the chart."]}] + [p for p in plain if p["heading"] != "Why. The difficult signs"]
+        plain = [{"heading": "What could work against it", "points": _distinct(r["opposing"], 8) or ["Nothing in the rule library counts against this area in the chart."]}] + [p for p in plain if p["heading"] != "What to watch"]
 
     limits = list(LIMITS)
     if key == "health":
@@ -633,7 +696,9 @@ def _dasha_answer(bundle: dict, now) -> dict:
              {"heading": "How periods work", "points": [
                  f"Your life is divided into planetary periods that add up to 120 years. Your birth star, {d['birth_nakshatra']}, set the first one. Each main period has nine sub periods.",
                  "A period brings forward what its planet stands for and the parts of life that planet is in charge of in your chart."]}]
-    return {"topic": "dasha", "title": "Your current period", "support_category": None, "plain_answer": plain,
+    plain = [plain[0], plain[2]]
+    return {"topic": "dasha", "title": "Your Dasha periods", "support_category": None, "plain_answer": plain,
+            "tables": dasha_tables(bundle, now) + [outlook_table(bundle, now, 5.0)],
             "direct_answer": f"You are in the {run['mahadasha']['lord']} main period and the {run['antardasha']['lord']} sub period. Here is what tradition expects from them.",
             "sections": [{"title": "Running periods", "items": items}, {"title": "The period lords in this chart", "items": lords},
                          {"title": "Next Antardashas", "items": [f"{u['mahadasha']} Mahadasha, {u['antardasha']} Antardasha. {_date(u['start'])} to {_date(u['end'])}." for u in nxt[:6]]},
@@ -667,7 +732,8 @@ def _outlook_answer(bundle: dict, now, years: float = 5.0) -> dict:
     if first:
         direct = f"Here is how tradition would read the next {years:g} years, period by period. It shows which parts of life come into focus and when. It is a map of timing, not a forecast of events."
     return {"topic": "outlook", "title": f"Your next {years:g} years", "support_category": None, "direct_answer": direct,
-            "plain_answer": R.outlook_blocks(bundle, now, years),
+            "plain_answer": R.outlook_blocks(bundle, now, years)[1:],
+            "tables": [outlook_table(bundle, now, years)],
             "sections": sections, "evidence": [], "rules": [], "limitations": LIMITS,
             "suggested_followups": ["Tell me about my career", "What is my current Dasha?", "What are my yogas?"]}
 
@@ -687,39 +753,103 @@ def _yoga_names():
     return [r for r in RULES if r.kind == "yoga"]
 
 
+def _when_active(bundle: dict, r: dict, now: datetime) -> str:
+    birth = datetime.fromisoformat(bundle["dasha"]["birth"])
+    age_now = (now - birth).days / 365.25
+    run = running(bundle["dasha"], now)
+    rel = set(r["relevant_planets"])
+    if run and (run["mahadasha"]["lord"] in rel or run["antardasha"]["lord"] in rel):
+        which = "main period" if run["mahadasha"]["lord"] in rel else "sub period"
+        until = run["mahadasha"]["end"] if run["mahadasha"]["lord"] in rel else run["antardasha"]["end"]
+        return f"In focus now, through your current {which}, until {_date(until)}."
+    ahead = [w for w in timing_windows(bundle, set(r["relevant_planets"]), age_now, age_now + 15, now) if w["status"] == "ahead"]
+    if ahead:
+        w = ahead[0]
+        return f"Comes into focus next from {_date(w['start'])} to {_date(w['end'])}, around age {w['age_from']:g} to {w['age_to']:g}."
+    return "No period in the next 15 years puts this area in special focus."
+
+
+def positions_table(bundle: dict) -> dict:
+    rec = bundle["record"]
+    rows = [["Lagna (rising sign)", rec["lagna"]["rashi"], rec["lagna"]["degrees_in_rashi_dms"], rec["lagna"]["nakshatra"], str(rec["lagna"]["pada"]), "1", R.HOUSE_PLAIN[1].capitalize()]]
+    for n, g in rec["grahas"].items():
+        retro = " (R)" if g.get("retrograde") and n not in ("Rahu", "Ketu") else ""
+        rows.append([n + retro, g["rashi"], g["degrees_in_rashi_dms"], g["nakshatra"], str(g["pada"]), str(g["house"]), R.HOUSE_PLAIN[g["house"]].capitalize()])
+    return {"title": "Planetary positions", "columns": ["Planet", "Sign", "Degree", "Birth star", "Quarter", "House", "Area of life"], "rows": rows,
+            "note": "(R) marks a retrograde planet. House is counted from the rising sign."}
+
+
+def dasha_tables(bundle: dict, now: datetime) -> list[dict]:
+    d = bundle["dasha"]
+    run = running(d, now)
+    main = []
+    for md in d["mahadashas"]:
+        if md["end"] <= d["birth"]:
+            continue
+        is_now = bool(run and run["mahadasha"]["start"] == md["start"])
+        main.append([md["lord"], _date(max(md["start"], d["birth"])), _date(md["end"]), f"{R.age_at(bundle, md['start']):g} to {R.age_at(bundle, md['end']):g}", "Now" if is_now else ""])
+    out = [{"title": "Main periods (Mahadasha)", "columns": ["Planet", "From", "To", "Age", ""], "rows": main,
+            "note": "Each main period is ruled by one planet. Dates are calculated boundaries, not events."}]
+    if run:
+        cur = next(m for m in d["mahadashas"] if m["start"] == run["mahadasha"]["start"])
+        sub = [[ad["lord"], _date(ad["start"]), _date(ad["end"]), f"{R.age_at(bundle, ad['start']):g} to {R.age_at(bundle, ad['end']):g}",
+                "Now" if ad["start"] == run["antardasha"]["start"] else ""] for ad in cur["antardashas"]]
+        out.append({"title": f"Sub periods (Antardasha) inside the current {cur['lord']} main period", "columns": ["Planet", "From", "To", "Age", ""], "rows": sub, "note": ""})
+        cur_ad = next(a for a in cur["antardashas"] if a["start"] == run["antardasha"]["start"])
+        fine = [[pd["lord"], _date(pd["start"]), _date(pd["end"]), "Now" if pd["start"] == run["pratyantardasha"]["start"] else ""] for pd in cur_ad["pratyantardashas"]]
+        out.append({"title": f"Sub sub periods (Pratyantardasha) inside the current {cur['lord']} / {cur_ad['lord']} sub period", "columns": ["Planet", "From", "To", ""], "rows": fine, "note": ""})
+    return out
+
+
+def outlook_table(bundle: dict, now: datetime, years: float) -> dict:
+    c = bundle["analysis"]
+    rows = []
+    for u in upcoming(bundle["dasha"], now, years):
+        e = c["planets"][u["antardasha"]]
+        rows.append([f"{u['mahadasha']} / {u['antardasha']}", "Now" if u["is_current"] else _date(u["start"]), _date(u["end"]),
+                     f"{R.age_at(bundle, u['start']):g} to {R.age_at(bundle, u['end']):g}", R.themes(c, u["antardasha"]).capitalize(), R.tone(e).capitalize()])
+    return {"title": f"The next {years:g} years, period by period", "columns": ["Main / sub period", "From", "To", "Age", "What comes into focus", "Expected tone"],
+            "rows": rows, "note": "Supportive means tradition expects effort to be rewarded. Demanding means it expects patience to be needed. Mixed is in between."}
+
+
 def _overview_answer(bundle: dict, now) -> dict:
     c = bundle["analysis"]
-    groups = {"Favourable": [], "Fairly favourable": [], "Mixed": [], "Needs more effort": [], "Unclear": []}
-    technical = []
-    for key in AREAS:
-        r = area_reading(bundle, key, now)
-        why = ""
-        pick = r["supporting"] if r["category"] in ("Strong traditional support", "Moderate traditional support") else r["opposing"] or r["supporting"]
-        if pick and r["category"] in _LEVEL:
-            why = " Main reason. " + pick[0]["plain"]
-        groups[RATING[r["category"]]].append(f"{r['label']}. {meaning(key, r['category'])}{why}")
-        technical.append(f"{r['label']}. {r['category']} ({len(r['supporting'])} supporting, {len(r['opposing'])} opposing factors).")
-    heads = {"Favourable": "Areas tradition reads as favourable", "Fairly favourable": "Areas that are fairly favourable",
-             "Mixed": "Areas with a mixed picture", "Needs more effort": "Areas that need more effort and patience",
-             "Unclear": "Areas the chart does not speak clearly on"}
     rec = bundle["record"]["birth_identity"]
-    lord = c["planets"][c["lagna"]["lord"]]
+    technical, themes, best, hard = [], [], [], []
+    for key, a in AREAS.items():
+        r = area_reading(bundle, key, now)
+        rating = RATING[r["category"]]
+        pts = [meaning(key, r["category"])]
+        if r["category"] in _LEVEL:
+            if r["supporting"]:
+                pts.append("What helps. " + " ".join(_distinct(r["supporting"], 3)))
+            if r["opposing"]:
+                pts.append("What to watch. " + " ".join(_distinct(r["opposing"], 3)))
+        pts.append("Timing. " + _when_active(bundle, r, now))
+        themes.append({"heading": f"{r['label']} ({rating})", "points": pts})
+        technical.append(f"{r['label']}. {r['category']} ({len(r['supporting'])} supporting, {len(r['opposing'])} opposing factors).")
+        if rating == "Favourable":
+            best.append(r["label"].lower())
+        elif rating == "Needs more effort":
+            hard.append(r["label"].lower())
+    run = running(bundle["dasha"], now)
     glance = {"heading": "You at a glance", "points": [
-        f"Your rising sign (Lagna) is {rec['lagna']}. Your Moon sign (Rashi) is {rec['janma_rashi']}. Your birth star (Nakshatra) is {rec['janma_nakshatra']}, quarter {rec['nakshatra_pada']}.",
-        f"The ruling planet of your chart is {lord['name']}. {R.strength_sentence(lord)}"]}
-    fortune = area_reading(bundle, "fortune", now)
-    plain = [glance] + ([R.period_block(bundle, now)] if R.period_block(bundle, now) else []) + R.planet_blocks(bundle) \
-        + [R.yoga_block(bundle), R.luck_block(bundle, meaning("fortune", fortune["category"]))] \
-        + [{"heading": heads[k], "points": v} for k, v in groups.items() if v]
-    best = len(groups["Favourable"]) + len(groups["Fairly favourable"])
+        f"Your rising sign (Lagna) is {rec['lagna']}. Your Moon sign (Rashi) is {rec['janma_rashi']}. Your birth star (Nakshatra) is {rec['janma_nakshatra']}, quarter {rec['nakshatra_pada']}."]
+        + ([f"You are in the {run['mahadasha']['lord']} main period until {_date(run['mahadasha']['end'])}, and in its {run['antardasha']['lord']} sub period until {_date(run['antardasha']['end'])}."] if run else [])}
+    direct = "Here is how tradition would read each part of your life from your chart."
+    if best:
+        direct += f" The brightest areas are {', '.join(best[:4])}."
+    if hard:
+        direct += f" The areas asking for the most patience are {', '.join(hard[:4])}."
     return {"topic": "overview", "title": "Your full reading", "support_category": None,
-            "direct_answer": f"Of 14 areas of life, tradition would read {best} as favourable or fairly favourable, {len(groups['Mixed'])} as mixed and {len(groups['Needs more effort'])} as needing more effort. Each is described below in terms of what tradition expects in daily life.",
-            "plain_answer": plain,
+            "direct_answer": direct,
+            "plain_answer": [glance] + themes + [R.yoga_block(bundle)],
+            "tables": [positions_table(bundle)] + dasha_tables(bundle, now)[:2],
             "sections": [{"title": "Chart basics", "items": [f"Lagna is {c['lagna']['sign']} with lord {c['lagna']['lord']}. {_planet_line(c, c['lagna']['lord'])}. The Moon is in its {c['moon']['paksha']} phase."]},
                          {"title": "Factor counts behind each rating", "items": technical},
                          {"title": "How the rating is decided", "items": [CATEGORY_RULE, "A rating counts the traditional factors for and against. It does not weigh them the way an experienced astrologer would."]}],
             "evidence": [], "rules": bundle["rules"], "limitations": LIMITS,
-            "suggested_followups": ["When is my marriage window and what kind of partner?", "What kind of work suits me?", "What does the next five years look like?", "Tell me about my luck and fortune"]}
+            "suggested_followups": ["Tell me about my health", "How is my wealth and finances?", "Tell me about love and relationships", "What does the next five years look like?"]}
 
 
 def _planets_answer(bundle: dict) -> dict:
@@ -731,7 +861,8 @@ def _planets_answer(bundle: dict) -> dict:
     direct = (f"Strong by sign. {', '.join(strong) if strong else 'none'}. Weakest by sign (debilitated). {', '.join(weak) if weak else 'none'}. "
               f"Helpful for your rising sign. {', '.join(fav) if fav else 'none'}. Details for every planet follow.")
     return {"topic": "planets", "title": "Your planets, strong and weak, helpful and challenging", "support_category": None,
-            "direct_answer": direct, "plain_answer": R.planet_blocks(bundle), "sections": [], "evidence": [], "rules": [], "limitations": LIMITS,
+            "direct_answer": direct, "plain_answer": R.planet_blocks(bundle), "tables": [positions_table(bundle)],
+            "sections": [], "evidence": [], "rules": [], "limitations": LIMITS,
             "suggested_followups": ["What are my yogas?", "What is my current period?", "Give me my full reading"]}
 
 
@@ -745,7 +876,7 @@ def _fallback(reason: str = "") -> dict:
                 "Which planets are strong, weak, helpful or challenging for you.",
                 "Special combinations (yogas) in the chart, your luck and fortune, or your full reading."]}],
             "evidence": [], "rules": [], "limitations": LIMITS,
-            "suggested_followups": ["Give me my full reading", "Which planets are favourable for me?", "What is my current period?", "What are my yogas?"]}
+            "suggested_followups": ["Give me my full reading", "Tell me about my career", "Show my Dasha periods", "What does the next five years look like?"]}
 
 
 def _refusal(title: str, text: str) -> dict:
@@ -767,7 +898,9 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
         ans = _fallback("This application has no verified rules for lucky numbers or colours, gemstones, remedies, mantras or chart matching.")
     else:
         planet = next((p for p in GRAHAS if f" {p.lower()} " in q), None)
-        area = next((k for k, a in AREAS.items() if any(re.search(rf" {re.escape(w)}", q) for w in a["words"])), None)
+        # The area with the most matching keywords wins. Ties go to the earlier area.
+        scores = {k: sum(1 for w in a["words"] if re.search(rf" {re.escape(w)}", q)) for k, a in AREAS.items()}
+        area = max(scores, key=lambda k: scores[k]) if max(scores.values()) > 0 else None
         focus = "against" if re.search(r"against|contradict|weak|negative|downside|what could go wrong", q) else \
                 "rules" if re.search(r"which rule|what rule|rules|source|classical|how did you|why do you say|evidence", q) else "all"
         if re.search(r"teach|learning jyotisha|as if i am learning|explain the principle", q):
@@ -777,7 +910,10 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
         wants_time = re.search(r" when |timing| active |window", q)
         if wants_time and focus == "all":
             focus = "when"
-        if re.search(r"which planets?|favou?rable planets?|planets? (are|is) (good|bad|strong|weak|favou?rable|helpful)|exalted|debilitated|strong planets?|weak planets?|benefic|malefic|all (my )?planets|my planets", q) and not planet:
+        if re.search(r"planetary positions?|planet positions?|positions? of (the |my )?planets|where are my planets", q):
+            ans = _planets_answer(bundle)
+            ans.update({"title": "Your planetary positions", "direct_answer": "Here is where each planet stood at your birth.", "plain_answer": []})
+        elif re.search(r"which planets?|favou?rable planets?|planets? (are|is) (good|bad|strong|weak|favou?rable|helpful)|exalted|debilitated|strong planets?|weak planets?|benefic|malefic|all (my )?planets|my planets", q) and not planet:
             ans = _planets_answer(bundle)
         elif re.search(r"overview|summary|overall|general outlook|everything|whole chart|full reading|my reading|about me|about my chart|my horoscope|my kundli", q) and not area:
             ans = _overview_answer(bundle, now)
@@ -793,7 +929,7 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
             ans = _area_answer(bundle, area, depth, focus, now, q)
         elif planet:
             ans = _planet_answer(bundle, planet, depth, now)
-        elif re.search(r"dasha|dasa|mahadasha|antardasha|period|bhukti|running", q):
+        elif re.search(r"dasha|dasa|mahadasha|antardasha|sudasha|period|bhukti|running", q):
             ans = _dasha_answer(bundle, now)
         elif context_topic in AREAS and (focus != "all" or wants_time or depth in ("teach", "simple") or re.search(r" why | more | explain | detail|what kind|what type|which field|suit", q)):
             ans = _area_answer(bundle, context_topic, "expert" if re.search(r" more | detail", q) else depth, focus, now, q)

@@ -235,3 +235,9 @@ table.windows tr.past td { color: var(--muted); }
 
 .answer-note { margin: 1.1rem 0 0; padding-top: .7rem; border-top: 1px solid var(--line); }
 .site-footer .link-btn { font-size: inherit; min-height: 0; padding: 0; }
+
+table.data tr.now td { background: var(--emerald-soft); }
+table.data td.name { white-space: nowrap; }
+table.data td:not(:last-child), table.data th { white-space: nowrap; }
+.plain-block { overflow-x: auto; }
+@media (max-width: 720px) { table.data td:not(:last-child) { white-space: normal; } }

@@ -1,4 +1,4 @@
-/* Jyotisha web interface.
+/* My Janma Patrika web interface.
  *
  * Rule. This file computes nothing astrological. Every sign, Nakshatra, Pada,
  * house and degree shown on screen is read from the backend calculation record.
@@ -9,7 +9,7 @@
   "use strict";
 
   var STORE_KEY = "jyotisha.profile.v1";
-  var FEEDBACK_URL = "https://github.com/supriyarajeev/jyotisha/issues/new";
+  var FEEDBACK_URL = "https://github.com/supriyarajeev/my-janma-patrika/issues/new";
 
   // South Indian fixed sign layout. rashi_number -> [row, column] on a 4 by 4 grid.
   // Meena top left, then clockwise.
@@ -206,7 +206,7 @@
         el("div", { class: "actions" },
           el("button", { class: "btn", type: "button", text: saved ? "Open my birth chart" : "Create my birth chart",
             onclick: function () { saved ? go("app", "dashboard") : go("form"); } }),
-          el("button", { class: "btn secondary", type: "button", text: "Explore Jyotisha",
+          el("button", { class: "btn secondary", type: "button", text: "Explore My Janma Patrika",
             onclick: function () { document.getElementById("explore").scrollIntoView({ behavior: "smooth" }); } })
         )
       ),
@@ -807,6 +807,18 @@
       box.appendChild(el("div", { class: "plain-block" }, el("h3", { text: blk.heading }),
         blk.points.length === 1 ? el("p", { text: blk.points[0] }) : el("ul", null, blk.points.map(function (t) { return el("li", { text: t }); }))));
     });
+    (a.tables || []).forEach(function (t) {
+      box.appendChild(el("div", { class: "plain-block" }, el("h3", { text: t.title }),
+        el("table", { class: "planets data" },
+          el("thead", null, el("tr", null, t.columns.map(function (c) { return el("th", { scope: "col", text: c }); }))),
+          el("tbody", null, t.rows.map(function (row) {
+            return el("tr", { class: row[row.length - 1] === "Now" || row[1] === "Now" ? "now" : "" }, row.map(function (cell, i) {
+              return el("td", { class: i === 0 ? "name" : "", "data-label": t.columns[i] || "Status" },
+                cell === "Now" ? el("span", { class: "pill ready", text: "Now" }) : cell);
+            }));
+          }))),
+        t.note ? el("p", { class: "small muted", text: t.note }) : null));
+    });
     if (a.windows && a.windows.length) {
       box.appendChild(el("div", { class: "plain-block" }, el("h3", { text: "Timing windows" }),
         el("table", { class: "planets windows" },
@@ -836,7 +848,7 @@
       .then(function (res) { if (!res.ok) throw new Error("The Kundli could not be prepared (" + res.status + "). Please try again."); return res.blob(); })
       .then(function (blob) {
         var url = URL.createObjectURL(blob);
-        var a = el("a", { href: url, download: "jyotisha-kundli.pdf" });
+        var a = el("a", { href: url, download: "my-janma-patrika.pdf" });
         document.body.appendChild(a); a.click(); a.remove();
         window.setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
         btn.textContent = "Downloaded. Check your Downloads folder";
@@ -873,8 +885,8 @@
   }
 
   function tabAsk() {
-    var starters = ["Give me my full reading", "Which planets are favourable for me?", "What are my yogas?", "Tell me about my luck and fortune",
-      "When is my marriage window and what kind of partner?", "What kind of work suits me?", "What is my current period?", "What does the next five years look like?"];
+    var starters = ["Give me my full reading", "Tell me about my health", "How is my wealth and finances?", "Tell me about my career",
+      "Tell me about love and relationships", "When is my marriage window and what kind of partner?", "Show my Dasha periods", "What does the next five years look like?"];
     var lastAnswer = null;
     state.chat.forEach(function (m) { if (m.role === "bot" && m.answer) lastAnswer = m.answer; });
     var chips = (lastAnswer && lastAnswer.suggested_followups ? lastAnswer.suggested_followups : starters);
@@ -937,7 +949,7 @@
         "To calculate a chart or answer a question, your browser sends those details to this site's server. The server calculates the result, sends it back and keeps nothing. It has no database of users or charts.",
         "Questions you ask and the answers are not saved. They disappear when you close the page."]),
       sec("What is not done", ["No advertising, no tracking, no analytics and no cookies.", "No AI service or other outside company receives your details.", "The hosting provider may keep ordinary technical logs such as time and address of requests, as all web hosts do. Birth details are not written to this application's logs."]),
-      sec("What this application is", ["Jyotisha is an educational tool. Astrology is a traditional system of interpretation and is not scientifically established. Nothing here is a prediction, a guarantee, or medical, financial, legal or other professional advice. Do not make important decisions on the basis of a reading.",
+      sec("What this application is", ["My Janma Patrika is an educational tool. Astrology is a traditional system of interpretation and is not scientifically established. Nothing here is a prediction, a guarantee, or medical, financial, legal or other professional advice. Do not make important decisions on the basis of a reading.",
         "The calculations are tested against independent references. The readings come from a rule based engine and have not been reviewed by practicing astrologers.",
         "The software is open source under the GNU Affero General Public License version 3 and comes with no warranty."]),
       el("div", { class: "actions" }, el("button", { class: "btn quiet", type: "button", text: "Back", onclick: function () { state.record && state.confirmed ? go("app") : go("landing"); } })));

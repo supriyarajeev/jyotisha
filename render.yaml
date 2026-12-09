@@ -1,7 +1,7 @@
 # Render Blueprint. One web service built from backend/Dockerfile. No database and no secrets are needed.
 services:
   - type: web
-    name: jyotisha
+    name: my-janma-patrika
     runtime: docker
     plan: free
     dockerfilePath: ./backend/Dockerfile

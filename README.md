@@ -1,4 +1,4 @@
-# Jyotisha
+# My Janma Patrika
 
 Calculation first South Indian Parashari Jyotisha platform. Version 0.4.0. Birth chart calculation, 13 divisional charts, Vimshottari Dasha to three levels, chart facts and yogas, transits, a rule based question and answer screen, and lessons, all in a web interface.
 
@@ -24,8 +24,8 @@ Licensed under the GNU Affero General Public License version 3. See `LICENSE` an
 Requires Python 3.10 or newer (tested on 3.13). The Python 3.9 that ships with macOS is too old.
 
 ```
-git clone https://github.com/supriyarajeev/jyotisha.git
-cd jyotisha/backend
+git clone https://github.com/supriyarajeev/my-janma-patrika.git
+cd my-janma-patrika/backend
 python3.13 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -34,7 +34,7 @@ python -m jyotisha.cli --date 1990-01-15 --time 06:30 --place Bengaluru --countr
 uvicorn jyotisha.api:app --reload
 ```
 
-The test line should end with `678 passed, 4 skipped` (or `684 passed, 1 skipped` with the optional test tools in `TESTING.md`).
+The test line should end with `679 passed, 4 skipped` (or `685 passed, 1 skipped` with the optional test tools in `TESTING.md`).
 
 ## Use the web interface
 
@@ -45,8 +45,8 @@ No secrets are needed for Phase 1 and Phase 2. `.env.example` lists the variable
 Docker alternative.
 
 ```
-docker build -t jyotisha-backend backend
-docker run -p 8000:8000 jyotisha-backend
+docker build -t my-janma-patrika backend
+docker run -p 8000:8000 my-janma-patrika
 ```
 
 ## Privacy
@@ -75,9 +75,10 @@ Real birth details do not belong in this repository. The golden chart file shoul
 | Dignity, combustion, lordship, aspects, conjunctions, exchanges, Vargottama | Working, tested |
 | 15 named rules including 12 yogas | Working, each with a firing and non firing test. All unverified as to source |
 | Transits, slow planet sign changes, Sade Sati | Working |
-| Ask My Astrologer. 14 life areas, planets, Dasha, outlook, yogas, overview, four depths, follow ups | Working. Verifier test over 3000 statements |
+| Ask My Astrologer. 16 life themes, planets, Dasha, outlook, yogas, overview, four depths, follow ups | Working. Verifier test over 3000 statements |
 | Learn Jyotisha. 11 lessons built from the user's chart | Working |
-| Plain English answers. Full reading, strong and weak planets, helpful and challenging planets, yogas, luck, current period, outlook, timing windows with ages | Working, tested |
+| Plain English answers organised by 16 life themes, each with what tradition expects, what helps, what to watch and timing | Working, tested |
+| Planetary positions and Dasha periods (main, sub and sub sub) as tables inside answers | Working, tested |
 | Download Kundli as a PDF with both charts, planets, Dasha periods and the reading | Working, tested in a real browser |
 | Public deployment guards. Rate limit, security headers, no result caching, no access log, privacy page | Working, tested |
 | Deployment files for Render and Docker | Written. The start command is tested. The Docker image has not been built here |

@@ -1,6 +1,6 @@
 # Deployment
 
-How to put Jyotisha online with a shareable link. The setup is one web service. There is no database, no login and no secret key.
+How to put My Janma Patrika online with a shareable link. The setup is one web service. There is no database, no login and no secret key.
 
 ## What gets deployed
 
@@ -19,10 +19,10 @@ The repository contains `render.yaml`, which tells Render how to build and run t
 1. Push the latest code to GitHub (see the README).
 2. Go to render.com and sign in with your GitHub account.
 3. Click New, then Blueprint.
-4. Choose the `jyotisha` repository. If it is not listed, click Configure account and allow Render to see it.
-5. Render reads `render.yaml` and shows one service named `jyotisha`. Click Apply.
+4. Choose the `my-janma-patrika` repository. If it is not listed, click Configure account and allow Render to see it.
+5. Render reads `render.yaml` and shows one service named `my-janma-patrika`. Click Apply.
 6. Wait for the first build. It takes several minutes.
-7. Open the address Render shows, which looks like `https://jyotisha-xxxx.onrender.com`. That is the shareable link.
+7. Open the address Render shows, which looks like `https://my-janma-patrika.onrender.com`. That is the shareable link.
 
 Every later `git push` redeploys automatically.
 
@@ -33,8 +33,8 @@ The free plan stops the service after a period with no visitors and starts it ag
 ## Option B. Any Docker host
 
 ```
-docker build -t jyotisha backend
-docker run -p 8000:8000 jyotisha
+docker build -t my-janma-patrika backend
+docker run -p 8000:8000 my-janma-patrika
 ```
 
 Put it behind HTTPS. The container listens on the port in the `PORT` variable, or 8000.

@@ -29,6 +29,9 @@ def all_text(a):
     for blk in a.get("plain_answer", []):
         out.append(blk["heading"])
         out.extend(blk["points"])
+    for t in a.get("tables", []):
+        out.append(t["title"])
+        out.extend(" | ".join(str(c) for c in row) for row in t["rows"])
     return "\n".join(out)
 
 
@@ -61,6 +64,7 @@ def verify(bundle, answer):
             for pd in ad["pratyantardashas"]:
                 boundaries |= {pd["start"][:10], pd["end"][:10]}
     boundaries |= {i["at"][:10] for i in bundle["transits"]["ingresses"]}
+    boundaries.add(bundle["dasha"]["birth"][:10])          # the first main period is shown from the birth date
     for mon, day, year in re.findall(r"\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2}), (\d{4})", text):
         iso = datetime.strptime(f"{mon} {day} {year}", "%B %d %Y").strftime("%Y-%m-%d")
         assert iso in boundaries, iso
@@ -266,7 +270,7 @@ def test_every_area_has_a_plain_summary_for_many_charts():
 
 def test_ratings_are_translated_into_everyday_meaning():
     from jyotisha.consult import MEANING, RATING, meaning
-    assert set(MEANING) == set(AREAS) and all(len(v) == 4 for v in MEANING.values())
+    assert set(MEANING) == set(AREAS) and len(AREAS) == 16 and all(len(v) == 4 for v in MEANING.values())
     assert set(RATING.values()) == {"Favourable", "Fairly favourable", "Mixed", "Needs more effort", "Unclear"}
     for key in AREAS:
         r = area_reading(B, key, NOW)
@@ -280,29 +284,74 @@ def test_ratings_are_translated_into_everyday_meaning():
             assert "%" not in t and "will definitely" not in t.lower() and "guarantee" not in t.lower()
 
 
-def test_overview_speaks_in_everyday_terms_and_keeps_counts_in_the_reasoning():
-    a = ask(B, "Give me an overview", now=NOW)
+def test_full_reading_is_organised_by_life_themes_in_plain_words():
+    from jyotisha.consult import RATING
+    a = ask(B, "Give me my full reading", now=NOW)
+    heads = [b["heading"] for b in a["plain_answer"]]
+    assert heads[0] == "You at a glance" and heads[-1] == "Special combinations in your chart (yogas)"
+    themes = heads[1:-1]
+    assert len(themes) == len(AREAS) == 16
+    for (key, ar), h in zip(AREAS.items(), themes):
+        r = area_reading(B, key, NOW)
+        assert h == f"{ar['label']} ({RATING[r['category']]})"
+    for label in ("Health and vitality", "Wealth and finances", "Career and profession", "Education and learning", "Advanced studies", "Fortune and luck",
+                  "Effort, courage and siblings", "Love and relationships", "Marriage, husband or wife", "Friendship and gains", "Parents and family",
+                  "Children", "Struggles and resilience"):
+        assert any(h.startswith(label) for h in themes), label
     plain = " ".join(p for b in a["plain_answer"] for p in b["points"])
-    assert sum(len(b["points"]) for b in a["plain_answer"] if b["heading"].startswith("Areas")) == len(AREAS)
-    assert "supporting" not in plain and "opposing" not in plain and "traditional support" not in plain
-    assert "Main reason." in plain and a["direct_answer"].startswith("Of 14 areas of life")
+    # Theme text is about life, not planets. No planet strength talk and no shorthand.
+    for word in ("kendra", "trikona", "dusthana", "upachaya", "significator", "Antardasha", "Mahadasha", " lord of ", "exalted", "debilitated",
+                 "supporting", "opposing", "traditional support", "Planets involved", "is in charge of"):
+        assert word not in plain, word
+    assert not any(h in heads for h in ("Your strongest planets", "Planets that need care", "Planets that bring challenges"))
+    for blk in a["plain_answer"][1:-1]:
+        assert blk["points"][-1].startswith("Timing. ") and len(blk["points"]) >= 2
+    assert a["direct_answer"].startswith("Here is how tradition would read each part of your life")
     assert any(s["title"] == "Factor counts behind each rating" for s in a["sections"])
     verify(B, a)
 
 
-def test_full_reading_covers_planets_yogas_luck_and_period_in_plain_words():
+def test_positions_and_dasha_are_given_as_tables():
     a = ask(B, "Give me my full reading", now=NOW)
-    heads = [b["heading"] for b in a["plain_answer"]]
-    for needed in ("You at a glance", "Where you are now", "Your strongest planets", "Special combinations in your chart (yogas)", "Luck and fortune"):
-        assert needed in heads, needed
-    assert any(h.startswith("Helpful planets for your rising sign") for h in heads)
-    plain = " ".join(p for b in a["plain_answer"] for p in b["points"])
-    for jargon in ("kendra", "trikona", "dusthana", "upachaya", "significator", "Antardasha", "Mahadasha", " lord of ", "graha"):
-        assert jargon not in plain, jargon
-    ident = B["record"]["birth_identity"]
-    assert ident["lagna"] in plain and ident["janma_nakshatra"] in plain
-    assert all(b["points"] for b in a["plain_answer"])
-    verify(B, a)
+    titles = [t["title"] for t in a["tables"]]
+    assert titles[0] == "Planetary positions" and titles[1] == "Main periods (Mahadasha)" and titles[2].startswith("Sub periods (Antardasha)")
+    pos = a["tables"][0]
+    assert pos["columns"] == ["Planet", "Sign", "Degree", "Birth star", "Quarter", "House", "Area of life"] and len(pos["rows"]) == 10
+    g = B["record"]["grahas"]
+    for row in pos["rows"][1:]:
+        name = row[0].replace(" (R)", "")
+        assert [row[1], row[2], row[3], row[4], row[5]] == [g[name]["rashi"], g[name]["degrees_in_rashi_dms"], g[name]["nakshatra"], str(g[name]["pada"]), str(g[name]["house"])]
+        assert ("(R)" in row[0]) == bool(g[name]["retrograde"] and name not in ("Rahu", "Ketu"))
+    d = ask(B, "Show my Dasha periods", now=NOW)
+    assert d["topic"] == "dasha" and len(d["tables"]) == 4
+    main, sub, fine, nxt = d["tables"]
+    live = [m for m in B["dasha"]["mahadashas"] if m["end"] > B["dasha"]["birth"]]
+    assert [r[0] for r in main["rows"]] == [m["lord"] for m in live] and sum(r[-1] == "Now" for r in main["rows"]) == 1
+    assert len(sub["rows"]) == 9 and sum(r[-1] == "Now" for r in sub["rows"]) == 1 and len(fine["rows"]) == 9 and sum(r[-1] == "Now" for r in fine["rows"]) == 1
+    run = B["running"]
+    assert next(r[0] for r in main["rows"] if r[-1] == "Now") == run["mahadasha"]["lord"]
+    assert next(r[0] for r in sub["rows"] if r[-1] == "Now") == run["antardasha"]["lord"]
+    assert next(r[0] for r in fine["rows"] if r[-1] == "Now") == run["pratyantardasha"]["lord"]
+    assert len(nxt["rows"]) == len(B["upcoming"]) and nxt["rows"][0][1] == "Now"
+    assert all(r[5] in ("Supportive", "Mixed", "Demanding") for r in nxt["rows"])
+    o = ask(B, "What does the next five years look like?", now=NOW)
+    assert o["tables"][0]["title"].startswith("The next 5 years") and len(o["tables"][0]["rows"]) == len(B["upcoming"])
+    p = ask(B, "show my planetary positions", now=NOW)
+    assert p["topic"] == "planets" and p["tables"][0]["title"] == "Planetary positions" and p["plain_answer"] == []
+    for x in (a, d, o, p):
+        verify(B, x)
+
+
+def test_new_themes_route_and_read():
+    for q, topic in (("Tell me about love and relationships", "love"), ("How is my love life?", "love"), ("Tell me about my husband", "marriage"),
+                     ("Tell me about my wife", "marriage"), ("advanced studies", "higher_education"), ("Should I do a PhD or masters?", "higher_education"),
+                     ("Tell me about my struggles", "obstacles"), ("my efforts and hard work", "courage"), ("friendship", "friends"),
+                     ("my kids", "children"), ("my parents", "parents"), ("my finances", "wealth")):
+        a = ask(B, q, now=NOW)
+        assert a["topic"] == topic, q
+        assert a["direct_answer"].startswith(("Overall", "The chart does not"))
+        assert any(b["heading"] in ("Timing", "When", "When, and at what age") for b in a["plain_answer"]), q
+        verify(B, a)
 
 
 def test_planet_strength_and_helpfulness_match_the_chart_facts():
@@ -332,7 +381,8 @@ def test_every_answer_type_has_a_plain_body_for_many_charts():
         for q in ("Give me my full reading", "Which planets are favourable for me?", "What is my current period?", "What does the next five years look like?",
                   "What are my yogas?", "Why does Venus matter?", "Why does Ketu matter?", "Tell me about my luck and fortune"):
             a = ask(b, q, now=NOW)
-            assert a["plain_answer"] and all(blk["heading"] and blk["points"] for blk in a["plain_answer"]), q
+            assert a["plain_answer"] or a.get("tables"), q
+            assert all(blk["heading"] and blk["points"] for blk in a["plain_answer"]), q
             verify(b, a)
 
 
@@ -357,5 +407,5 @@ def test_pdf_report_is_built_from_the_chart():
         assert needed.encode() in text, needed
     api_pdf = client.post("/v1/report.pdf", json=BODY)
     assert api_pdf.status_code == 200 and api_pdf.headers["content-type"] == "application/pdf"
-    assert 'filename="jyotisha-kundli.pdf"' in api_pdf.headers["content-disposition"] and api_pdf.content[:5] == b"%PDF-"
+    assert 'filename="my-janma-patrika.pdf"' in api_pdf.headers["content-disposition"] and api_pdf.content[:5] == b"%PDF-"
     assert client.post("/v1/report.pdf", json={"birth_date": "1990-01-15"}).status_code == 422

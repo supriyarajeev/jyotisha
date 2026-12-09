@@ -146,9 +146,7 @@ def planet_blocks(bundle: dict) -> list[dict]:
 def yoga_block(bundle: dict) -> dict:
     pts = []
     for r in bundle["rules"]:
-        involved = [n for n in GRAHAS if n in r["chart_facts"]]
-        who = f" Planets involved. {', '.join(involved)}." if involved else ""
-        pts.append(f"{r['name']}. {YOGA_PLAIN.get(r['rule_id'], r['traditional_result'])}{who}")
+        pts.append(f"{r['name']}. {YOGA_PLAIN.get(r['rule_id'], r['traditional_result'])}")
     if not pts:
         pts = ["None of the 15 combinations in the library is fully formed in this chart. That is common and is not a bad sign."]
     else:

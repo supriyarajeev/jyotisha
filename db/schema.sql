@@ -1,4 +1,4 @@
--- Jyotisha database schema, draft 0.1.0 (PostgreSQL).
+-- My Janma Patrika database schema, draft 0.1.0 (PostgreSQL).
 -- STATUS. Draft. Not yet applied to a live database or covered by tests.
 -- Phase 2 tables are complete. Later phase tables are outlines.
 

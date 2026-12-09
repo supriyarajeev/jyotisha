@@ -29,7 +29,7 @@ from .timeres import AmbiguousLocalTime, TimeResolutionError
 from .zodiac import RASHIS
 
 app = FastAPI(
-    title="Jyotisha Calculation API",
+    title="My Janma Patrika Calculation API",
     version=__version__,
     description="Deterministic South Indian Parashari birth calculations. No interpretation.",
 )
@@ -201,7 +201,7 @@ def report_pdf(req: BirthIdentityRequest) -> Response:
 
     pdf = build_pdf(_bundle(req), datetime.now(timezone.utc))
     return Response(content=pdf, media_type="application/pdf",
-                    headers={"Content-Disposition": 'attachment; filename="jyotisha-kundli.pdf"'})
+                    headers={"Content-Disposition": 'attachment; filename="my-janma-patrika.pdf"'})
 
 
 @app.get("/v1/topics")

@@ -20,15 +20,15 @@ python -m pytest -q
 | `test_dasha.py` | 120 | 120 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 |
 | `test_analysis_rules.py` | 47 | 47 | 0 |
-| `test_consult.py` | 46 | 46 | 0 |
+| `test_consult.py` | 47 | 47 | 0 |
 | `test_reference_pyjhora.py` | 4 | 4 | 0 |
 | `test_web_interface.py` | 6 | 6 | 0 |
 | `test_privacy.py` | 7 | 7 | 0 |
-| Total | 685 | 684 | 1 |
+| Total | 686 | 685 | 1 |
 
 The 1 skipped test is the golden chart comparison, which waits for human entered reference charts (section 5).
 
-Two optional tools widen the run. Without them the totals read 678 passed, 4 skipped.
+Two optional tools widen the run. Without them the totals read 679 passed, 4 skipped.
 
 1. Playwright with Chrome runs the 2 browser tests. `pip install playwright`.
 2. PyJHora runs the 4 reference tests. `pip install --no-deps PyJHora`, then `pip install geocoder geopy pytz python-dateutil numpy pandas`.
