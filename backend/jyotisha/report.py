@@ -28,7 +28,7 @@ from reportlab.platypus.tableofcontents import TableOfContents
 from . import guide
 from . import reading as R
 from .analysis import dignity_in_sign
-from .consult import AREAS, _a, _overview_answer
+from .consult import AREAS, _a, _overview_answer, _timing_answer
 from .vargas import VARGA_GUIDE, VARGAS, degrees_to_change
 from .zodiac import RASHIS
 
@@ -64,6 +64,11 @@ SMALL = ParagraphStyle("small", parent=BODY, fontSize=8, leading=11, textColor=S
 CELL = ParagraphStyle("cell", parent=BODY, fontSize=8, leading=10.5)
 TOC1 = ParagraphStyle("toc1", fontName=SERIF_BOLD, fontSize=9.5, leading=15, textColor=INDIGO)
 TOC2 = ParagraphStyle("toc2", fontName=SERIF, fontSize=9, leading=13, textColor=INDIGO, leftIndent=12)
+
+
+import re as _re
+# A sentence that states a chart fact, as opposed to one that explains it.
+_FACT = _re.compile(r"lord \w+ (sits|is) in|significator \w+ (sits|is)|occupies the|aspects the|is combust|Yoga is present|In the \w+ chart")
 
 
 class ExportMismatch(Exception):
@@ -184,7 +189,7 @@ def _birth_line(rec: dict) -> str:
     return f"Born {R.day(rec['input']['birth_date'])}, {_clock(rec)}" + (f", {place}" if place else "")
 
 
-def _identity(bundle: dict) -> Table:
+def _identity(bundle: dict, compact: bool = False) -> Table:
     rec = bundle["record"]
     ident, rt, run = rec["birth_identity"], rec["resolved_time"], bundle["running"]
     rows = [
@@ -195,9 +200,14 @@ def _identity(bundle: dict) -> Table:
         ["Janma Rāśi", f"{ident['janma_rashi']} ({ident['janma_rashi_english']})"],
         ["Janma Nakshatra", f"{ident['janma_nakshatra']}, Pada {ident['nakshatra_pada']}, lord {ident['nakshatra_lord']}"],
     ]
-    if run:
-        rows.append(["Current Dasha", f"{run['mahadasha']['lord']} Mahadasha, {run['antardasha']['lord']} Antardasha, until {R.day(run['antardasha']['end'])}"])
-    return _table(rows, [45 * mm, 133 * mm], header=False, size=9)
+    if run and compact:
+        rows.append(["Mahadasha and Antardasha", f"{run['mahadasha']['lord']} and {run['antardasha']['lord']}, until {R.day(run['antardasha']['end'])}"])
+    elif run:
+        rows.append(["Mahadasha, the major period", f"{run['mahadasha']['lord']}, until {R.day(run['mahadasha']['end'])}"])
+        rows.append(["Antardasha, the sub period", f"{run['antardasha']['lord']}, until {R.day(run['antardasha']['end'])}"])
+        if run.get("pratyantardasha"):
+            rows.append(["Pratyantardasha, the sub sub period", f"{run['pratyantardasha']['lord']}, until {R.day(run['pratyantardasha']['end'])}"])
+    return _table(rows, [58 * mm, 120 * mm], header=False, size=9)
 
 
 def _positions(bundle: dict) -> list:
@@ -226,7 +236,7 @@ def _dasha(bundle: dict) -> list:
     for md in dasha["mahadashas"]:
         if md["end"] <= dasha["birth"]:
             continue
-        rows.append([md["lord"] + (" (now)" if run and run["mahadasha"]["start"] == md["start"] else ""), R.day(max(md["start"], dasha["birth"])), R.day(md["end"]),
+        rows.append([md["lord"] + (" (now)" if run and run["mahadasha"]["start"] == md["start"] else ""), (R.day(bundle["record"]["input"]["birth_date"]) if md["start"] < dasha["birth"] else R.day(md["start"])), R.day(md["end"]),
                      f"{R.age_at(bundle, md['start']):g} to {R.age_at(bundle, md['end']):g}"])
     out.append(_table(rows, [43 * mm, 48 * mm, 48 * mm, 39 * mm]))
     if run:
@@ -350,11 +360,13 @@ def _varga_summary(bundle: dict) -> list:
 
 
 def _method(bundle: dict, now: datetime) -> list:
-    rec = bundle["record"]
+    from .taxonomy import versions
+    rec, V = bundle["record"], versions()
     return [Paragraph(
         f"Sidereal zodiac, {rec['config']['ayanamsha'].capitalize()} ayanamsha {rec['ayanamsha_dms']}, {rec['config']['node_type']} node, whole sign houses, "
         f"Swiss Ephemeris {rec['ephemeris']['library_version']}. Divisional charts follow the commonly taught Parashari assignments. "
-        f"Fingerprint {rec['fingerprint'][:16]}. Prepared {now.strftime('%B')} {now.day}, {now.year}.", SMALL),
+        f"Fingerprint {rec['fingerprint'][:16]}. Prepared {now.strftime('%B')} {now.day}, {now.year}. Dasha dates are in UTC. "
+        f"Versions. Engine {V['engine']}, life areas {V['taxonomy']}, interpretation rules {V['interpretation_rules']}, PDF template {V['pdf_template']}.", SMALL),
         Paragraph("Jyotisha is a traditional interpretive practice. The readings apply commonly taught Parashari principles by fixed rules and have not been reviewed by a practicing astrologer. "
                   "They describe tendencies and periods of emphasis, never a guaranteed event, and are not medical, financial or legal advice.", SMALL)]
 
@@ -371,32 +383,35 @@ def _glossary_section(bundle: dict) -> list:
     for x in guide.glossary(bundle):
         rows.append([Paragraph(f"<b>{x['term']}</b>", CELL), Paragraph(x["plain"], CELL), Paragraph(x["in_your_chart"], CELL)])
     return [Paragraph("Every Jyotisha word in this report is explained here in everyday language, with the place it applies in your own chart.", BODY), Spacer(1, 4),
-            _table(rows, [27 * mm, 76 * mm, 75 * mm], size=8, pad=2.6)]
+            _table(rows, [36 * mm, 70 * mm, 72 * mm], size=8, pad=2.6)]
 
 
 def _yoga_section(bundle: dict) -> list:
     audit = guide.yoga_audit(bundle)
-    out = [Paragraph("A yoga is a named combination of planets that tradition links with a particular result. It counts only when every condition of its rule is met. "
-                     "Each yoga below shows its rule, the conditions as they stand in your chart, and anything tradition reads as reducing it. "
-                     "Present means the rule is met. It does not promise the result.", BODY)]
-    label = {"fully established": "Fully established", "modified": "Present, with reducing factors", "disputed": "Disputed"}
-    for y in [a for a in audit if a["status"] != "not established"]:
-        pts = [f"<b>Rule.</b> {y['rule']}"] + [f"<b>{'Met' if c['met'] else 'Not met'}.</b> {c['text']}." for c in y["conditions"]]
+    out = [Paragraph("A yoga is a named combination of planets that tradition links with a particular result. Each rule below is stated as this application applies it, "
+                     "followed by every condition as it stands in your chart. Established under the selected rule means the stated rule holds. It does not promise the result, "
+                     "and a stricter reading of the same yoga may ask for more.", BODY)]
+    for y in [a for a in audit if a["status"] == guide.ESTABLISHED]:
+        pts = [f"<b>Rule.</b> {y['rule']}"] + [f"<b>{c['label']}.</b> {c['text']}." for c in y["conditions"]]
+        if y["functional_role"]:
+            pts.append("<b>Role for this Lagna.</b> " + ". ".join(y["functional_role"]) + ".")
         if y["modifiers"]:
             pts.append("<b>Reducing factors.</b> " + ". ".join(y["modifiers"]) + ".")
         if y["disputed"]:
-            pts.append(f"<b>Why it is disputed.</b> {y['disputed']}")
-        pts.append(f"<b>Traditional reading.</b> {y['traditional_result']}")
+            pts.append(f"<b>Where authorities differ.</b> {y['disputed']}")
+        if y["traditional_result"]:
+            pts.append(f"<b>Traditional reading.</b> {y['traditional_result']}")
         pts.append(f"<b>Source.</b> {y['source']}")
-        out.append(KeepTogether([Paragraph(_upper(f"{y['name']}  ·  {label[y['status']]}"), LABEL)] + [Paragraph(t, TIGHT) for t in pts]))
-    absent = [a for a in audit if a["status"] == "not established"]
-    if absent:
-        rows = [["Checked and not established", "The condition that is not met"]]
-        for y in absent:
-            miss = next(c["text"] for c in y["conditions"] if not c["met"])
-            rows.append([Paragraph(y["name"], CELL), Paragraph(miss + "." + (f" {y['chart_facts']}" if y["chart_facts"] else ""), CELL)])
-        out += [Spacer(1, 6), _table(rows, [45 * mm, 133 * mm], size=8, pad=2.6)]
-    out.append(Paragraph("Cancellation rules such as Neecha Bhanga are not evaluated. No classical verse is cited because none has been verified by a reviewer.", SMALL))
+        out.append(KeepTogether([Paragraph(_upper(f"{y['name']}  ·  {y['status']}"), LABEL)] + [Paragraph(t, TIGHT) for t in pts]))
+    rows = [["Checked", "Status", "Deciding fact"]]
+    for y in audit:
+        if y["status"] in (guide.PARTIAL, guide.NOT_ESTABLISHED):
+            rows.append([Paragraph(y["name"], CELL), Paragraph(y["status"], CELL), Paragraph(y["deciding"] + ".", CELL)])
+        elif y["status"] == guide.NOT_EVALUATED:
+            rows.append([Paragraph(y["name"], CELL), Paragraph(y["status"], CELL), Paragraph(y["chart_facts"], CELL)])
+    if len(rows) > 1:
+        out += [Spacer(1, 6), _table(rows, [50 * mm, 30 * mm, 98 * mm], size=8, pad=2.6)]
+    out.append(Paragraph("No classical verse is cited, because no rule here has yet been checked against a specific passage by a reviewer.", SMALL))
     return out
 
 
@@ -454,12 +469,12 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
         label = f"D{varga} {VARGAS[varga][0]}"
         story = [Paragraph(_upper("My Janma Patrika"), KICKER), Paragraph(f"{VARGAS[varga][0]} chart", H1), Paragraph(_birth_line(rec), SUB)]
         story += _varga_section(bundle, varga, level=0, size=212)
-        story += [Paragraph(_upper("Birth identity"), LABEL), _identity(bundle), Spacer(1, 10)] + _method(bundle, now)
+        story += [Paragraph(_upper("Birth identity"), LABEL), _identity(bundle, compact=True), Spacer(1, 10)] + _method(bundle, now)
     elif kind == "essential":
         label = KINDS[kind]
         story = [Paragraph(_upper(label), KICKER), Paragraph("My Janma Patrika", H1),
                  Paragraph("Your Vedic birth chart. Parashari Jyotisha, sidereal zodiac, Lahiri ayanamsha.", SUB),
-                 _heading("Birth identity"), _identity(bundle)] + _plain_identity(bundle) + [Spacer(1, 4), _heading("Rāśi and Navamsa charts")] + _pair(bundle, 196) + [Spacer(1, 6)] + _method(bundle, now)
+                 _heading("Birth identity"), _identity(bundle)] + _plain_identity(bundle) + [Spacer(1, 4), _heading("Rāśi and Navamsa charts")] + _pair(bundle, 176) + [Spacer(1, 6)] + _method(bundle, now)
         story += [PageBreak(), _heading("Planetary positions")] + _positions(bundle)
         story += [Spacer(1, 6), _heading("Vimshottari Dasha")] + _dasha(bundle)
     else:
@@ -475,16 +490,20 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
         story += [PageBreak(), _heading("Vimshottari Dasha")] + _dasha(bundle)
         story += [PageBreak(), _heading("Divisional charts"),
                   Paragraph(f"A divisional chart, or Varga, divides every sign into equal or ruled parts and maps each part to a sign. It gives a closer view of one area of life. "
-                            f"This report includes all {len(order)} charts the calculation engine implements, each produced by its own explicit rule and checked against "
-                            "hand worked cases and an independent library. A divisional chart refines the birth chart. It never replaces it.", BODY)]
+                            f"This report includes the {len(order)} charts the calculation engine implements. They are a selected subset of the classical sixteen. D27, D40 and D45 are not included. "
+                            "Each is produced by its own explicit rule, tested against hand worked cases and compared with the open source PyJHora library. "
+                            "Other schools calculate some divisions differently. A divisional chart refines the birth chart. It never replaces it.", BODY)]
         story += _varga_summary(bundle) + [PageBreak()]
         for n in order:
             story += _varga_section(bundle, n) + [CondPageBreak(95 * mm)]
         story += [Paragraph("D27, D40 and D45 are not implemented in the engine, so they are not shown. No chart is included here without a tested rule.", SMALL), PageBreak()]
         reading = _overview_answer(bundle, now)
         by_label = {a["label"]: k for k, a in AREAS.items()}
+        explained: dict = {}
         story += [_heading("Sixteen areas of life"), Paragraph(reading["direct_answer"], BODY),
-                  Paragraph("Each area opens with what it covers in everyday life, then gives what supports it and what strains it in your chart, and closes with an illustration.", SMALL)]
+                  Paragraph("In Jyotisha each area of life is read from particular houses, the twelve divisions of the chart counted from your rising sign. "
+                            "Each area below opens with what it covers and which houses are read, then gives what supports and what complicates it in your chart, the period that bears on it and why, "
+                            "and one illustration. A chart fact is explained in full the first time it appears. Later areas name it and point back.", SMALL)]
         for blk in reading["plain_answer"]:
             area_label, _, rating = blk["heading"].rpartition(" (")
             key = by_label.get(area_label)
@@ -494,8 +513,40 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
                 story.append(KeepTogether([Paragraph(_upper(blk["heading"]), LABEL), _bullets(blk["points"])]))
                 continue
             simple = guide.area_simple(bundle, key, AREAS, rating.rstrip(")"))
-            pts = [f"<b>What this covers.</b> {simple['what']} {simple['why_houses']}"] + blk["points"] + [f"<b>A practical example.</b> {simple['example']}"]
+            pts = [f"<b>What this covers.</b> {AREAS[key]['definition']} {simple['why_houses'].split(' In Jyotisha each area')[0]}"]
+            for pt in blk["points"]:
+                # A chart fact is explained in full the first time it appears. Later areas name the fact and point back.
+                kept = []
+                for sent in [x.strip() for x in pt.replace("What supports it. ", "What supports it.| ").replace("What strains it. ", "What strains it.| ").replace("Timing. ", "Timing.| ").split("| ")]:
+                    parts = [q for q in sent.split(". ") if q]
+                    out_parts = []
+                    for q in parts:
+                        norm = q.rstrip(".")
+                        fact = bool(_FACT.search(norm))
+                        mark = norm if fact else norm[:34]          # an explanation is recognised by how it opens, whatever house it ends on
+                        again = len(norm) > 40 and mark in explained and explained[mark] != area_label and not pt.startswith("Timing.")
+                        if again and fact:
+                            out_parts.append(f"{norm} (explained under {explained[mark]})")       # the fact stays, its explanation is not repeated
+                            continue
+                        if again:
+                            continue
+                        explained.setdefault(mark, area_label)
+                        out_parts.append(norm)
+                    kept.append(". ".join(out_parts) + ("." if out_parts else ""))
+                text = " ".join(k for k in kept if k.strip(". "))
+                for lead in ("What supports it.", "What strains it.", "Timing."):
+                    if text.startswith(lead):
+                        text = f"<b>{lead}</b>" + text[len(lead):]
+                if text.strip():
+                    pts.append(text)
+            pts.append(f"<b>An illustration.</b> {simple['example']}")
             story.append(KeepTogether([Paragraph(_upper(blk["heading"]), LABEL), _bullets(pts)]))
+        timing = _timing_answer(bundle, now)
+        story.append(Paragraph(_upper(timing["title"]), LABEL))
+        story.append(Paragraph(timing["direct_answer"], BODY))
+        for blk in timing["plain_answer"]:
+            if blk["points"]:
+                story.append(KeepTogether([Paragraph(f"<b>{blk['heading']}</b>", TIGHT), _bullets(blk["points"])]))
         story += [PageBreak(), _heading("Yoga analysis")] + _yoga_section(bundle)
         story += [Spacer(1, 10), _heading("Method and limits")] + _method(bundle, now)
         story += [PageBreak(), _heading("Words used in this report")] + _glossary_section(bundle)
@@ -637,7 +688,7 @@ def build_kundali(bundle: dict, now: datetime, paper: str = "letter") -> bytes:
         first = m["start"] < dasha["birth"]
         bal = dasha["balance_at_birth"]["as_years_months_days"]
         dur = f"{bal[0]}y {bal[1]}m {bal[2]}d left" if first else f"{m['years']} years"
-        md_rows.append([m["lord"], R.day(max(m["start"], dasha["birth"])), R.day(m["end"]), dur])
+        md_rows.append([m["lord"], R.day(rec["input"]["birth_date"]) if first else R.day(m["start"]), R.day(m["end"]), dur])
         if run and run["mahadasha"]["start"] == m["start"]:
             md_now = i
     ad_rows, ad_now, cur = [], None, None
@@ -729,7 +780,7 @@ def build_kundali(bundle: dict, now: datetime, paper: str = "letter") -> bytes:
             p = run[key]
             text(x + 6, yb - 13, p["lord"], 12, SERIF_BOLD, colors.HexColor(GRAHA_COLOUR[p["lord"]]))
             text(x + half - 6, yb - 12, f"{_remaining(p['end'], now)} remaining", 8, SERIF_BOLD, INK, "r")
-            text(x + 6, yb - 25, f"{R.day(max(p['start'], dasha['birth']))}  to  {R.day(p['end'])}", 8, SERIF, INK)
+            text(x + 6, yb - 25, f"{R.day(rec['input']['birth_date']) if p['start'] < dasha['birth'] else R.day(p['start'])}  to  {R.day(p['end'])}", 8, SERIF, INK)
             c.setStrokeColor(ROYAL)
             c.rect(x, by - box_h, half, box_h)
     dy = by - box_h - 8

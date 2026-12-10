@@ -18,6 +18,7 @@ from .vargas import VARGAS
 from .zodiac import RASHIS
 
 PLANETS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]
+ESTABLISHED, PARTIAL, NOT_ESTABLISHED, NOT_EVALUATED = "Established under the selected rule", "Partially met", "Not established", "Not evaluated"
 ILLUSTRATION = "This is an illustration of how the reasoning works. It does not say that anything happened or will happen."
 
 
@@ -83,47 +84,59 @@ def planet_simple(bundle: dict, name: str) -> list[dict]:
 
 # ---------------------------------------------------------------- life areas
 
-AREA_GUIDE = {
-    "health": ("your body, energy and general vitality", "The 1st house is the body itself and the person as a whole",
-               "how daily routine and rest fit your natural energy"),
-    "wealth": ("what you earn, save and build up over time", "The 2nd house is savings and family resources and the 11th is income and gains",
-               "how you plan saving and spending across a year"),
-    "career": ("your work, profession and public standing", "The 10th house is action in the world, responsibility and reputation",
-               "which kinds of responsibility at work come naturally and which take practice"),
-    "higher_education": ("advanced study, mentors and deeper learning", "The 9th house is higher knowledge, teachers and guidance",
-                         "how you approach a long course of study or a mentor's advice"),
-    "education": ("schooling, learning and how you take in knowledge", "The 4th house is formal schooling and the 5th is intelligence and understanding",
-                  "which ways of studying suit you, such as discussion, practice or quiet reading"),
-    "fortune": ("the help that seems to arrive unasked, and your sense of purpose", "The 9th house is fortune, faith, the father and good guidance",
-                "where support from elders or teachers has tended to matter in decisions"),
-    "courage": ("your own effort, initiative, and brothers and sisters", "The 3rd house is self effort, courage, skills of the hands and siblings",
-                "how you start something new and how you work alongside siblings or close peers"),
-    "love": ("romance, affection and how you express attachment", "The 5th house is romance, the heart's inclinations and creative joy",
-             "how you show affection and what makes you feel close to someone"),
-    "marriage": ("marriage, a husband or wife, and committed partnership", "The 7th house is the partner and every one to one partnership",
-                 "how you share decisions and responsibilities with a partner"),
-    "friends": ("friendships, networks and what comes through them", "The 11th house is friends, elder siblings, networks and gains",
-                "which kinds of groups or communities you draw strength from"),
-    "parents": ("your mother, father and family roots", "The 4th house is the mother and home and the 9th is the father",
-                "how family expectations and your own choices have fitted together"),
-    "children": ("children and what you nurture into being", "The 5th house is children, and also creativity and what you bring into the world",
-                 "how you guide or teach someone younger"),
-    "home": ("your home, property and everyday comforts", "The 4th house is the home, land, vehicles and inner contentment",
-             "what makes a place feel settled to you"),
-    "obstacles": ("difficulties, and how you get through them", "The 6th house is obstacles and effort, the 8th sudden change, the 12th loss and letting go",
-                  "how you respond when a plan is interrupted"),
-    "foreign": ("travel, distant places and living away from where you were born", "The 12th house is distant lands and the 9th is long journeys",
-                "how you weigh an opportunity that would take you far from home"),
-    "spirituality": ("faith, reflection and your inner life", "The 9th house is faith and teaching and the 12th is retreat and release",
-                     "which practices, such as study, service or quiet, help you reflect"),
+AREA_GUIDE = {   # everyday meaning, why these houses. Definitions shown to the reader come from taxonomy.py
+    "health": ("your body, temperament and general vitality", "The 1st house is the body itself and the person as a whole. The 6th and 8th are read beside it for strain and recovery"),
+    "career": ("your work, vocation and public standing", "The 10th house is action in the world and reputation. The 6th shows service and daily work, and the 2nd and 11th what the work earns"),
+    "wealth": ("what you earn, keep and build up over time", "The 2nd house is savings and family resources and the 11th is income and gains. Expenditure is read from the 12th"),
+    "marriage": ("marriage, a husband or wife, and committed partnership", "The 7th house is the partner and every one to one partnership. Venus and the Navamsa are read with it"),
+    "love": ("romance, attraction and emotional connection", "The 5th house is romance and the heart's inclinations. It is read apart from the 7th house of marriage"),
+    "children": ("children and parenthood", "The 5th house is children. Jupiter and the Saptamsa are read with it"),
+    "education": ("schooling, higher study, learning and understanding", "The 4th house is formal schooling, the 5th is intelligence, and the 9th is higher learning and teachers"),
+    "home": ("your residence, land, vehicles and everyday comforts", "The 4th house is the home, land and vehicles. Mars is read for land and Venus for vehicles and comforts"),
+    "parents": ("your mother, father and family bonds", "The 4th house and the Moon are read for the mother, and the 9th house and the Sun for the father"),
+    "courage": ("brothers and sisters, your own effort, communication and initiative", "The 3rd house is siblings, courage, skill and self made effort"),
+    "friends": ("friendships, networks, supporters and what comes through them", "The 11th house is friends, elder siblings, communities and gains"),
+    "fortune": ("the help that arrives unasked, mentors, values and opportunity", "The 9th house is fortune, dharma, the teacher and good guidance"),
+    "obstacles": ("debts, disputes, competition, setbacks and how you recover", "The 6th house is obstacles and effort, the 8th sudden change, and the 12th loss and letting go"),
+    "foreign": ("long journeys, distant places and living far from where you were born", "The 12th house is distant lands, the 9th long journeys, and the 4th the homeland that is left or kept"),
+    "spirituality": ("reflection, devotion, practice and inner growth", "The 9th house is faith and teaching and the 12th is retreat and release"),
 }
+
+
+def _example(key: str, c: dict, areas: dict) -> str:
+    """One illustration for an area, written for that area alone and built from its own chart facts."""
+    a = areas[key]
+    lord = _lord_of(c, a["houses"][0])
+    le = c["planets"][lord]
+    where = R.HOUSE_PLAIN[le["house"]]
+    occ = [p for p, e in c["planets"].items() if e["house"] == a["houses"][0]]
+    k0 = a["karakas"][0] if a["karakas"] else lord
+    ke = c["planets"][k0]
+    text = {
+        "health": f"Your Lagna lord {lord} is placed in the house of {where}. A reader might ask whether your energy rises and falls with what happens in that part of life, and plan rest around it.",
+        "career": f"With the 10th lord {lord} in the house of {where}, one question worth asking is how much of your working life already runs through {where}.",
+        "wealth": f"The 2nd lord {lord} sits in the house of {where}. Someone planning savings could look at whether {where} is where money tends to come from, or where it goes.",
+        "marriage": f"The 7th lord {lord} is in the house of {where}. In practice that invites a conversation about how a partnership and {where} are meant to fit together.",
+        "love": f"Venus, the significator of affection, is in your {_ord(c['planets']['Venus']['house'])} house. You might notice whether closeness comes most easily through {R.HOUSE_PLAIN[c['planets']['Venus']['house']]}.",
+        "children": f"Jupiter, the significator of children, is in your {_ord(c['planets']['Jupiter']['house'])} house. A parent or mentor could reflect on how {R.HOUSE_PLAIN[c['planets']['Jupiter']['house']]} shapes the way they guide someone younger.",
+        "education": f"Mercury, read for learning, is in your {_ord(c['planets']['Mercury']['house'])} house. Consider which way of studying fits that, for example discussion, practice or quiet reading.",
+        "home": (f"{', '.join(occ)} in the 4th house colours what home means to you." if occ else f"No planet occupies your 4th house, so its lord {lord} carries the subject.") + f" When choosing a place to live, {where} may deserve a place on the list of things to weigh.",
+        "parents": f"The Sun is read for the father and the Moon for the mother. Yours are in the {_ord(c['planets']['Sun']['house'])} and {_ord(c['planets']['Moon']['house'])} houses, so the two relationships need not look alike.",
+        "courage": f"Mars, read for courage, is in your {_ord(c['planets']['Mars']['house'])} house. Notice where you start things without being asked. Tradition would look at {R.HOUSE_PLAIN[c['planets']['Mars']['house']]} first.",
+        "friends": f"The 11th lord {lord} is in the house of {where}. It may be worth asking which circles of people have come to you through {where}.",
+        "fortune": f"The 9th lord {lord} sits in the house of {where}. Think of a time when advice from an elder or teacher mattered, and whether {where} was involved.",
+        "obstacles": f"Saturn, read for endurance, is in your {_ord(c['planets']['Saturn']['house'])} house. When a plan is interrupted, the traditional counsel tied to this placement is patience in matters of {R.HOUSE_PLAIN[c['planets']['Saturn']['house']]}.",
+        "foreign": f"The 12th lord {lord} is in the house of {where}. An offer that would take you far from home could be weighed against what it means for {where}.",
+        "spirituality": f"Ketu, read for detachment, is in your {_ord(c['planets']['Ketu']['house'])} house. A quiet practice such as study, service or silence may sit naturally beside {R.HOUSE_PLAIN[c['planets']['Ketu']['house']]}.",
+    }[key]
+    return f"{text} {ILLUSTRATION}"
 
 
 def area_simple(bundle: dict, key: str, areas: dict, rating: str) -> dict:
     """The beginner introduction for one life area. What it is, why these houses, this chart, and a practical example."""
     c = bundle["analysis"]
     a = areas[key]
-    everyday, why, example = AREA_GUIDE[key]
+    everyday, why = AREA_GUIDE[key]
     houses = list(a["houses"])
     lines = []
     for h in houses:
@@ -133,14 +146,13 @@ def area_simple(bundle: dict, key: str, areas: dict, rating: str) -> dict:
         lines.append(f"Your {_ord(h)} house falls in {c['houses'][str(h)]['sign']}, a sign ruled by {lord}. That makes {lord} the planet in charge of this house, "
                      f"called its lord. {lord} sits in your {_ord(le['house'])} house, the house of {R.HOUSE_PLAIN[le['house']]}."
                      + (f" {', '.join(occ)} {'sits' if len(occ) == 1 else 'sit'} in the {_ord(h)} house itself." if occ else " No planet sits in this house, which is common and not a bad sign."))
-    lord = _lord_of(c, houses[0])
-    le = c["planets"][lord]
-    practical = (f"Because {lord}, the lord of your {_ord(houses[0])} house, sits in the house of {R.HOUSE_PLAIN[le['house']]}, an astrologer would explore "
-                 f"how {everyday.split(',')[0]} and {R.HOUSE_PLAIN[le['house']]} are linked for you, for instance {example}. {ILLUSTRATION}")
-    meaning = {"Favourable": "more factors support this area than strain it", "Fairly favourable": "support outweighs strain, by a modest margin",
-               "Mixed": "supporting and straining factors are close to balanced", "Needs more effort": "more factors strain this area than support it",
-               "Unclear": "the rules in this application find too little to say either way"}.get(rating, "the factors are weighed below")
-    return {"what": f"This area is about {everyday}.",
+    practical = _example(key, c, areas)
+    meaning = {"Strong supporting indications": "clearly more of the traditional factors found support this area than complicate it",
+               "Supporting indications": "the supporting factors outweigh the complicating ones, by a modest margin",
+               "Mixed indications": "supporting and complicating factors are close to balanced",
+               "Notable challenges or qualifications": "more of the factors found complicate this area than support it",
+               "Insufficient evidence for a firm assessment": "the rules in this application find too little to weigh either way"}.get(rating, "the factors are weighed below")
+    return {"what": f"This area is about {everyday}.", "definition": areas[key].get("definition", ""),
             "why_houses": f"{why}. In Jyotisha each area of life is read from particular houses, which are the twelve divisions of the chart counted from your rising sign.",
             "in_chart": lines,
             "rating_meaning": f"The label {rating} means {meaning}. It summarises traditional factors. It is not a forecast.",
@@ -286,10 +298,12 @@ def _modifiers(c: dict, names) -> list[str]:
 def yoga_audit(bundle: dict) -> list[dict]:
     """Every yoga rule in the engine, with each condition marked, its modifiers and a classification.
 
-    fully established   every condition is met and nothing reduces it
-    modified            every condition is met, and a factor tradition reads as reducing it is present
-    disputed            the conditions are met only under a reading that traditions do not agree on
-    not established     at least one condition is not met
+    Established under the selected rule   every condition of the rule as written here is met. Reducing factors are listed beside it
+    Partially met                         some conditions are met, or the rule is met in a form on which authorities differ
+    Not established                       no condition is met
+    Not evaluated                         the application has no rule for it yet
+
+    Established says the stated rule holds. It does not say the classical result follows.
 
     The engine's own rule decides whether a yoga is present. This audit never adds one.
     """
@@ -298,13 +312,16 @@ def yoga_audit(bundle: dict) -> list[dict]:
     fired = {r["rule_id"]: r for r in bundle["rules"]}
     out = []
 
-    def add(rule, conditions, involved, mods, disputed=None, extra=None):
-        met = all(ok for _, ok in conditions)
+    def add(rule, conditions, involved, mods, disputed=None, extra=None, met=None, alt=False):
+        met = all(ok for _, ok in conditions) if met is None else met
         assert met == (rule.rule_id in fired), f"audit and engine disagree on {rule.rule_id}"
-        status = "not established" if not met else "disputed" if disputed else "modified" if mods else "fully established"
+        some = any(ok for _, ok in conditions)
+        status = (ESTABLISHED if met and not disputed else PARTIAL if (met and disputed) or (some and len(conditions) > 1 and not alt) else NOT_ESTABLISHED)
         out.append({"rule_id": rule.rule_id, "name": rule.name, "status": status, "rule": rule.condition_text,
-                    "traditional_result": rule.result_text, "planets": involved,
-                    "conditions": [{"text": t, "met": bool(ok)} for t, ok in conditions], "modifiers": mods,
+                    "traditional_result": rule.result_text, "planets": involved, "kind": "named yoga" if rule.rule_id.startswith("YOGA_") else "placement strength",
+                    "functional_role": [f"{n} is {c['planets'][n]['functional']['label']} for this Lagna" for n in involved if n in c["planets"] and c["planets"][n].get("functional")],
+                    "conditions": [{"text": t, "met": bool(ok), "label": ("Form present" if ok else "Form absent") if alt else ("Met" if ok else "Not met")} for t, ok in conditions],
+                    "any_one_suffices": alt, "deciding": (disputed if met and disputed else next((t for t, ok in conditions if not ok), "") if not met else ""), "modifiers": mods,
                     "disputed": disputed or "", "chart_facts": (fired.get(rule.rule_id) or {}).get("chart_facts", extra or ""),
                     "source": f"{rule.rule_id}. {SOURCE_NOTE}"})
 
@@ -335,20 +352,20 @@ def yoga_audit(bundle: dict) -> list[dict]:
                        (f"{planet} is in the 1st, 4th, 7th or 10th house from the Lagna. It is in the {_ord(e['house'])}", kendra)],
                 [planet], _modifiers(c, [planet]) if strong and kendra else [], extra=note)
         elif rid == "YOGA_VIPARITA_RAJA":
-            rows, lords = [], []
-            for h in (6, 8, 12):
+            cond, lords = [], []
+            for h, form in ((6, "Harsha"), (8, "Sarala"), (12, "Vimala")):
                 lord = _lord_of(c, h)
                 ok = p[lord]["house"] in DUSTHANAS
-                rows.append((h, lord, ok))
+                cond.append((f"{form}. The {_ord(h)} lord {lord} is in the 6th, 8th or 12th house. It is in the {_ord(p[lord]['house'])}", ok))
                 if ok:
                     lords.append(lord)
             met = bool(lords)
-            cond = [("At least one lord of the 6th, 8th or 12th house sits in the 6th, 8th or 12th house. "
-                     + ". ".join(f"The {_ord(h)} lord {lord} is in the {_ord(p[lord]['house'])}" for h, lord, _ in rows), met)]
             disputed = ("The planet involved is also the Lagna lord. Tradition reads a Lagna lord in a house of difficulty as a strain, so authorities differ on whether the yoga gives its result."
                         if any(lord == c["lagna"]["lord"] for lord in lords) else None)
             mods = [f"{lord} shares its sign with {', '.join(p[lord]['conjunct'])}, which many authorities read as diluting the yoga" for lord in lords if p[lord].get("conjunct")]
-            add(rule, cond, sorted(set(lords), key=lords.index), mods if met else [], disputed if met else None)
+            mods += [m for m in _modifiers(c, lords) if "debilitated" in m or "combust" in m]
+            add(rule, cond, list(dict.fromkeys(lords)), mods if met else [], disputed if met else None, met=met, alt=True,
+                extra="One form out of three is enough under the rule selected here. Stricter readings also ask that the planet be free of other influence.")
         elif rid == "YOGA_PARIVARTANA":
             ex = c["exchanges"]
             mods = []
@@ -372,9 +389,16 @@ def yoga_audit(bundle: dict) -> list[dict]:
             mods = [w.strip().rstrip(".") for w in weak.replace("Tradition reads these as reducing the result.", "").split(". ") if w.strip().rstrip(".")]
             involved = [n for n in PLANETS if n in main]
             add(rule, [(rule.condition_text.rstrip(".") + (". " + main.rstrip(".") if main else ". No qualifying pair is linked in this chart"), bool(hit))], involved, mods)
+    weak = [n for n in PLANETS if p[n]["dignity"]["status"] == "debilitated"]
+    out.append({"rule_id": "NEECHA_BHANGA", "name": "Neecha Bhanga, cancellation of debilitation", "status": NOT_EVALUATED, "kind": "cancellation rule",
+                "rule": "Several conditions under which tradition treats a debilitated planet's weakness as cancelled.", "traditional_result": "",
+                "planets": weak, "functional_role": [], "conditions": [], "any_one_suffices": False, "deciding": "", "modifiers": [], "disputed": "",
+                "chart_facts": (f"{', '.join(weak)} {'is' if len(weak) == 1 else 'are'} debilitated in this chart, so the question arises here and is left open." if weak
+                                else "No planet is debilitated in this chart, so the question does not arise."),
+                "source": "NEECHA_BHANGA. No rule is implemented. Authorities list differing conditions and none has been verified for this application."})
     return out
 
 
 def yoga_summary(audit: list[dict]) -> dict:
-    order = ["fully established", "modified", "disputed", "not established"]
+    order = [ESTABLISHED, PARTIAL, NOT_ESTABLISHED, NOT_EVALUATED]
     return {k: [y["name"] for y in audit if y["status"] == k] for k in order}

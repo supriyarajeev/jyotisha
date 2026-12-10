@@ -208,7 +208,7 @@ def test_api_chart_ask_learn_and_topics():
     l = client.post("/v1/learn", json=BODY)
     assert l.status_code == 200 and len(l.json()["lessons"]) == 11
     t = client.get("/v1/topics").json()
-    assert len(t["areas"]) == len(AREAS) and t["depths"] == ["simple", "detailed", "expert", "teach"]
+    assert len(t["areas"]) == len(AREAS) + 1 == 16 and t["depths"] == ["simple", "detailed", "expert", "teach"]
     gap = client.post("/v1/ask", json={"birth_date": "2021-03-14", "birth_time": "02:30:00", "latitude": 34.05223, "longitude": -118.24368, "question": "career"})
     assert gap.status_code == 422
 
@@ -270,8 +270,8 @@ def test_every_area_has_a_plain_summary_for_many_charts():
 
 def test_ratings_are_translated_into_everyday_meaning():
     from jyotisha.consult import MEANING, RATING, meaning
-    assert set(MEANING) == set(AREAS) and len(AREAS) == 16 and all(len(v) == 4 for v in MEANING.values())
-    assert set(RATING.values()) == {"Favourable", "Fairly favourable", "Mixed", "Needs more effort", "Unclear"}
+    assert set(MEANING) == set(AREAS) and len(AREAS) == 15 and all(len(v) == 4 for v in MEANING.values())
+    assert set(RATING.values()) == {"Strong supporting indications", "Supporting indications", "Mixed indications", "Notable challenges or qualifications", "Insufficient evidence for a firm assessment"}
     for key in AREAS:
         r = area_reading(B, key, NOW)
         a = ask(B, AREAS[key]["label"], now=NOW)
@@ -293,13 +293,13 @@ def test_full_reading_is_organised_by_life_themes_in_plain_words():
     heads = [b["heading"] for b in a["plain_answer"]]
     assert heads[0] == "You at a glance" and heads[-1] == "Special combinations in your chart (yogas)"
     themes = heads[1:-1]
-    assert len(themes) == len(AREAS) == 16
+    assert len(themes) == len(AREAS) == 15                 # the sixteenth area, timing, is integrative and has its own answer
     for (key, ar), h in zip(AREAS.items(), themes):
         r = area_reading(B, key, NOW)
         assert h == f"{ar['label']} ({RATING[r['category']]})"
-    for label in ("Health and vitality", "Wealth and finances", "Career and profession", "Education and learning", "Advanced studies", "Fortune and luck",
-                  "Effort, courage and siblings", "Love and relationships", "Marriage, husband or wife", "Friendship and gains", "Parents and family",
-                  "Children", "Struggles and resilience"):
+    for label in ("Self, Health & Vitality", "Wealth, Income & Financial Stability", "Career, Profession & Purpose", "Education, Knowledge & Intelligence",
+                  "Fortune, Dharma & Opportunities", "Siblings, Courage & Initiative", "Love & Relationships", "Marriage & Partnership", "Friends, Networks & Social Gains",
+                  "Parents & Family", "Children & Progeny", "Challenges, Obstacles & Recovery"):
         assert any(h.startswith(label) for h in themes), label
     plain = " ".join(p for b in a["plain_answer"] for p in b["points"])
     # House classes are given in English. Each support or strain names the chart fact it rests on, never a bare generality.
@@ -350,7 +350,7 @@ def test_positions_and_dasha_are_given_as_tables():
 
 def test_new_themes_route_and_read():
     for q, topic in (("Tell me about love and relationships", "love"), ("How is my love life?", "love"), ("Tell me about my husband", "marriage"),
-                     ("Tell me about my wife", "marriage"), ("advanced studies", "higher_education"), ("Should I do a PhD or masters?", "higher_education"),
+                     ("Tell me about my wife", "marriage"), ("advanced studies", "education"), ("Should I do a PhD or masters?", "education"),
                      ("Tell me about my struggles", "obstacles"), ("my efforts and hard work", "courage"), ("friendship", "friends"),
                      ("my kids", "children"), ("my parents", "parents"), ("my finances", "wealth")):
         a = ask(B, q, now=NOW)

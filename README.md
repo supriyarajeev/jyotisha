@@ -1,6 +1,6 @@
 # My Janma Patrika
 
-Calculation first Parashari Jyotisha platform. Your Vedic birth chart, understood in depth. Version 0.7.0. Birth chart calculation, 13 divisional charts, Vimshottari Dasha to three levels, chart facts and yogas, transits, a rule based question and answer screen, and lessons, all in a web interface.
+Calculation first Parashari Jyotisha platform. Your Vedic birth chart, understood in depth. Version 0.8.0. Birth chart calculation, 13 divisional charts, Vimshottari Dasha to three levels, chart facts and yogas, transits, a rule based question and answer screen, and lessons, all in a web interface.
 
 Readings come from a deterministic rule engine. No AI model is used and no data leaves the machine. No rule has a verified classical citation yet and no astrologer has reviewed the readings.
 

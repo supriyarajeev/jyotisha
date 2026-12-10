@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 04.28 UTC from a real run of the complete suite on the branch `main`, version 0.7.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 06.16 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 900 |
-| Passed | 899 |
+| Automated tests collected | 913 |
+| Passed | 912 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
-| Blocked, could not be run at all | 8 |
-| Run time | 152 seconds |
+| Blocked, could not be run at all | 9 |
+| Run time | 161 seconds |
 
 ## 2. Result by suite
 
@@ -25,14 +25,14 @@ Generated 10 December 2026, 04.28 UTC from a real run of the complete suite on t
 | `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
 | `test_privacy.py` | 8 | 8 | 0 | 0 |
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
-| `test_refinement.py` | 79 | 79 | 0 | 0 |
+| `test_refinement.py` | 92 | 92 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
 | `test_regression_browser.py` | 35 | 35 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 900 | 899 | 0 | 1 |
+| Total | 913 | 912 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -81,6 +81,7 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | Test ID | Description and expected result | Actual result | Status | Evidence |
 |---|---|---|---|---|
 | DAS 001 | Any period can be explained with exact dates | As expected | Pass | `tests/test_refinement.py::test_DAS_001_any_period_can_be_explained_with_exact_dates` |
+| DAS 002 | First period is shown from the birth date and levels are named | As expected | Pass | `tests/test_refinement.py::test_DAS_002_first_period_is_shown_from_the_birth_date_and_levels_are_named` |
 
 ### Ask Jyotisha
 
@@ -102,9 +103,15 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | ASK 004 | Beginner and advanced questions (How does my chart relate to my career?-career-career) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[How does my chart relate to my career?-career-career]` |
 | ASK 004 | Beginner and advanced questions (What does my Nakshatra mean?-nakshatra-Purva Phalguni, Pada 2, ruled by Venus) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[What does my Nakshatra mean?-nakshatra-Purva Phalguni, Pada 2, ruled by Venus]` |
 | ASK 004 | Beginner and advanced questions (What does my current Dasha mean in everyday terms?-dasha-Vimshottari Dasha is a traditional system) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[What does my current Dasha mean in everyday terms?-dasha-Vimshottari Dasha is a traditional system]` |
-| ASK 004 | Beginner and advanced questions (Which yogas are actually present?-yogas-4 have every condition met) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[Which yogas are actually present?-yogas-4 have every condition met]` |
+| ASK 004 | Beginner and advanced questions (Which yogas are actually present?-yogas-4 are established under the rule selected here) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[Which yogas are actually present?-yogas-4 are established under the rule selected here]` |
 | ASK 004 | Beginner and advanced questions (Why is Jupiter important in my chart?-planet:Jupiter-Jupiter sits in Mithuna in your 7th house) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[Why is Jupiter important in my chart?-planet:Jupiter-Jupiter sits in Mithuna in your 7th house]` |
 | ASK 005 | Technical and simple follow ups keep the subject | As expected | Pass | `tests/test_refinement.py::test_ASK_005_technical_and_simple_follow_ups_keep_the_subject` |
+| ASK 006 | Ordinary questions reach the canonical areas (How will my career and finances develop during Rahu Mahadasha?-career) | As expected | Pass | `tests/test_refinement.py::test_ASK_006_ordinary_questions_reach_the_canonical_areas[How will my career and finances develop during Rahu Mahadasha?-career]` |
+| ASK 006 | Ordinary questions reach the canonical areas (Tell me about debts and disputes-obstacles) | As expected | Pass | `tests/test_refinement.py::test_ASK_006_ordinary_questions_reach_the_canonical_areas[Tell me about debts and disputes-obstacles]` |
+| ASK 006 | Ordinary questions reach the canonical areas (Tell me about my research and intelligence-education) | As expected | Pass | `tests/test_refinement.py::test_ASK_006_ordinary_questions_reach_the_canonical_areas[Tell me about my research and intelligence-education]` |
+| ASK 006 | Ordinary questions reach the canonical areas (What are the turning points in my life phases?-timing) | As expected | Pass | `tests/test_refinement.py::test_ASK_006_ordinary_questions_reach_the_canonical_areas[What are the turning points in my life phases?-timing]` |
+| ASK 006 | Ordinary questions reach the canonical areas (Who are my supporters and community?-friends) | As expected | Pass | `tests/test_refinement.py::test_ASK_006_ordinary_questions_reach_the_canonical_areas[Who are my supporters and community?-friends]` |
+| ASK 006 | Ordinary questions reach the canonical areas (Will I settle abroad?-foreign) | As expected | Pass | `tests/test_refinement.py::test_ASK_006_ordinary_questions_reach_the_canonical_areas[Will I settle abroad?-foreign]` |
 
 ### Divisional chart rules
 
@@ -302,6 +309,27 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 |---|---|---|---|---|
 | REL 001 | Page files are revalidated so a new release shows at once | As expected | Pass | `tests/test_refinement.py::test_REL_001_page_files_are_revalidated_so_a_new_release_shows_at_once` |
 
+### Canonical life areas
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| TAX 001 | One canonical list in the same order everywhere | As expected | Pass | `tests/test_refinement.py::test_TAX_001_one_canonical_list_in_the_same_order_everywhere` |
+| TAX 002 | Older names and engine keys still open the same area | As expected | Pass | `tests/test_refinement.py::test_TAX_002_older_names_and_engine_keys_still_open_the_same_area` |
+| TAX 003 | Assessment labels replace the old ratings | As expected | Pass | `tests/test_refinement.py::test_TAX_003_assessment_labels_replace_the_old_ratings` |
+
+### Timing area and period reasons
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| TIM 001 | Timing area is integrative and names three levels | As expected | Pass | `tests/test_refinement.py::test_TIM_001_timing_area_is_integrative_and_names_three_levels` |
+| TIM 002 | Each area says why its period matters | As expected | Pass | `tests/test_refinement.py::test_TIM_002_each_area_says_why_its_period_matters` |
+
+### Repetition in the full report
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| REP 001 | Full report explains a fact once and shows no empty heading | As expected | Pass | `tests/test_refinement.py::test_REP_001_full_report_explains_a_fact_once_and_shows_no_empty_heading` |
+
 ### Plain language layer
 
 | Test ID | Description and expected result | Actual result | Status | Evidence |
@@ -377,4 +405,5 @@ None of these is counted as passed.
 | B 04 | Compare against the supplied reference image of a Janma Rashi Kundali | Not run. The image did not arrive with the brief, so the layout follows the written description |
 | B 05 | Compare the fixture with Jagannatha Hora | Not run. Windows desktop program not available |
 | B 06 | Review of the interpretive rules by a practicing astrologer | Not run. No reviewer has been engaged |
+| B 10 | Check each rule against Brihat Parashara Hora Shastra, Brihat Jataka, Phaladeepika, Saravali, Jataka Parijata and Uttara Kalamrita | Not run. No edition of these texts was consulted. Every rule is therefore recorded as commonly taught and unverified |
 | B 07 | Hand entered reference charts | Skipped by pytest. `tests/golden/reference_charts.csv` holds no charts |

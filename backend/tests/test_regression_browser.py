@@ -238,7 +238,11 @@ def test_E2E_008_sixteen_life_areas_open_chart_specific_readings(live_server, br
     _open(page, live_server)
     _tab(page, "areas")
     assert page.locator("#area-grid [data-area]").count() == 16
-    for key in ("career", "marriage", "spirituality"):
+    assert page.locator("#area-grid .area-card .n").all_inner_texts()[:3] == ["Self, Health & Vitality", "Career, Profession & Purpose", "Wealth, Income & Financial Stability"]
+    page.locator('#area-grid [data-area="life_phases_timing"]').click()
+    _until(page, lambda: "The periods running now".lower() in page.locator("#area-reading").inner_text().lower())
+    assert "major period" in page.locator("#area-reading").inner_text() and "Areas given traditional emphasis now".lower() in page.locator("#area-reading").inner_text().lower()
+    for key in ("career_profession_purpose", "marriage_partnership", "spirituality_inner_growth"):
         page.locator(f'#area-grid [data-area="{key}"]').click()
         want = client.post("/v1/area", json={**BODY, "area": key}).json()
         _until(page, lambda: want["direct_answer"] in page.locator("#area-reading").inner_text())
@@ -441,9 +445,13 @@ def test_E2E_016_glossary_term_help_and_three_levels_of_explanation(live_server,
     card = page.locator('#planet-cards .planet-card[data-planet="Saturn"]').inner_text()
     assert "IN SIMPLE WORDS" in card.upper() and "IN YOUR CHART" in card.upper() and "A PRACTICAL EXAMPLE" in card.upper() and "Dhanu" in card
     _tab(page, "areas")
-    assert page.locator("#yoga-card details.yoga").count() == sum(1 for y in chart["yogas"] if y["status"] != "not established")
+    assert page.locator("#yoga-card details.yoga").count() == sum(1 for y in chart["yogas"] if y["status"] == "Established under the selected rule") == 4
     page.locator("#yoga-card details.yoga > summary").first.click()
     assert "Met." in page.locator("#yoga-card details.yoga").first.inner_text() and "Source." in page.locator("#yoga-card details.yoga").first.inner_text()
+    card = page.locator("#yoga-card").inner_text()
+    assert "Partially met (5)" in card and "Not evaluated (1)" in card and "fully established" not in card.lower()
+    page.locator('#yoga-card details[data-yoga="YOGA_VIPARITA_RAJA"] > summary').click()
+    assert "Form present. Vimala" in page.locator('#yoga-card details[data-yoga="YOGA_VIPARITA_RAJA"]').inner_text()
     assert page.evaluate(NO_SIDEWAYS) and page.errors == []
     ctx.close()
 
@@ -555,7 +563,7 @@ def test_MOB_001_whole_journey_at_each_viewport(live_server, browser, size, tmp_
     _tab(page, "planets"); check("planets")
     _tab(page, "dasha"); page.locator("#period-card .msg-head").wait_for(); check("dasha")
     assert page.locator(".timeline .seg").evaluate_all("els => Math.min(...els.map(e => e.getBoundingClientRect().height))") >= 44
-    _tab(page, "areas"); page.locator('#area-grid [data-area="career"]').click(); page.locator("#area-reading .direct").wait_for(); check("area")
+    _tab(page, "areas"); page.locator('#area-grid [data-area="career_profession_purpose"]').click(); page.locator("#area-reading .direct").wait_for(); check("area")
     _tab(page, "ask"); page.fill("#chat-input", "Tell me about my 10th house"); page.get_by_role("button", name="Ask", exact=True).click()
     page.locator(".msg.bot .direct").first.wait_for(); check("ask")
     _tab(page, "learn"); check("learn")

@@ -408,8 +408,10 @@ def test_REG_043_all_sixteen_life_areas_answer_with_evidence_for_and_against_vis
     assert len(areas) == 16
     for a in areas:
         d = ask(f"Tell me about {a['label']}").json()
-        assert d["topic"] == a["key"], a
+        assert d["topic"] == a["key"] and d["area_id"] == a["id"], a
         assert d["direct_answer"] and d["plain_answer"] and d["rating"]
+        if a["key"] == "timing":                              # the integrative area is built from the Dasha, not from factor lists
+            continue
         assert all(e.get("text") for e in d["evidence"])
         sections = {s["title"] for s in d["sections"]}
         assert "Supporting factors" in sections and "Contradictory factors" in sections and "Dasha timing" in sections

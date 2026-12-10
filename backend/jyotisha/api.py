@@ -22,8 +22,8 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .birth import BirthInput, calculate_birth_identity
 from .chart import build_bundle
-from . import guide
-from .consult import AREAS, _area_answer, areas_summary, ask
+from . import guide, taxonomy
+from .consult import _timing_answer, AREAS, _area_answer, areas_summary, ask
 from .insight import period_profile, profiles, time_sensitivity
 from .learn import lessons
 from .config import AYANAMSHAS, NODE_TYPES, CalculationConfig
@@ -247,6 +247,7 @@ def chart(req: BirthIdentityRequest) -> dict:
     bundle["dasha_simple"] = guide.dasha_simple(bundle)
     bundle["yogas"] = guide.yoga_audit(bundle)
     bundle["glossary"] = guide.glossary(bundle)
+    bundle["versions"] = taxonomy.versions()
     return bundle
 
 
@@ -258,9 +259,17 @@ class AreaRequest(BirthIdentityRequest):
 def area(req: AreaRequest) -> dict:
     """The full reading for one of the 16 life areas, with houses, lords, evidence for and against, divisional
     chart evidence, Dasha timing and what cannot be concluded."""
-    if req.area not in AREAS:
+    key = taxonomy.resolve(req.area)                 # canonical id, engine key or an older name
+    if key is None:
         raise HTTPException(422, {"error": "unknown_area", "message": "That life area is not one of the 16 covered."})
     now = datetime.now(timezone.utc)
+    if key == taxonomy.TIMING_KEY:
+        out = _timing_answer(_bundle(req), now)
+        out["simple"] = {"what": "This area is about " + taxonomy.DEFINITION[key][0].lower() + taxonomy.DEFINITION[key][1:],
+                         "why_houses": "This area has no houses of its own. It brings together the Vimshottari Dasha periods and the other fifteen areas.",
+                         "in_chart": [], "rating_meaning": "No assessment label is given here, because timing is a matter of emphasis and not of strength.", "example": ""}
+        return out
+    req.area = key
     out = _area_answer(_bundle(req), req.area, "detailed", "all", now, " when ")
     # The page reads top to bottom. Houses and placements first, timing after the evidence.
     when = [b for b in out["plain_answer"] if b["heading"].startswith("When")]
@@ -269,7 +278,7 @@ def area(req: AreaRequest) -> dict:
     for b in when:
         b["heading"] = "Dasha timing"
     out["plain_answer"] = rest[:cut] + when + rest[cut:]
-    out["simple"] = guide.area_simple(_bundle(req), req.area, AREAS, out.get("rating") or "Unclear")
+    out["simple"] = guide.area_simple(_bundle(req), req.area, AREAS, out.get("rating") or "Insufficient evidence for a firm assessment")
     return out
 
 
@@ -413,8 +422,8 @@ def sample() -> dict:
 
 @app.get("/v1/topics")
 def topics() -> dict:
-    return {"areas": [{"key": k, "label": a["label"]} for k, a in AREAS.items()],
-            "depths": ["simple", "detailed", "expert", "teach"]}
+    return {"areas": [{"id": i, "key": k, "label": label, "definition": d} for i, k, label, d, *_ in taxonomy.LIFE_AREAS],
+            "taxonomy_version": taxonomy.TAXONOMY_VERSION, "aliases": taxonomy.ALIASES, "depths": ["simple", "detailed", "expert", "teach"]}
 
 
 # Web interface. Static files only. Every astrological value shown in the

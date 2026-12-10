@@ -312,7 +312,7 @@
 
   function ratingPill(rating) {
     if (!rating) return null;
-    var cls = /^(Favourable|Fairly)/.test(rating) ? "good" : rating === "Mixed" ? "mid" : "";
+    var cls = /^(Strong supporting|Supporting)/.test(rating) ? "good" : /^Mixed/.test(rating) ? "mid" : "";
     return el("span", { class: "pill " + cls, text: rating });
   }
 
@@ -400,7 +400,7 @@
           feature("Birth identity", "Janma Rashi, Nakshatra, Pada, Nakshatra lord and Lagna, with the time zone and settings used to reach them."),
           feature("Every planet in detail", "Longitude, sign, house, Nakshatra, dignity, lordship, aspects, conjunctions and its place in each divisional chart."),
           feature("Vimshottari Dasha", "Mahadasha, Antardasha and Pratyantardasha with exact dates, and why each period is read as it is."),
-          feature("Sixteen areas of life", "Health, wealth, career, marriage and twelve more, each read from its houses, lords, yogas and Dasha timing."),
+          feature("Sixteen areas of life", "Health, wealth, career, marriage, education, family, spirituality and more \u2014 explored through the houses, planetary lords, Yogas, divisional charts and Dasha timing."),
           feature("Ask Jyotisha", "Ask your own questions. Every answer cites the placements in your chart that it rests on.")
         )
       ),
@@ -652,26 +652,28 @@
   }
   function yogaCard() {
     var ys = (state.bundle && state.bundle.yogas) || [];
-    var label = { "fully established": "Fully established", "modified": "Present, with reducing factors", "disputed": "Disputed" };
-    var present = ys.filter(function (y) { return y.status !== "not established"; }), absent = ys.filter(function (y) { return y.status === "not established"; });
+    var EST = "Established under the selected rule";
+    var present = ys.filter(function (y) { return y.status === EST; });
+    function rest(status) { return ys.filter(function (y) { return y.status === status; }); }
+    function brief(y) { return y.name + ". " + (y.deciding ? y.deciding + "." : y.chart_facts || ""); }
     return el("div", { class: "card", id: "yoga-card" },
       el("h3", null, el("span", { text: "Yogas checked in your chart " }), termHelp("Yoga", null)),
-      el("p", { class: "small", text: "A yoga is a named combination of planets. It counts only when every condition of its rule is met. " + present.length + " of the " + ys.length +
-        " rules checked are met in your chart. Met means the rule holds. It does not promise the result." }),
+      el("p", { class: "small", text: "A yoga is a named combination of planets. Each rule is stated as this application applies it, with every condition as it stands in your chart. " +
+        present.length + " of " + ys.length + " are established under the selected rule. That means the stated rule holds. It does not promise the result, and a stricter reading may ask for more." }),
       present.map(function (y) {
         return el("details", { class: "gloss yoga", "data-yoga": y.rule_id },
-          el("summary", null, el("strong", { text: y.name }), el("span", { class: "pill " + (y.status === "fully established" ? "good" : "mid"), text: label[y.status] })),
+          el("summary", null, el("strong", { text: y.name }), el("span", { class: "pill " + (y.modifiers.length ? "mid" : "good"), text: y.modifiers.length ? "Established, with reducing factors" : "Established" })),
           el("p", { class: "small", text: "Rule. " + y.rule }),
-          list(y.conditions.map(function (c) { return (c.met ? "Met. " : "Not met. ") + c.text + "."; })),
+          list(y.conditions.map(function (c) { return c.label + ". " + c.text + "."; })),
+          y.functional_role.length ? el("p", { class: "small", text: "Role for this Lagna. " + y.functional_role.join(". ") + "." }) : null,
           y.modifiers.length ? el("p", { class: "small", text: "Reducing factors. " + y.modifiers.join(". ") + "." }) : null,
-          y.disputed ? el("p", { class: "small", text: "Why it is disputed. " + y.disputed }) : null,
-          el("p", { class: "small", text: "Traditional reading. " + y.traditional_result }),
+          y.traditional_result ? el("p", { class: "small", text: "Traditional reading. " + y.traditional_result }) : null,
           el("p", { class: "small muted", text: "Source. " + y.source }));
       }),
-      disclose("Checked and not established (" + absent.length + ")", false, list(absent.map(function (y) {
-        var miss = y.conditions.filter(function (c) { return !c.met; })[0];
-        return y.name + ". " + (miss ? miss.text + "." : "");
-      })), "yogas-absent"));
+      [["Partially met", "yogas-partial"], ["Not established", "yogas-absent"], ["Not evaluated", "yogas-skipped"]].map(function (g) {
+        var items = rest(g[0]);
+        return items.length ? disclose(g[0] + " (" + items.length + ")", false, list(items.map(brief)), g[1]) : null;
+      }));
   }
 
   function birthSummary(rec) {
@@ -905,6 +907,8 @@
   }
 
   function openArea(key) {
+    // The life areas are listed once, by the server. A short engine name is turned into its canonical id here.
+    (state.areas || []).forEach(function (a) { if (a.key === key) key = a.id; });
     state.areaKey = key; go("app", "areas");
     var target = document.getElementById("area-reading");            // on a phone the reading sits below the grid
     if (target && window.innerWidth < 900) target.scrollIntoView({ block: "start" });
@@ -914,10 +918,11 @@
     if (state.areasError && !state.areas) return el("div", { class: "notice error", text: state.areasError });
     if (!state.areas) return el("p", { class: "muted", text: "Reading the sixteen areas from your chart" });
     return el("div", { class: "area-grid", id: "area-grid" }, state.areas.map(function (a) {
-      return el("button", { class: "area-card", type: "button", "data-area": a.key, "aria-pressed": !compact && state.areaKey === a.key ? "true" : "false",
-        onclick: function () { openArea(a.key); } },
+      return el("button", { class: "area-card", type: "button", "data-area": a.id, title: a.definition, "aria-pressed": !compact && state.areaKey === a.id ? "true" : "false",
+        onclick: function () { openArea(a.id); } },
         el("span", { class: "n", text: a.label }),
-        el("span", { class: "h", text: a.houses.join(", ") + " house" + (a.houses.length > 1 ? "s" : "") + " · " + a.lords.join(", ") }),
+        el("span", { class: "h", text: a.houses.length ? a.houses.join(", ") + " house" + (a.houses.length > 1 ? "s" : "") + " · " + a.lords.join(", ")
+          : "Dasha periods · " + a.lords.join(", ") }),
         el("span", { class: "r" }, ratingPill(a.rating), a.active_now ? el("span", { class: "pill now", text: "Active now" }) : null));
     }));
   }
@@ -1193,6 +1198,13 @@
     var key = state.areaKey;
     function fill(a) {
       slot.textContent = "";
+      if (a.topic === "timing") {                       // the integrative area has its own shape. Periods, emphasis, boundaries
+        var tnode = readingNode(a, { cls: "card reading" });
+        tnode.insertBefore(el("p", { class: "small", id: "area-simple", text: (a.simple && a.simple.what || "") + " " + (a.simple && a.simple.why_houses || "") }), tnode.children[1] || null);
+        tnode.appendChild(el("div", { class: "actions no-print" }, el("button", { class: "btn quiet", type: "button", text: "Open the Dasha timeline", onclick: function () { go("app", "dasha"); } })));
+        slot.appendChild(tnode);
+        return;
+      }
       var sm = a.simple || {}, by = {};
       (a.plain_answer || []).forEach(function (blk) { by[blk.heading] = blk; });
       function blockNode(blk) {

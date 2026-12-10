@@ -1,5 +1,18 @@
 # Known issues and limits
 
+Version 0.8.0 note. Open items by severity, most important first.
+
+| ID | Severity | Item | Detail in |
+|---|---|---|---|
+| P 01 | High | No rule has been checked against a classical text. All 15 are recorded as commonly taught and unverified. No practicing astrologer has reviewed readings, yoga rules or wording | `JYOTISHA_SOURCE_AND_RULE_REGISTER.md` |
+| P 02 | Medium | Functional benefic and malefic roles are reported and not yet used in counting. Strength is sign dignity only. Assessments count factors without weights | `INTERPRETATION_QUALITY_AUDIT.md` |
+| P 03 | Medium | Neecha Bhanga and other cancellations are not evaluated | `YOGA_RULE_VALIDATION_AUDIT.md` |
+| P 04 | Medium | Dasha dates on the website are UTC dates | `DASHA_CONSISTENCY_AUDIT.md` |
+| P 05 | Medium | The owner's own chart is not a regression fixture, because the repository is public | `DASHA_CONSISTENCY_AUDIT.md` |
+| P 06 | Low | Love and Children share the 5th house | `LIFE_AREA_TAXONOMY.md` |
+| P 07 | Low | D27, D40 and D45 are not implemented | `VARGA_VALIDATION_AUDIT.md` |
+| P 08 | Low | The Kundali has no D9 chart | `PDF_CONTENT_QUALITY_AUDIT.md` |
+
 Version 0.7.0 note. Open items by severity.
 
 | ID | Severity | Item | Detail in |

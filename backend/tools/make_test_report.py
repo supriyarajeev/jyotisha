@@ -24,6 +24,8 @@ GROUP = OrderedDict([
     ("E2E", ("Browser journey, desktop", "tests/test_regression_browser.py")), ("MOB", ("Browser journey at nine viewports", "tests/test_regression_browser.py")),
     ("A11Y", ("Keyboard and contrast", "tests/test_regression_browser.py")), ("REG", ("API regression from the earlier audit", "tests/test_regression_api.py")),
     ("REL", ("Release behaviour", "tests/test_refinement.py")),
+    ("TAX", ("Canonical life areas", "tests/test_refinement.py")), ("TIM", ("Timing area and period reasons", "tests/test_refinement.py")),
+    ("REP", ("Repetition in the full report", "tests/test_refinement.py")),
     ("PLN", ("Plain language layer", "tests/test_refinement.py")), ("YOG", ("Yoga audit", "tests/test_refinement.py")),
     ("EXP", ("Export consistency", "tests/test_refinement.py")), ("GA", ("Usage events", "tests/test_regression_browser.py")),
     ("HOME", ("Landing page introduction", "tests/test_regression_browser.py")),
@@ -39,6 +41,7 @@ BLOCKED = [
     ("B 04", "Compare against the supplied reference image of a Janma Rashi Kundali", "Not run. The image did not arrive with the brief, so the layout follows the written description"),
     ("B 05", "Compare the fixture with Jagannatha Hora", "Not run. Windows desktop program not available"),
     ("B 06", "Review of the interpretive rules by a practicing astrologer", "Not run. No reviewer has been engaged"),
+    ("B 10", "Check each rule against Brihat Parashara Hora Shastra, Brihat Jataka, Phaladeepika, Saravali, Jataka Parijata and Uttara Kalamrita", "Not run. No edition of these texts was consulted. Every rule is therefore recorded as commonly taught and unverified"),
 ]
 
 
@@ -71,7 +74,7 @@ def main(path: str) -> None:
     passed, failed, skipped = (sum(v[i] for v in per_suite.values()) for i in (1, 2, 3))
     seconds = sum(float(t.get("time", 0)) for t in root.iter("testsuite"))
     out = ["# End to end test report\n",
-           f"Generated {datetime.now(timezone.utc).strftime('%d %B %Y, %H.%M UTC')} from a real run of the complete suite on the branch `main`, version 0.7.0. "
+           f"Generated {datetime.now(timezone.utc).strftime('%d %B %Y, %H.%M UTC')} from a real run of the complete suite on the branch `main`, version 0.8.0. "
            "Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.\n",
            "## 1. Summary\n", "| Measure | Count |\n|---|---|",
            f"| Automated tests collected | {total} |", f"| Passed | {passed} |", f"| Failed | {failed} |", f"| Blocked, automated but skipped | {skipped} |",
