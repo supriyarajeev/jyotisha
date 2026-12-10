@@ -36,6 +36,7 @@ GROUP = OrderedDict([
     ("FORM", ("Birth details form validation", "tests/test_regression_browser.py")),
     ("NAV", ("Tab order, history and direct links", "tests/test_regression_browser.py")),
     ("DL", ("One place for downloads", "tests/test_regression_browser.py")),
+    ("BADGE", ("Life area indication badges", "tests/test_regression_browser.py")),
     ("GEO", ("Place data, region names and time zones", "tests/test_places.py")),
     ("AST", ("Astronomical validation, Chennai fixture", "tests/test_fixture_chennai.py")),
 ])

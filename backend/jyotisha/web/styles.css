@@ -515,3 +515,12 @@ input.is-valid { border-color: var(--jade); }
 .more-row .btn { margin-left: auto; }
 @media (max-width: 560px) { .more-row .btn { margin-left: 0; width: 100%; } .more-row select { width: 100%; } }
 @media (min-width: 561px) { .more-row select { width: auto; flex: 0 1 18rem; } }
+
+/* Indication badges. One size for all four, always inside the card. */
+.pill.rating { display: inline-flex; align-items: center; min-height: 1.5rem; line-height: 1.2; max-width: 100%; white-space: nowrap; box-sizing: border-box; }
+.area-card .r { min-width: 0; max-width: 100%; }
+.area-card .r .pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 359px) { .area-card .r .pill.rating { white-space: normal; } }
+.area-card .r { align-items: center; }
+.area-card .r .pill { display: inline-flex; align-items: center; min-height: 1.5rem; height: 1.5rem; line-height: 1.2; box-sizing: border-box; white-space: nowrap; }
+@media (max-width: 359px) { .area-card .r .pill.rating { height: auto; } }

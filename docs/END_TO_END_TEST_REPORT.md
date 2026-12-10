@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 08.09 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 08.19 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 976 |
-| Passed | 975 |
+| Automated tests collected | 993 |
+| Passed | 992 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 239 seconds |
+| Run time | 256 seconds |
 
 ## 2. Result by suite
 
@@ -28,12 +28,12 @@ Generated 10 December 2026, 08.09 UTC from a real run of the complete suite on t
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 69 | 69 | 0 | 0 |
+| `test_regression_browser.py` | 86 | 86 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 976 | 975 | 0 | 1 |
+| Total | 993 | 992 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -447,6 +447,28 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | Test ID | Description and expected result | Actual result | Status | Evidence |
 |---|---|---|---|---|
 | DL 001 | Every page points to downloads and only downloads saves files | As expected | Pass | `tests/test_regression_browser.py::test_DL_001_every_page_points_to_downloads_and_only_downloads_saves_files` |
+
+### Life area indication badges
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| BADGE 001 | Short labels fit inside every life area card (birth0-desktop) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth0-desktop]` |
+| BADGE 001 | Short labels fit inside every life area card (birth0-tablet) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth0-tablet]` |
+| BADGE 001 | Short labels fit inside every life area card (birth0-w1024) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth0-w1024]` |
+| BADGE 001 | Short labels fit inside every life area card (birth0-w320) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth0-w320]` |
+| BADGE 001 | Short labels fit inside every life area card (birth0-w360) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth0-w360]` |
+| BADGE 001 | Short labels fit inside every life area card (birth0-w390) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth0-w390]` |
+| BADGE 001 | Short labels fit inside every life area card (birth0-w430) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth0-w430]` |
+| BADGE 001 | Short labels fit inside every life area card (birth0-w768) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth0-w768]` |
+| BADGE 001 | Short labels fit inside every life area card (birth1-desktop) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth1-desktop]` |
+| BADGE 001 | Short labels fit inside every life area card (birth1-tablet) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth1-tablet]` |
+| BADGE 001 | Short labels fit inside every life area card (birth1-w1024) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth1-w1024]` |
+| BADGE 001 | Short labels fit inside every life area card (birth1-w320) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth1-w320]` |
+| BADGE 001 | Short labels fit inside every life area card (birth1-w360) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth1-w360]` |
+| BADGE 001 | Short labels fit inside every life area card (birth1-w390) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth1-w390]` |
+| BADGE 001 | Short labels fit inside every life area card (birth1-w430) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth1-w430]` |
+| BADGE 001 | Short labels fit inside every life area card (birth1-w768) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth1-w768]` |
+| BADGE 002 | Only the wording changed and the longest case still fits | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_002_only_the_wording_changed_and_the_longest_case_still_fits` |
 
 ### Place data, region names and time zones
 

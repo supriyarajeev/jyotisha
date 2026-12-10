@@ -342,10 +342,14 @@
   function h4(text) { return el("h4", { text: text }); }
   function list(items) { return el("ul", null, items.map(function (t) { return el("li", { text: t }); })); }
 
+  var RATING_SHORT = { "Strong supporting indications": "Strong Support", "Supporting indications": "Supportive", "Mixed indications": "Mixed",
+    "Notable challenges or qualifications": "Challenges", "Insufficient evidence for a firm assessment": "Insufficient Evidence" };
   function ratingPill(rating) {
     if (!rating) return null;
     var cls = /^(Strong supporting|Supporting)/.test(rating) ? "good" : /^Mixed/.test(rating) ? "mid" : "";
-    return el("span", { class: "pill " + cls, text: rating });
+    // Short words on the badge. The engine's classification and its full wording are untouched. The full wording stays as the tooltip and for screen readers.
+    var short = RATING_SHORT[rating] || rating;
+    return el("span", { class: "pill rating " + cls, text: short, title: rating, "aria-label": rating, "data-rating": rating });
   }
 
   function dataTable(t, opts) {

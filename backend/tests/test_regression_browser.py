@@ -1290,3 +1290,70 @@ def test_ERR_007_a_host_loading_page_in_place_of_an_answer_is_treated_as_waking(
     assert first.inner_text().startswith("Fremont, California, United States") and len(hits) == 2
     _no_blame(page)
     ctx.close()
+
+
+# ---------- Life area indication badges (version 0.8.5) ----------
+
+SHORT = {"Strong supporting indications": "Strong Support", "Supporting indications": "Supportive", "Mixed indications": "Mixed",
+         "Notable challenges or qualifications": "Challenges", "Insufficient evidence for a firm assessment": "Insufficient Evidence"}
+
+
+@pytest.mark.parametrize("size", ["w320", "w360", "w390", "w430", "w768", "tablet", "w1024", "desktop"])
+@pytest.mark.parametrize("birth", [("1990-01-15", "06:30"), ("1975-06-15", "12:00")])
+def test_BADGE_001_short_labels_fit_inside_every_life_area_card(live_server, browser, size, birth):
+    ctx, page = _page(browser, size)
+    _open(page, live_server, date=birth[0], hhmm=birth[1])
+    _tab(page, "areas")
+    page.locator("#area-grid .area-card").first.wait_for()
+    assert page.locator("#area-grid .area-card").count() == 16
+    probe = """() => [...document.querySelectorAll('#area-grid .area-card')].map(c => { const cr = c.getBoundingClientRect();
+        return { card: [cr.left, cr.right, cr.top, cr.bottom, cr.height], title: c.querySelector('.n').innerText,
+                 pills: [...c.querySelectorAll('.pill')].map(p => { const r = p.getBoundingClientRect(); const cs = getComputedStyle(p);
+                   return { text: p.innerText, full: p.getAttribute('data-rating'), box: [r.left, r.right, r.top, r.bottom, r.height],
+                            font: cs.fontSize + ' ' + cs.fontWeight + ' ' + cs.paddingLeft + ' ' + cs.paddingRight, clipped: p.scrollWidth > p.clientWidth + 1 }; }) }; })"""
+    cards = page.evaluate(probe)
+    fonts, heights = set(), set()
+    for c in cards:
+        left, right, top, bottom, _ = c["card"]
+        for p in c["pills"]:
+            l, r, t, b, h = p["box"]
+            assert l >= left + 4 and r <= right - 4 and t >= top and b <= bottom, (c["title"], p["text"])      # inside the card, with room at the sides
+            assert not p["clipped"], (c["title"], p["text"])
+            if p["full"]:
+                assert p["text"] == SHORT.get(p["full"], p["full"]) and len(p["text"]) <= 21
+                fonts.add(p["font"]); heights.add(h)
+    assert len(fonts) == 1 and max(heights) - min(heights) < 0.5, (fonts, heights)                          # same type, weight, padding and height on every badge
+    boxes = [c["card"] for c in cards]
+    for i, a in enumerate(boxes):                                                          # no card overlaps a neighbour
+        for b in boxes[i + 1:]:
+            assert a[1] <= b[0] + 1 or b[1] <= a[0] + 1 or a[3] <= b[2] + 1 or b[3] <= a[2] + 1
+    rows = {}
+    for b in boxes:
+        rows.setdefault(round(b[2]), []).append(round(b[4]))
+    assert all(max(h) - min(h) <= 1 for h in rows.values())                                # cards in one row share one height
+    assert page.evaluate(NO_SIDEWAYS) and page.errors == []
+    ctx.close()
+
+
+def test_BADGE_002_only_the_wording_changed_and_the_longest_case_still_fits(live_server, browser, chart):
+    from fastapi.testclient import TestClient
+    from jyotisha import api, consult
+    assert set(consult.RATING.values()) == set(SHORT)                                      # the engine's classifications are as they were
+    areas = TestClient(api.app).post("/v1/areas", json=BODY).json()
+    rows = areas["areas"] if isinstance(areas, dict) and "areas" in areas else areas
+    ctx, page = _page(browser, "w320")
+    _open(page, live_server)
+    _tab(page, "areas")
+    page.locator("#area-grid .area-card").first.wait_for()
+    shown = page.locator("#area-grid .pill.rating:not([data-rating='Timing overview'])")       # the timing card carries a label, not a rating
+    assert page.locator("#area-grid .pill.rating[data-rating='Timing overview']").inner_text() == "Timing overview"
+    engine = [r["rating"] for r in rows if r["rating"] in SHORT]
+    assert [shown.nth(i).get_attribute("data-rating") for i in range(shown.count())] == engine      # same classification, card for card
+    assert all(shown.nth(i).get_attribute("aria-label") == engine[i] for i in range(shown.count()))
+    # Worst case. The longest area title and the longest badge together, beside Active now, in the narrowest card.
+    longest = max(range(16), key=lambda i: len(page.locator("#area-grid .area-card .n").nth(i).inner_text()))
+    card = page.locator("#area-grid .area-card").nth(longest)
+    card.locator(".pill.rating").evaluate("(p) => { p.textContent = 'Insufficient Evidence'; }")
+    c, p = card.bounding_box(), card.locator(".pill.rating").bounding_box()
+    assert p["x"] >= c["x"] and p["x"] + p["width"] <= c["x"] + c["width"] and page.evaluate(NO_SIDEWAYS)
+    ctx.close()
