@@ -22,7 +22,8 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .birth import BirthInput, calculate_birth_identity
 from .chart import build_bundle
-from .consult import AREAS, ask
+from .consult import AREAS, _area_answer, areas_summary, ask
+from .insight import period_profile, profiles, time_sensitivity
 from .learn import lessons
 from .config import AYANAMSHAS, NODE_TYPES, CalculationConfig
 from .ephemeris import EphemerisError
@@ -33,7 +34,7 @@ from .zodiac import RASHIS
 app = FastAPI(
     title="My Janma Patrika Calculation API",
     version=__version__,
-    description="Deterministic South Indian Parashari birth calculations. No interpretation.",
+    description="Deterministic Parashari Jyotisha calculations and rule based readings.",
 )
 # Chart responses are about 100 KB of text. Compression cuts that by roughly nine tenths on slow connections.
 app.add_middleware(GZipMiddleware, minimum_size=1024)
@@ -229,13 +230,61 @@ def _bundle(req: BirthIdentityRequest) -> dict:
 
 @app.post("/v1/chart")
 def chart(req: BirthIdentityRequest) -> dict:
-    """Everything calculated for a birth. Record, chart facts, divisional charts, Dasha, yogas and transits."""
-    return _bundle(req)
+    """Everything calculated for a birth. Record, chart facts, divisional charts, Dasha, yogas, transits,
+    a profile of each graha, and what would change if the birth time were a few minutes off."""
+    bundle = _houses_by_sign(_bundle(req))
+    bundle["profiles"] = profiles(bundle)
+    bundle["time_sensitivity"] = _guarded(lambda: time_sensitivity(
+        BirthInput(req.birth_date, req.birth_time, req.latitude, req.longitude, req.place_name, req.timezone_id, req.fold),
+        CalculationConfig(ayanamsha=req.config.ayanamsha, node_type=req.config.node_type)))
+    return bundle
+
+
+class AreaRequest(BirthIdentityRequest):
+    area: str = Field(..., max_length=40)
+
+
+@app.post("/v1/area")
+def area(req: AreaRequest) -> dict:
+    """The full reading for one of the 16 life areas, with houses, lords, evidence for and against, divisional
+    chart evidence, Dasha timing and what cannot be concluded."""
+    if req.area not in AREAS:
+        raise HTTPException(422, {"error": "unknown_area", "message": "That life area is not one of the 16 covered."})
+    now = datetime.now(timezone.utc)
+    out = _area_answer(_bundle(req), req.area, "detailed", "all", now, " when ")
+    # The page reads top to bottom. Houses and placements first, timing after the evidence.
+    when = [b for b in out["plain_answer"] if b["heading"].startswith("When")]
+    rest = [b for b in out["plain_answer"] if not b["heading"].startswith("When")]
+    cut = next((i for i, b in enumerate(rest) if b["heading"] in ("Taken together", "What the chart cannot tell you")), len(rest))
+    for b in when:
+        b["heading"] = "Dasha timing"
+    out["plain_answer"] = rest[:cut] + when + rest[cut:]
+    return out
+
+
+@app.post("/v1/areas")
+def areas(req: BirthIdentityRequest) -> dict:
+    """All 16 life areas at a glance. The rating of each and the counts behind it."""
+    return {"areas": areas_summary(_bundle(req))}
+
+
+class PeriodRequest(BirthIdentityRequest):
+    mahadasha: str = Field(..., max_length=10)
+    antardasha: Optional[str] = Field(None, max_length=10)
+
+
+@app.post("/v1/period")
+def period(req: PeriodRequest) -> dict:
+    """Why a Dasha period is read the way it is, from the period lords' place in the birth chart."""
+    lords = {"Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"}
+    if req.mahadasha not in lords or (req.antardasha is not None and req.antardasha not in lords):
+        raise HTTPException(422, {"error": "unknown_lord", "message": "That is not one of the nine Dasha lords."})
+    return _guarded(lambda: period_profile(_bundle(req), req.mahadasha, req.antardasha))
 
 
 @app.post("/v1/ask")
 def ask_question(req: AskRequest) -> dict:
-    """Answer a question from chart evidence. Deterministic. No AI model and no outside service."""
+    """Answer a question from chart evidence. Deterministic rules. No outside service."""
     if not req.question.strip():
         raise HTTPException(422, {"error": "empty_question", "message": "Please type a question."})
     return ask(_bundle(req), req.question, req.depth, req.context_topic)
@@ -247,13 +296,40 @@ def learn(req: BirthIdentityRequest) -> dict:
 
 
 @app.post("/v1/report.pdf")
-def report_pdf(req: BirthIdentityRequest) -> Response:
-    """Kundli and plain English reading as a PDF. Built in memory and returned. Nothing is stored."""
-    from .report import build_pdf
+def report_pdf(req: BirthIdentityRequest, kind: str = "kundali", varga: Optional[int] = None, paper: str = "letter") -> Response:
+    """A birth chart PDF. Built in memory and returned. Nothing is stored.
 
-    pdf = build_pdf(_bundle(req), datetime.now(timezone.utc))
-    return Response(content=pdf, media_type="application/pdf",
-                    headers={"Content-Disposition": 'attachment; filename="my-janma-patrika.pdf"'})
+    kind      kundali, the one page landscape Janma Rashi Kundali (the default). comprehensive, every divisional chart
+              and the life area readings. essential, two pages with D1, D9, positions and the Dasha summary.
+    paper     letter or a4, for the one page Kundali.
+    varga     when given, returns that one divisional chart alone.
+    """
+    from .report import KINDS, PAPERS, build_kundali, build_pdf
+    from .vargas import VARGAS
+
+    if kind != "kundali" and kind not in KINDS:
+        raise HTTPException(422, {"error": "unknown_report", "message": "Choose the Kundali, the essential or the comprehensive report."})
+    if varga is not None and varga not in VARGAS:
+        raise HTTPException(422, {"error": "unknown_varga", "message": "That divisional chart is not available."})
+    if paper not in PAPERS:
+        raise HTTPException(422, {"error": "unknown_paper", "message": "Choose letter or a4."})
+    now = datetime.now(timezone.utc)
+    if varga is not None:
+        pdf, name = build_pdf(_bundle(req), now, "comprehensive", varga), f"my-janma-patrika-d{varga}.pdf"
+    elif kind == "kundali":
+        pdf, name = build_kundali(_bundle(req), now, paper), "my-janma-kundali.pdf"
+    else:
+        pdf, name = build_pdf(_bundle(req), now, kind), "my-janma-patrika-full-report.pdf" if kind == "comprehensive" else "my-janma-patrika-essential.pdf"
+    return Response(content=pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+def _houses_by_sign(bundle: dict) -> dict:
+    """For each chart, the house number of every sign, counted by whole sign from that chart's Lagna.
+    The page draws these numbers. It never works them out."""
+    for v in bundle["vargas"].values():
+        lagna = v["placements"]["Lagna"]
+        v["house_of_sign"] = {str(s): (s - lagna) % 12 + 1 for s in range(1, 13)}
+    return bundle
 
 
 @lru_cache(maxsize=2)
@@ -262,6 +338,7 @@ def _sample(day: str) -> dict:
     from datetime import date as _date, time as _time_of_day
     bundle = build_bundle(BirthInput(_date(1990, 1, 15), _time_of_day(6, 30), 12.9716, 77.5946, "Bengaluru, India", "Asia/Kolkata", None),
                           CalculationConfig())
+    _houses_by_sign(bundle)
     return {"label": "Sample chart. 15 January 1990, 6.30 am, Bengaluru", "record": bundle["record"],
             "vargas": {"1": bundle["vargas"]["1"]}, "running": bundle["running"]}
 

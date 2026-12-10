@@ -23,3 +23,7 @@ What this means in practice.
 3. A closed source product would need the Swiss Ephemeris Professional License (CHF 700 on the September 2026 contract) and a relicensing decision for this code.
 
 The adapter boundary is `backend/jyotisha/ephemeris/base.py`. Nothing outside the `ephemeris` package imports `swisseph`, so another engine can be substituted later.
+
+## Typeface
+
+Source Serif 4 is used in the web pages (`backend/jyotisha/web/fonts`) and embedded in the PDFs (`backend/jyotisha/fonts`). It is licensed under the SIL Open Font License 1.1. The licence text is in `OFL.txt` beside the font files. The PDF fonts are static Regular and Semibold instances made from the same files.

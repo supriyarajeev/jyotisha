@@ -1,6 +1,6 @@
 # My Janma Patrika
 
-Calculation first South Indian Parashari Jyotisha platform. Version 0.5.0. Birth chart calculation, 13 divisional charts, Vimshottari Dasha to three levels, chart facts and yogas, transits, a rule based question and answer screen, and lessons, all in a web interface.
+Calculation first Parashari Jyotisha platform. Your Vedic birth chart, understood in depth. Version 0.6.0. Birth chart calculation, 13 divisional charts, Vimshottari Dasha to three levels, chart facts and yogas, transits, a rule based question and answer screen, and lessons, all in a web interface.
 
 Readings come from a deterministic rule engine. No AI model is used and no data leaves the machine. No rule has a verified classical citation yet and no astrologer has reviewed the readings.
 
@@ -43,7 +43,7 @@ The test line should end with `679 passed, 4 skipped` (or `685 passed, 1 skipped
 
 ## Use the web interface
 
-After the `uvicorn` line, open `http://127.0.0.1:8000` in a browser. Enter a date, a place and a time, confirm the birth identity, and the dashboard, South Indian chart and planetary table appear. Stop the server with Control+C. Interactive API documentation is at `http://127.0.0.1:8000/docs`.
+After the `uvicorn` line, open `http://127.0.0.1:8000` in a browser. Enter a date, a place and a time, confirm the birth identity, and the overview, Rāśi chart and planetary table appear. Stop the server with Control+C. Interactive API documentation is at `http://127.0.0.1:8000/docs`.
 
 No secrets are needed for Phase 1 and Phase 2. `.env.example` lists the variables later phases will use. Copy it to `.env` for local values. `.env` is ignored by Git.
 
@@ -73,14 +73,14 @@ Real birth details do not belong in this repository. The golden chart file shoul
 | Janma Rashi, Nakshatra, Pada, Nakshatra lord | Working, 100 percent boundary pass |
 | Reproducible calculation record with fingerprint | Working, tested |
 | HTTP API and command line tool | Working, tested |
-| Web interface (landing, birth form with city type ahead, confirmation, dashboard, South Indian chart, planetary table, settings) | Working, tested in a real browser at desktop, tablet and phone widths |
+| Web interface (landing, birth form with city type ahead, confirmation, overview, Rāśi chart in the fixed sign layout, planetary table, settings) | Working, tested in a real browser at desktop, tablet and phone widths |
 | Birth details saved in the browser only, with delete | Working, tested |
 | 13 divisional charts with the method shown for each | Working, 9600 placements equal to PyJHora |
 | Vimshottari Dasha, Mahadasha to Pratyantardasha, running period, five year view | Working, 100 percent continuity, equal to PyJHora under the same year convention |
 | Dignity, combustion, lordship, aspects, conjunctions, exchanges, Vargottama | Working, tested |
 | 15 named rules including 12 yogas | Working, each with a firing and non firing test. All unverified as to source |
 | Transits, slow planet sign changes, Sade Sati | Working |
-| Ask My Astrologer. 16 life themes, planets, Dasha, outlook, yogas, overview, four depths, follow ups | Working. Verifier test over 3000 statements |
+| Ask Jyotisha. 16 life themes, planets, Dasha, outlook, yogas, overview, four depths, follow ups | Working. Verifier test over 3000 statements |
 | Learn Jyotisha. 11 lessons built from the user's chart | Working |
 | Plain English answers organised by 16 life themes, each with what tradition expects, what helps, what to watch and timing | Working, tested |
 | Planetary positions and Dasha periods (main, sub and sub sub) as tables inside answers | Working, tested |

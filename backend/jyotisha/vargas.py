@@ -30,18 +30,49 @@ VARGAS = {
         "Nine parts of 3 degrees 20 minutes. Counting starts from the sign itself in movable signs, the ninth in fixed signs and the fifth in dual signs."),
     10: ("Dasamsa", "Career and profession",
          "Ten parts of 3 degrees. Counting starts from the sign itself in odd signs and from the ninth sign in even signs."),
-    12: ("Dwadasamsa", "Parents and ancestry",
+    12: ("Dvadasamsa", "Parents and ancestry",
          "Twelve parts of 2 degrees 30 minutes, counted from the sign itself."),
     16: ("Shodasamsa", "Comforts and conveyances",
          "Sixteen equal parts. Counting starts from Mesha in movable signs, Simha in fixed signs and Dhanu in dual signs."),
-    20: ("Vimsamsa", "Spirituality",
+    20: ("Vimshamsa", "Spirituality",
          "Twenty parts of 1 degree 30 minutes. Counting starts from Mesha in movable signs, Dhanu in fixed signs and Simha in dual signs."),
-    24: ("Chaturvimsamsa", "Education and learning",
+    24: ("Chaturvimshamsa", "Education and learning",
          "Twenty four parts of 1 degree 15 minutes. Counting starts from Simha in odd signs and Karka in even signs."),
     30: ("Trimsamsa", "Difficulties and misfortunes",
          "Five unequal parts ruled by Mars, Saturn, Jupiter, Mercury and Venus in odd signs (5, 5, 8, 7, 5 degrees) and in the reverse order in even signs. Each part maps to that planet's odd or even sign."),
     60: ("Shashtiamsa", "Advanced karmic interpretation",
          "Sixty parts of 30 minutes of arc, counted from the sign itself."),
+}
+
+# What each chart is for and how it is read against the birth chart. Sanskrit name in IAST, English name,
+# what it examines, how it relates to D1, and the D1 house whose lord is followed into this chart.
+VARGA_GUIDE = {
+    1: ("Rāśi", "Birth chart", "The whole life. The body, temperament and all twelve houses.",
+        "This is the root chart. Every divisional chart is a finer reading of these same planetary positions.", None),
+    2: ("Horā", "Half division", "Wealth, resources and the means of sustenance.",
+        "Read with the 2nd house of the birth chart. Each planet falls in the Sun's Hora (Simha) or the Moon's Hora (Karka), so houses are not counted here.", 2),
+    3: ("Drekkāṇa", "Third division", "Siblings, courage and personal initiative.",
+        "Read with the 3rd house of the birth chart and its lord.", 3),
+    4: ("Caturthāṃśa", "Fourth division", "Property, fixed assets and settled fortune.",
+        "Read with the 4th house of the birth chart and its lord.", 4),
+    7: ("Saptāṃśa", "Seventh division", "Children and what a person brings into being.",
+        "Read with the 5th house of the birth chart, its lord and Jupiter.", 5),
+    9: ("Navāṃśa", "Ninth division", "Marriage, dharma and the inner strength of every planet.",
+        "Read beside the birth chart for every planet. A planet in the same sign in both is Vargottama and is read as steady. For marriage it is read with the 7th house of the birth chart.", 7),
+    10: ("Daśāṃśa", "Tenth division", "Career, profession and public standing.",
+         "Read with the 10th house of the birth chart and its lord.", 10),
+    12: ("Dvādaśāṃśa", "Twelfth division", "Parents and ancestry.",
+         "Read with the 4th and 9th houses of the birth chart.", 9),
+    16: ("Ṣoḍaśāṃśa", "Sixteenth division", "Comforts, conveyances and contentment.",
+         "Read with the 4th house of the birth chart and Venus.", 4),
+    20: ("Viṃśāṃśa", "Twentieth division", "Spiritual practice and devotion.",
+         "Read with the 5th and 9th houses of the birth chart.", 9),
+    24: ("Caturviṃśāṃśa", "Twenty fourth division", "Education, learning and knowledge.",
+         "Read with the 4th and 5th houses of the birth chart and Mercury.", 4),
+    30: ("Triṃśāṃśa", "Thirtieth division", "Difficulties, misfortune and what tests a person.",
+         "Read with the 6th and 8th houses of the birth chart. Five planets rule its parts, so nothing falls in Simha or Karka.", 6),
+    60: ("Ṣaṣṭyaṃśa", "Sixtieth division", "A very fine reading, traditionally linked with past karma and used to confirm the other charts.",
+         "Read only after the birth chart and the Navamsa, and only when the birth time is known precisely.", 1),
 }
 
 # Changes sign every few minutes of birth time or less. Needs a reliable birth time.
@@ -110,3 +141,26 @@ def all_vargas(longitudes: dict[str, float]) -> dict:
             )
         out[str(n)] = entry
     return out
+
+
+def _boundaries(varga: int, odd: bool) -> list:
+    """Degrees inside a sign where the divisional sign can change. Zero is the start of the sign."""
+    if varga == 30:
+        return [Fraction(0)] + [Fraction(u) for u, _ in (_TRIMSAMSA_ODD if odd else _TRIMSAMSA_EVEN)][:-1]
+    part = Fraction(30, varga)
+    return [part * i for i in range(varga)]
+
+
+def degrees_to_change(longitude: Number, varga: int) -> tuple:
+    """Exact arc to the nearest points behind and ahead where this point's sign in the given divisional chart changes.
+
+    Returned as (degrees behind, degrees ahead). A boundary that does not change the sign is skipped, which happens
+    in the Hora at every sign boundary.
+    """
+    lon = Fraction(longitude) % 360
+    here = varga_sign(lon, varga)
+    tiny = Fraction(1, 10**9)
+    marks = sorted({(s * 30 + b) for s in range(-1, 14) for b in _boundaries(varga, s % 2 == 0)})
+    ahead = next(m - lon for m in marks if m > lon and varga_sign(m % 360, varga) != here)
+    behind = next(lon - m for m in reversed(marks) if m <= lon and varga_sign((m - tiny) % 360, varga) != here)
+    return behind, ahead

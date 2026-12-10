@@ -42,7 +42,7 @@ Put it behind HTTPS. The container listens on the port in the `PORT` variable, o
 ## After deploying, check these
 
 1. `https://YOUR-ADDRESS/v1/health` returns `{"status":"ok"}`.
-2. The landing page loads and shows Public Beta.
+2. The landing page loads with the heading Your Vedic birth chart, understood in depth.
 3. Create a chart for a birth you know and compare Rashi, Nakshatra, Pada and Lagna.
 4. Open the page on a phone.
 5. Ask a question and download the Kundli PDF.

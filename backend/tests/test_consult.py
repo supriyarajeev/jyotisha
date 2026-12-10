@@ -102,7 +102,7 @@ def test_category_function_is_fixed_and_documented():
 def test_routing(q, topic):
     a = ask(B, q, now=NOW)
     assert a["topic"] == topic
-    assert a["generated_by"].startswith("Deterministic rule engine")
+    assert a["generated_by"].startswith("Worked out by fixed rules")
     verify(B, a)
 
 
@@ -225,7 +225,7 @@ def test_multi_part_question_is_answered_part_by_part_in_plain_words():
     assert h7["sign"] in kind and all(o in kind for o in h7["occupants"]) and "not a specific person" in kind
     # Plain blocks avoid shorthand that a newcomer would not know.
     plain = " ".join(p for b in a["plain_answer"] for p in b["points"])
-    for jargon in ("kendra", "trikona", "dusthana", "upachaya", "significator", "7th lord", "combust,"):
+    for jargon in ("kendra", "trikona", "dusthana", "upachaya"):          # house classes are given in English
         assert jargon not in plain, jargon
     assert a["direct_answer"].startswith("Overall")
     verify(B, a)
@@ -277,7 +277,10 @@ def test_ratings_are_translated_into_everyday_meaning():
         a = ask(B, AREAS[key]["label"], now=NOW)
         assert a["rating"] == RATING[r["category"]]
         if r["category"] != "Insufficient evidence":
-            assert meaning(key, r["category"]) in a["direct_answer"] and "In everyday terms" in a["direct_answer"]
+            together = " ".join(next(b for b in a["plain_answer"] if b["heading"] == "Taken together")["points"])
+            assert meaning(key, r["category"]) in together and "In everyday terms" in together
+            # The opening names a fact of this chart, not a general remark.
+            assert "The clearest support." in a["direct_answer"] or "The main strain." in a["direct_answer"]
     assert "specific illness" in MEANING["health"][3]
     for texts in MEANING.values():
         for t in texts:
@@ -299,14 +302,17 @@ def test_full_reading_is_organised_by_life_themes_in_plain_words():
                   "Children", "Struggles and resilience"):
         assert any(h.startswith(label) for h in themes), label
     plain = " ".join(p for b in a["plain_answer"] for p in b["points"])
-    # Theme text is about life, not planets. No planet strength talk and no shorthand.
-    for word in ("kendra", "trikona", "dusthana", "upachaya", "significator", "Antardasha", "Mahadasha", " lord of ", "exalted", "debilitated",
-                 "supporting", "opposing", "traditional support", "Planets involved", "is in charge of"):
+    # House classes are given in English. Each support or strain names the chart fact it rests on, never a bare generality.
+    for word in ("kendra", "trikona", "dusthana", "upachaya", "traditional support", "Planets involved", "main period", "sub period"):
         assert word not in plain, word
+    for b in a["plain_answer"][1:-1]:
+        for pt in b["points"]:
+            if pt.startswith(("What supports it.", "What strains it.")):
+                assert re.search(r"\d+(st|nd|rd|th) (house|lord)|significator|Yoga|occupies|aspects", pt), pt
     assert not any(h in heads for h in ("Your strongest planets", "Planets that need care", "Planets that bring challenges"))
     for blk in a["plain_answer"][1:-1]:
         assert blk["points"][-1].startswith("Timing. ") and len(blk["points"]) >= 2
-    assert a["direct_answer"].startswith("Here is how tradition would read each part of your life")
+    assert a["direct_answer"].startswith("Each area below is read from its own houses, their lords and the planets")
     assert any(s["title"] == "Factor counts behind each rating" for s in a["sections"])
     verify(B, a)
 
@@ -314,7 +320,7 @@ def test_full_reading_is_organised_by_life_themes_in_plain_words():
 def test_positions_and_dasha_are_given_as_tables():
     a = ask(B, "Give me my full reading", now=NOW)
     titles = [t["title"] for t in a["tables"]]
-    assert titles[0] == "Planetary positions" and titles[1] == "Main periods (Mahadasha)" and titles[2].startswith("Sub periods (Antardasha)")
+    assert titles[0] == "Planetary positions" and titles[1] == "Mahadashas" and titles[2].startswith("Antardashas inside the current")
     pos = a["tables"][0]
     assert pos["columns"] == ["Planet", "Sign", "Degree", "Birth star", "Quarter", "House", "Area of life"] and len(pos["rows"]) == 10
     g = B["record"]["grahas"]
@@ -387,25 +393,17 @@ def test_every_answer_type_has_a_plain_body_for_many_charts():
 
 
 def test_pdf_report_is_built_from_the_chart():
-    import base64
-    import re as _re
-    import zlib
+    from io import BytesIO
+    from pypdf import PdfReader
     from jyotisha.report import build_pdf
     pdf = build_pdf(B, NOW)
     assert pdf[:5] == b"%PDF-" and len(pdf) > 8000
-    text = b""
-    for raw in _re.findall(rb"stream\r?\n(.*?)endstream", pdf, _re.S):
-        try:
-            text += zlib.decompress(base64.a85decode(raw.strip(), adobe=True))
-        except Exception:
-            try:
-                text += zlib.decompress(raw.strip())
-            except Exception:
-                pass
+    text = " ".join(" ".join((pg.extract_text() or "").split()) for pg in PdfReader(BytesIO(pdf)).pages)
     ident = B["record"]["birth_identity"]
-    for needed in (ident["janma_nakshatra"], "Rashi \\(D1\\)", "Navamsa \\(D9\\)", "Planetary positions", "Vimshottari Dasha", "not been reviewed"):
-        assert needed.encode() in text, needed
+    for needed in (ident["janma_nakshatra"], "BIRTH CHART", "DIVISIONAL CHART", "Planetary positions", "Vimshottari Dasha", "guaranteed event",
+                   "Sixteen areas of life", "Developed by Supriya Rajeev"):
+        assert needed in text, needed
     api_pdf = client.post("/v1/report.pdf", json=BODY)
     assert api_pdf.status_code == 200 and api_pdf.headers["content-type"] == "application/pdf"
-    assert 'filename="my-janma-patrika.pdf"' in api_pdf.headers["content-disposition"] and api_pdf.content[:5] == b"%PDF-"
+    assert 'filename="my-janma-kundali.pdf"' in api_pdf.headers["content-disposition"] and api_pdf.content[:5] == b"%PDF-"
     assert client.post("/v1/report.pdf", json={"birth_date": "1990-01-15"}).status_code == 422

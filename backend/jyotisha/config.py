@@ -14,7 +14,7 @@ HOUSE_SYSTEMS = ("whole_sign",)
 
 @dataclass(frozen=True)
 class CalculationConfig:
-    tradition: str = "south_indian_parashari"
+    tradition: str = "parashari"
     zodiac: str = "sidereal"
     ayanamsha: str = "lahiri"
     node_type: str = "mean"

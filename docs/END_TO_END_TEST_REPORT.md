@@ -1,238 +1,314 @@
 # End to end test report
 
-Generated 09 December 2026, 21.20 UTC from a real run of the complete suite on the branch `audit-improvements`. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 02.41 UTC from a real run of the complete suite on the branch `refinement`. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 809 |
-| Passed | 808 |
+| Automated tests collected | 871 |
+| Passed | 870 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
-| Blocked, could not be run at all | 5 |
-| Total blocked | 6 |
-| Run time | 72 seconds |
-
-| Defects found in the audit | Count | Open after fixes |
-|---|---|---|
-| Critical | 0 | 0 |
-| High | 2 | 0 |
-| Medium | 10 | 0 |
-| Low | 9 | 0 |
-
-Defects are listed in `REGRESSION_AUDIT.md` section 2. Interface issues U 01 to U 17 are in `UX_AUDIT.md`. Open items K 01 to K 15 are in `KNOWN_ISSUES.md`.
-
-Before the audit the suite stood at 686 passed and 1 skipped.
+| Blocked, could not be run at all | 6 |
+| Run time | 90 seconds |
 
 ## 2. Result by suite
 
-| Suite | What it proves | Tests | Passed | Failed | Blocked |
-|---|---|---|---|---|---|
-| `test_zodiac_boundaries.py` | Every Nakshatra, Pada and Rashi boundary, tested just before, exactly at and just after. Exact arithmetic | 261 | 261 | 0 | 0 |
-| `test_time_resolution.py` | Time zones, historical offsets, the skipped hour and the repeated hour at clock changes, local mean time | 12 | 12 | 0 | 0 |
-| `test_astronomy_independent.py` | Positions against PyMeeus, published equinoxes and lunations, ascendant from first principles, ayanamsha | 102 | 102 | 0 | 0 |
-| `test_birth_identity.py` | Complete record, repeatability, settings, boundary warnings. Holds the 1 skipped reference chart test | 10 | 9 | 0 | 1 |
-| `test_dasha.py` | All 27 birth stars at start, middle and end. No gaps or overlaps at three levels. Year length. Current period | 120 | 120 | 0 | 0 |
-| `test_vargas.py` | 13 divisional charts. Hand worked cases and every part boundary | 70 | 70 | 0 | 0 |
-| `test_analysis_rules.py` | Dignity table, lordship, aspects, combustion, exchange, and each yoga's conditions | 47 | 47 | 0 | 0 |
-| `test_consult.py` | Question routing, refusals, plain answers, tables, timing windows, and a verifier over random charts | 47 | 47 | 0 | 0 |
-| `test_reference_pyjhora.py` | Longitudes, 13 divisional charts and Dasha against PyJHora | 4 | 4 | 0 | 0 |
-| `test_web_interface.py` | Static files, type ahead search, and the full flow in a browser on desktop and phone with every value checked against the API | 6 | 6 | 0 | 0 |
-| `test_privacy.py` | No third party requests, browser storage, nothing written to disk, tracked files, deployment guards, visit counter | 8 | 8 | 0 | 0 |
-| `test_regression_api.py` | This audit. Listed test by test below | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | This audit. Listed test by test below | 21 | 21 | 0 | 0 |
-| `test_fixture_chennai.py` | This audit. Listed test by test below | 10 | 10 | 0 | 0 |
-| Total | | 809 | 808 | 0 | 1 |
+| Suite | Tests | Passed | Failed | Blocked |
+|---|---|---|---|---|
+| `test_analysis_rules.py` | 47 | 47 | 0 | 0 |
+| `test_astronomy_independent.py` | 102 | 102 | 0 | 0 |
+| `test_birth_identity.py` | 10 | 9 | 0 | 1 |
+| `test_consult.py` | 47 | 47 | 0 | 0 |
+| `test_dasha.py` | 120 | 120 | 0 | 0 |
+| `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
+| `test_privacy.py` | 8 | 8 | 0 | 0 |
+| `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
+| `test_refinement.py` | 61 | 61 | 0 | 0 |
+| `test_regression_api.py` | 91 | 91 | 0 | 0 |
+| `test_regression_browser.py` | 24 | 24 | 0 | 0 |
+| `test_time_resolution.py` | 12 | 12 | 0 | 0 |
+| `test_vargas.py` | 70 | 70 | 0 | 0 |
+| `test_web_interface.py` | 4 | 4 | 0 | 0 |
+| `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
+| Total | 871 | 870 | 0 | 1 |
 
-## 3. Coverage of the requested checks
+## 3. Named tests, one by one
 
-| Requested area | Where it is tested |
-|---|---|
-| Birth details. Valid, missing, invalid, future, too old, bad place, same named cities, outside India, historical zone, clock change, midnight, zone border | REG 001 to 020, E2E 003 to 006, `test_time_resolution.py` |
-| Birth identity. Rashi, Nakshatra, Pada, lord, Lagna, confirm, reject, edit and recalculate | REG 021, 025, 026, AST 007, E2E 007, `test_birth_identity.py`, `test_web_interface.py` |
-| Kundli. Fixed layout, nine grahas once each, sign and house, retrograde, combustion, degree format, table agrees with chart, phone readability | REG 021 to 024, E2E 009, 010, `test_web_interface.py` |
-| Dasha. Three levels, current and future period, continuity, balance, boundaries, date moves with today | REG 030 to 033, E2E 019, AST 009, `test_dasha.py` |
-| Interpretation. All life areas, traceable factors, no unsupported conclusion, yoga conditions, Dasha shown, contradictions visible, no invented citation, honest gaps | REG 034 to 043, 049 to 051, `test_consult.py`, `test_analysis_rules.py` |
-| Ask My Astrologer. Empty, valid, follow up, every depth, planet, Dasha, yoga, contradictory evidence, unsupported, errors, continuity | REG 044 to 051, 061, E2E 011, 012 |
-| Settings and privacy. Ayanamsha, nodes, persistence, privacy page, logs, keys, outside transmission | REG 028, 029, 053, 060, E2E 008, 017, 018, `test_privacy.py` |
-| Independent astronomy for the Chennai fixture | AST 001 to 010, `docs/ASTRONOMICAL_VALIDATION.md` |
-| Boundaries. Nakshatra, Pada, sign, Lagna change, midnight, leap day, historical zones, United States clock changes, divisional chart edges, Dasha edges, early and late life | `test_zodiac_boundaries.py` (261), `test_vargas.py` (70), `test_dasha.py` (120), REG 013 to 017, 027, 032, 033 |
-| All 13 divisional charts | `test_vargas.py`, `test_reference_pyjhora.py`. All 13 are implemented and tested |
-| Performance and security. Load, repeated generation, invalid requests, rate limit, recovery, concurrency, responsiveness, console errors, failed requests | REG 053 to 060, 062 to 064, E2E 001, 009, 013 to 016 |
+The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless the description says otherwise. The expected result of every row is the behaviour its description states.
 
-## 4. Audit tests, one by one
+### Reference chart
 
-Expected result for every row is the behaviour stated in the description. Actual result is "As expected" when the assertions held, or the failure message otherwise.
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| REF 001 | Reference birth identity | As expected | Pass | `tests/test_refinement.py::test_REF_001_reference_birth_identity` |
 
-### API regression
+### Positioning and labels
 
-Input for this group. HTTP request to the application. Invented birth, 15 January 1990, 06.30, Bengaluru, varied as the description states.
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| POS 001 | No regional beta or assistant labels anywhere a visitor can see | As expected | Pass | `tests/test_refinement.py::test_POS_001_no_regional_beta_or_assistant_labels_anywhere_a_visitor_can_see` |
+| POS 002 | Tagline chart label and consult name | As expected | Pass | `tests/test_refinement.py::test_POS_002_tagline_chart_label_and_consult_name` |
 
-| Test ID | Description and expected result | Actual result | Status | Evidence | Defect reference |
-|---|---|---|---|---|---|
-| REG 001 | Valid birth returns a complete chart | As expected | Pass | `tests/test_regression_api.py::test_REG_001_valid_birth_returns_a_complete_chart` |  |
-| REG 002 | Missing required field is rejected (birth_date) | As expected | Pass | `tests/test_regression_api.py::test_REG_002_missing_required_field_is_rejected[birth_date]` |  |
-| REG 002 | Missing required field is rejected (birth_time) | As expected | Pass | `tests/test_regression_api.py::test_REG_002_missing_required_field_is_rejected[birth_time]` |  |
-| REG 002 | Missing required field is rejected (latitude) | As expected | Pass | `tests/test_regression_api.py::test_REG_002_missing_required_field_is_rejected[latitude]` |  |
-| REG 002 | Missing required field is rejected (longitude) | As expected | Pass | `tests/test_regression_api.py::test_REG_002_missing_required_field_is_rejected[longitude]` |  |
-| REG 003 | Invalid date is rejected () | As expected | Pass | `tests/test_regression_api.py::test_REG_003_invalid_date_is_rejected[]` |  |
-| REG 003 | Invalid date is rejected (1900-02-29) | As expected | Pass | `tests/test_regression_api.py::test_REG_003_invalid_date_is_rejected[1900-02-29]` |  |
-| REG 003 | Invalid date is rejected (1990-02-30) | As expected | Pass | `tests/test_regression_api.py::test_REG_003_invalid_date_is_rejected[1990-02-30]` |  |
-| REG 003 | Invalid date is rejected (1990-13-01) | As expected | Pass | `tests/test_regression_api.py::test_REG_003_invalid_date_is_rejected[1990-13-01]` |  |
-| REG 003 | Invalid date is rejected (not a date) | As expected | Pass | `tests/test_regression_api.py::test_REG_003_invalid_date_is_rejected[not a date]` |  |
-| REG 004 | Future date is rejected with a clear message | As expected | Pass | `tests/test_regression_api.py::test_REG_004_future_date_is_rejected_with_a_clear_message` | D 01 |
-| REG 005 | A time later today is rejected but earlier today is accepted | As expected | Pass | `tests/test_regression_api.py::test_REG_005_a_time_later_today_is_rejected_but_earlier_today_is_accepted` | D 01 |
-| REG 006 | Date outside the supported range is rejected cleanly (0800-06-01) | As expected | Pass | `tests/test_regression_api.py::test_REG_006_date_outside_the_supported_range_is_rejected_cleanly[0800-06-01]` | D 03, D 04 |
-| REG 006 | Date outside the supported range is rejected cleanly (1200-01-01) | As expected | Pass | `tests/test_regression_api.py::test_REG_006_date_outside_the_supported_range_is_rejected_cleanly[1200-01-01]` | D 03, D 04 |
-| REG 006 | Date outside the supported range is rejected cleanly (1200-12-31) | As expected | Pass | `tests/test_regression_api.py::test_REG_006_date_outside_the_supported_range_is_rejected_cleanly[1200-12-31]` | D 03, D 04 |
-| REG 006 | Date outside the supported range is rejected cleanly (2400-01-01) | As expected | Pass | `tests/test_regression_api.py::test_REG_006_date_outside_the_supported_range_is_rejected_cleanly[2400-01-01]` | D 03, D 04 |
-| REG 007 | Old but supported date works and warns | As expected | Pass | `tests/test_regression_api.py::test_REG_007_old_but_supported_date_works_and_warns` | D 04 |
-| REG 008 | Invalid time is rejected () | As expected | Pass | `tests/test_regression_api.py::test_REG_008_invalid_time_is_rejected[]` |  |
-| REG 008 | Invalid time is rejected (12:60:00) | As expected | Pass | `tests/test_regression_api.py::test_REG_008_invalid_time_is_rejected[12:60:00]` |  |
-| REG 008 | Invalid time is rejected (25:00:00) | As expected | Pass | `tests/test_regression_api.py::test_REG_008_invalid_time_is_rejected[25:00:00]` |  |
-| REG 008 | Invalid time is rejected (noon) | As expected | Pass | `tests/test_regression_api.py::test_REG_008_invalid_time_is_rejected[noon]` |  |
-| REG 009 | Coordinates out of range are rejected (-91-77) | As expected | Pass | `tests/test_regression_api.py::test_REG_009_coordinates_out_of_range_are_rejected[-91-77]` |  |
-| REG 009 | Coordinates out of range are rejected (12--181) | As expected | Pass | `tests/test_regression_api.py::test_REG_009_coordinates_out_of_range_are_rejected[12--181]` |  |
-| REG 009 | Coordinates out of range are rejected (12-200) | As expected | Pass | `tests/test_regression_api.py::test_REG_009_coordinates_out_of_range_are_rejected[12-200]` |  |
-| REG 009 | Coordinates out of range are rejected (90-77) | As expected | Pass | `tests/test_regression_api.py::test_REG_009_coordinates_out_of_range_are_rejected[90-77]` |  |
-| REG 009 | Coordinates out of range are rejected (95-77) | As expected | Pass | `tests/test_regression_api.py::test_REG_009_coordinates_out_of_range_are_rejected[95-77]` |  |
-| REG 010 | Unknown place returns no candidates and never guesses | As expected | Pass | `tests/test_regression_api.py::test_REG_010_unknown_place_returns_no_candidates_and_never_guesses` |  |
-| REG 011 | Ambiguous city returns several candidates for the user to choose | As expected | Pass | `tests/test_regression_api.py::test_REG_011_ambiguous_city_returns_several_candidates_for_the_user_to_choose` |  |
-| REG 012 | Locations outside india resolve with their own time zone (London-GB-Europe/London) | As expected | Pass | `tests/test_regression_api.py::test_REG_012_locations_outside_india_resolve_with_their_own_time_zone[London-GB-Europe/London]` |  |
-| REG 012 | Locations outside india resolve with their own time zone (Nairobi-KE-Africa/Nairobi) | As expected | Pass | `tests/test_regression_api.py::test_REG_012_locations_outside_india_resolve_with_their_own_time_zone[Nairobi-KE-Africa/Nairobi]` |  |
-| REG 012 | Locations outside india resolve with their own time zone (Sydney-AU-Australia/Sydney) | As expected | Pass | `tests/test_regression_api.py::test_REG_012_locations_outside_india_resolve_with_their_own_time_zone[Sydney-AU-Australia/Sydney]` |  |
-| REG 012 | Locations outside india resolve with their own time zone (Tokyo-JP-Asia/Tokyo) | As expected | Pass | `tests/test_regression_api.py::test_REG_012_locations_outside_india_resolve_with_their_own_time_zone[Tokyo-JP-Asia/Tokyo]` |  |
-| REG 012 | Locations outside india resolve with their own time zone (Toronto-CA-America/Toronto) | As expected | Pass | `tests/test_regression_api.py::test_REG_012_locations_outside_india_resolve_with_their_own_time_zone[Toronto-CA-America/Toronto]` |  |
-| REG 013 | Historical time zone offset is used | As expected | Pass | `tests/test_regression_api.py::test_REG_013_historical_time_zone_offset_is_used` |  |
-| REG 014 | Us spring forward gap is rejected | As expected | Pass | `tests/test_regression_api.py::test_REG_014_us_spring_forward_gap_is_rejected` |  |
-| REG 015 | Us fall back hour asks which one and each choice differs | As expected | Pass | `tests/test_regression_api.py::test_REG_015_us_fall_back_hour_asks_which_one_and_each_choice_differs` |  |
-| REG 016 | One second either side of midnight is continuous | As expected | Pass | `tests/test_regression_api.py::test_REG_016_one_second_either_side_of_midnight_is_continuous` |  |
-| REG 017 | Leap day is accepted | As expected | Pass | `tests/test_regression_api.py::test_REG_017_leap_day_is_accepted` |  |
-| REG 018 | Coordinates on two sides of a time zone border use different zones | As expected | Pass | `tests/test_regression_api.py::test_REG_018_coordinates_on_two_sides_of_a_time_zone_border_use_different_zones` |  |
-| REG 019 | Open ocean coordinates use a longitude zone and say so | As expected | Pass | `tests/test_regression_api.py::test_REG_019_open_ocean_coordinates_use_a_longitude_zone_and_say_so` | D 16 |
-| REG 020 | Place name is length limited and markup is harmless | As expected | Pass | `tests/test_regression_api.py::test_REG_020_place_name_is_length_limited_and_markup_is_harmless` | D 13 |
-| REG 021 | All nine grahas appear exactly once and chart agrees with table | As expected | Pass | `tests/test_regression_api.py::test_REG_021_all_nine_grahas_appear_exactly_once_and_chart_agrees_with_table` |  |
-| REG 022 | Nodes are opposite and luminaries are never retrograde | As expected | Pass | `tests/test_regression_api.py::test_REG_022_nodes_are_opposite_and_luminaries_are_never_retrograde` |  |
-| REG 023 | Combustion flag matches the separation and orb | As expected | Pass | `tests/test_regression_api.py::test_REG_023_combustion_flag_matches_the_separation_and_orb` |  |
-| REG 024 | Degree formatting is degrees minutes seconds within range | As expected | Pass | `tests/test_regression_api.py::test_REG_024_degree_formatting_is_degrees_minutes_seconds_within_range` |  |
-| REG 025 | Nakshatra lord and pada follow from the longitude | As expected | Pass | `tests/test_regression_api.py::test_REG_025_nakshatra_lord_and_pada_follow_from_the_longitude` |  |
-| REG 026 | Editing the birth time changes the lagna and keeps slow planets | As expected | Pass | `tests/test_regression_api.py::test_REG_026_editing_the_birth_time_changes_the_lagna_and_keeps_slow_planets` |  |
-| REG 027 | Lagna sign change is located and consistent on both sides | As expected | Pass | `tests/test_regression_api.py::test_REG_027_lagna_sign_change_is_located_and_consistent_on_both_sides` |  |
-| REG 028 | Ayanamsha setting shifts every point by the same amount | As expected | Pass | `tests/test_regression_api.py::test_REG_028_ayanamsha_setting_shifts_every_point_by_the_same_amount` |  |
-| REG 029 | Node setting changes only the nodes | As expected | Pass | `tests/test_regression_api.py::test_REG_029_node_setting_changes_only_the_nodes` |  |
-| REG 030 | Three dasha levels are complete continuous and total 120 years | As expected | Pass | `tests/test_regression_api.py::test_REG_030_three_dasha_levels_are_complete_continuous_and_total_120_years` |  |
-| REG 031 | Birth balance matches the moon position | As expected | Pass | `tests/test_regression_api.py::test_REG_031_birth_balance_matches_the_moon_position` |  |
-| REG 032 | Current period follows the date and boundaries are start inclusive | As expected | Pass | `tests/test_regression_api.py::test_REG_032_current_period_follows_the_date_and_boundaries_are_start_inclusive` |  |
-| REG 033 | Very early and very late life are covered or reported honestly | As expected | Pass | `tests/test_regression_api.py::test_REG_033_very_early_and_very_late_life_are_covered_or_reported_honestly` |  |
-| REG 034 | Hamsa needs dignity and a kendra and is not given for either alone | As expected | Pass | `tests/test_regression_api.py::test_REG_034_hamsa_needs_dignity_and_a_kendra_and_is_not_given_for_either_alone` |  |
-| REG 035 | Budhaditya needs the same sign and states combustion | As expected | Pass | `tests/test_regression_api.py::test_REG_035_budhaditya_needs_the_same_sign_and_states_combustion` |  |
-| REG 036 | Dhana needs two different wealth lords actually linked | As expected | Pass | `tests/test_regression_api.py::test_REG_036_dhana_needs_two_different_wealth_lords_actually_linked` |  |
-| REG 037 | Viparita needs a dusthana lord in a dusthana and flags a lagna lord conflict | As expected | Pass | `tests/test_regression_api.py::test_REG_037_viparita_needs_a_dusthana_lord_in_a_dusthana_and_flags_a_lagna_lord_conflict` | D 09 |
-| REG 038 | Parivartana needs a true exchange and is classified | As expected | Pass | `tests/test_regression_api.py::test_REG_038_parivartana_needs_a_true_exchange_and_is_classified` |  |
-| REG 039 | Lagna lord strength rules never fire together | As expected | Pass | `tests/test_regression_api.py::test_REG_039_lagna_lord_strength_rules_never_fire_together` |  |
-| REG 040 | Weakening factors are stated beside a yoga and never hidden | As expected | Pass | `tests/test_regression_api.py::test_REG_040_weakening_factors_are_stated_beside_a_yoga_and_never_hidden` | D 09 |
-| REG 041 | Every fired rule exposes condition evidence and unverified status | As expected | Pass | `tests/test_regression_api.py::test_REG_041_every_fired_rule_exposes_condition_evidence_and_unverified_status` |  |
-| REG 042 | No answer quotes a classical verse or names a text | As expected | Pass | `tests/test_regression_api.py::test_REG_042_no_answer_quotes_a_classical_verse_or_names_a_text` |  |
-| REG 043 | All sixteen life areas answer with evidence for and against visible | As expected | Pass | `tests/test_regression_api.py::test_REG_043_all_sixteen_life_areas_answer_with_evidence_for_and_against_visible` |  |
-| REG 044 | Empty and blank questions are rejected | As expected | Pass | `tests/test_regression_api.py::test_REG_044_empty_and_blank_questions_are_rejected` | D 14 |
-| REG 045 | Every explanation depth answers with the same rating (detailed) | As expected | Pass | `tests/test_regression_api.py::test_REG_045_every_explanation_depth_answers_with_the_same_rating[detailed]` |  |
-| REG 045 | Every explanation depth answers with the same rating (expert) | As expected | Pass | `tests/test_regression_api.py::test_REG_045_every_explanation_depth_answers_with_the_same_rating[expert]` |  |
-| REG 045 | Every explanation depth answers with the same rating (simple) | As expected | Pass | `tests/test_regression_api.py::test_REG_045_every_explanation_depth_answers_with_the_same_rating[simple]` |  |
-| REG 045 | Every explanation depth answers with the same rating (teach) | As expected | Pass | `tests/test_regression_api.py::test_REG_045_every_explanation_depth_answers_with_the_same_rating[teach]` |  |
-| REG 046 | Unknown depth is rejected | As expected | Pass | `tests/test_regression_api.py::test_REG_046_unknown_depth_is_rejected` | D 15 |
-| REG 047 | Planet dasha yoga and outlook questions route correctly (Do I have any yogas?-yogas) | As expected | Pass | `tests/test_regression_api.py::test_REG_047_planet_dasha_yoga_and_outlook_questions_route_correctly[Do I have any yogas?-yogas]` |  |
-| REG 047 | Planet dasha yoga and outlook questions route correctly (Tell me about Saturn-planet:Saturn) | As expected | Pass | `tests/test_regression_api.py::test_REG_047_planet_dasha_yoga_and_outlook_questions_route_correctly[Tell me about Saturn-planet:Saturn]` |  |
-| REG 047 | Planet dasha yoga and outlook questions route correctly (What does the next five years look like?-outlook) | As expected | Pass | `tests/test_regression_api.py::test_REG_047_planet_dasha_yoga_and_outlook_questions_route_correctly[What does the next five years look like?-outlook]` |  |
-| REG 047 | Planet dasha yoga and outlook questions route correctly (What is my current dasha?-dasha) | As expected | Pass | `tests/test_regression_api.py::test_REG_047_planet_dasha_yoga_and_outlook_questions_route_correctly[What is my current dasha?-dasha]` |  |
-| REG 048 | Follow up questions keep the topic and give a different focused answer | As expected | Pass | `tests/test_regression_api.py::test_REG_048_follow_up_questions_keep_the_topic_and_give_a_different_focused_answer` | D 06 |
-| REG 049 | A follow up with no earlier topic is not guessed | As expected | Pass | `tests/test_regression_api.py::test_REG_049_a_follow_up_with_no_earlier_topic_is_not_guessed` |  |
-| REG 050 | Unsupported and refused questions say so | As expected | Pass | `tests/test_regression_api.py::test_REG_050_unsupported_and_refused_questions_say_so` |  |
-| REG 051 | Yoga answer shows each condition beside the chart evidence | As expected | Pass | `tests/test_regression_api.py::test_REG_051_yoga_answer_shows_each_condition_beside_the_chart_evidence` | D 08 |
-| REG 052 | Sample chart is real engine output for the invented birth | As expected | Pass | `tests/test_regression_api.py::test_REG_052_sample_chart_is_real_engine_output_for_the_invented_birth` |  |
-| REG 053 | Security headers no caching and no cross origin access | As expected | Pass | `tests/test_regression_api.py::test_REG_053_security_headers_no_caching_and_no_cross_origin_access` |  |
-| REG 054 | Errors never leak paths stack traces or library names | As expected | Pass | `tests/test_regression_api.py::test_REG_054_errors_never_leak_paths_stack_traces_or_library_names` | D 03 |
-| REG 055 | Malformed and oversized requests are rejected | As expected | Pass | `tests/test_regression_api.py::test_REG_055_malformed_and_oversized_requests_are_rejected` |  |
-| REG 056 | Rate limiter blocks a burst and recovers | As expected | Pass | `tests/test_regression_api.py::test_REG_056_rate_limiter_blocks_a_burst_and_recovers` |  |
-| REG 057 | Concurrent requests give identical results | As expected | Pass | `tests/test_regression_api.py::test_REG_057_concurrent_requests_give_identical_results` |  |
-| REG 058 | Concurrent different charts do not bleed into each other | As expected | Pass | `tests/test_regression_api.py::test_REG_058_concurrent_different_charts_do_not_bleed_into_each_other` |  |
-| REG 059 | Repeated chart generation is stable | As expected | Pass | `tests/test_regression_api.py::test_REG_059_repeated_chart_generation_is_stable` |  |
-| REG 060 | No birth detail is written to server logs | As expected | Pass | `tests/test_regression_api.py::test_REG_060_no_birth_detail_is_written_to_server_logs` |  |
-| REG 061 | An unrelated question mid conversation does not repeat the last topic | As expected | Pass | `tests/test_regression_api.py::test_REG_061_an_unrelated_question_mid_conversation_does_not_repeat_the_last_topic` | D 07 |
-| REG 062 | Shared transit scan matches a direct scan from the exact moment | As expected | Pass | `tests/test_regression_api.py::test_REG_062_shared_transit_scan_matches_a_direct_scan_from_the_exact_moment` | D 11 |
-| REG 063 | Chart calculation stays fast | As expected | Pass | `tests/test_regression_api.py::test_REG_063_chart_calculation_stays_fast` | D 11 |
-| REG 064 | Large responses are compressed and keep their security headers | As expected | Pass | `tests/test_regression_api.py::test_REG_064_large_responses_are_compressed_and_keep_their_security_headers` | D 20 |
+### Design rules
 
-### Browser end to end
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| DES 001 | Only the five palette colours and their neutrals | As expected | Pass | `tests/test_refinement.py::test_DES_001_only_the_five_palette_colours_and_their_neutrals` |
+| DES 002 | No emoji in the page files | As expected | Pass | `tests/test_refinement.py::test_DES_002_no_emoji_in_the_page_files` |
+| DES 003 | Developer credit is exact and quiet | As expected | Pass | `tests/test_refinement.py::test_DES_003_developer_credit_is_exact_and_quiet` |
+| DES 004 | Fonts are served from this server | As expected | Pass | `tests/test_refinement.py::test_DES_004_fonts_are_served_from_this_server` |
 
-Input for this group. Chrome driven by Playwright against a running server. Same invented birth. Screen size as stated.
+### Chart data the page draws
 
-| Test ID | Description and expected result | Actual result | Status | Evidence | Defect reference |
-|---|---|---|---|---|---|
-| E2E 001 | Landing page explains the product and shows a real sample chart | As expected | Pass | `tests/test_regression_browser.py::test_E2E_001_landing_page_explains_the_product_and_shows_a_real_sample_chart` | D 12 |
-| E2E 002 | Footer credits the developer and has no source code link | As expected | Pass | `tests/test_regression_browser.py::test_E2E_002_footer_credits_the_developer_and_has_no_source_code_link` | U 14 |
-| E2E 003 | Form names the missing detail and calculates nothing | As expected | Pass | `tests/test_regression_browser.py::test_E2E_003_form_names_the_missing_detail_and_calculates_nothing` |  |
-| E2E 004 | Future and too old dates are stopped in the form | As expected | Pass | `tests/test_regression_browser.py::test_E2E_004_future_and_too_old_dates_are_stopped_in_the_form` | D 01, U 06 |
-| E2E 005 | Unknown place says so and coordinates can be entered instead | As expected | Pass | `tests/test_regression_browser.py::test_E2E_005_unknown_place_says_so_and_coordinates_can_be_entered_instead` |  |
-| E2E 006 | Ambiguous city lists choices with region and time zone | As expected | Pass | `tests/test_regression_browser.py::test_E2E_006_ambiguous_city_lists_choices_with_region_and_time_zone` |  |
-| E2E 007 | Rejecting the identity returns to the form and an edit recalculates | As expected | Pass | `tests/test_regression_browser.py::test_E2E_007_rejecting_the_identity_returns_to_the_form_and_an_edit_recalculates` |  |
-| E2E 008 | Settings change the chart and survive a reload | As expected | Pass | `tests/test_regression_browser.py::test_E2E_008_settings_change_the_chart_and_survive_a_reload` |  |
-| E2E 009 | No screen scrolls sideways and chart text is never clipped (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_E2E_009_no_screen_scrolls_sideways_and_chart_text_is_never_clipped[desktop]` | D 02, D 05, D 17 |
-| E2E 009 | No screen scrolls sideways and chart text is never clipped (mobile) | As expected | Pass | `tests/test_regression_browser.py::test_E2E_009_no_screen_scrolls_sideways_and_chart_text_is_never_clipped[mobile]` | D 02, D 05, D 17 |
-| E2E 009 | No screen scrolls sideways and chart text is never clipped (tablet) | As expected | Pass | `tests/test_regression_browser.py::test_E2E_009_no_screen_scrolls_sideways_and_chart_text_is_never_clipped[tablet]` | D 02, D 05, D 17 |
-| E2E 010 | Kundli shows each point once in the sign the table gives | As expected | Pass | `tests/test_regression_browser.py::test_E2E_010_kundli_shows_each_point_once_in_the_sign_the_table_gives` |  |
-| E2E 011 | Dashboard separates calculation from interpretation and shortcuts answer | As expected | Pass | `tests/test_regression_browser.py::test_E2E_011_dashboard_separates_calculation_from_interpretation_and_shortcuts_answer` | U 09, U 10 |
-| E2E 012 | Empty question is ignored and follow ups give a different answer | As expected | Pass | `tests/test_regression_browser.py::test_E2E_012_empty_question_is_ignored_and_follow_ups_give_a_different_answer` | D 06, D 07, D 14 |
-| E2E 013 | A dropped connection is retried without the user doing anything | As expected | Pass | `tests/test_regression_browser.py::test_E2E_013_a_dropped_connection_is_retried_without_the_user_doing_anything` | D 10 |
-| E2E 014 | A slow engine shows a waiting notice that clears | As expected | Pass | `tests/test_regression_browser.py::test_E2E_014_a_slow_engine_shows_a_waiting_notice_that_clears` | D 10 |
-| E2E 015 | A returning visitor sees a loading state then the chart | As expected | Pass | `tests/test_regression_browser.py::test_E2E_015_a_returning_visitor_sees_a_loading_state_then_the_chart` | D 10 |
-| E2E 016 | A saved chart that cannot open explains why and offers a retry | As expected | Pass | `tests/test_regression_browser.py::test_E2E_016_a_saved_chart_that_cannot_open_explains_why_and_offers_a_retry` | D 10 |
-| E2E 017 | Privacy page opens and deleting details clears the browser | As expected | Pass | `tests/test_regression_browser.py::test_E2E_017_privacy_page_opens_and_deleting_details_clears_the_browser` | D 21 |
-| E2E 018 | Birth details leave the browser only to this site | As expected | Pass | `tests/test_regression_browser.py::test_E2E_018_birth_details_leave_the_browser_only_to_this_site` |  |
-| E2E 019 | Dasha screen marks exactly one current period at each level | As expected | Pass | `tests/test_regression_browser.py::test_E2E_019_dasha_screen_marks_exactly_one_current_period_at_each_level` |  |
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| CHT 001 | Every chart carries house numbers counted from its own lagna | As expected | Pass | `tests/test_refinement.py::test_CHT_001_every_chart_carries_house_numbers_counted_from_its_own_lagna` |
+| CHT 002 | Planet profiles hold every detail the panel shows | As expected | Pass | `tests/test_refinement.py::test_CHT_002_planet_profiles_hold_every_detail_the_panel_shows` |
+| CHT 003 | Birth time sensitivity comes from real recalculation | As expected | Pass | `tests/test_refinement.py::test_CHT_003_birth_time_sensitivity_comes_from_real_recalculation` |
 
-### Astronomical validation
+### Life area readings
 
-Input for this group. 1 January 1990, 12.00 noon, Chennai, 13.0827 N 80.2707 E, Asia/Kolkata. Lahiri, mean node.
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| AREA 001 | Sixteen areas with the ten part structure | As expected | Pass | `tests/test_refinement.py::test_AREA_001_sixteen_areas_with_the_ten_part_structure` |
+| AREA 002 | Career reading cites this chart | As expected | Pass | `tests/test_refinement.py::test_AREA_002_career_reading_cites_this_chart` |
+| AREA 003 | Unknown area and period are refused | As expected | Pass | `tests/test_refinement.py::test_AREA_003_unknown_area_and_period_are_refused` |
 
-| Test ID | Description and expected result | Actual result | Status | Evidence | Defect reference |
-|---|---|---|---|---|---|
-| AST 001 | Julian day agrees to within the ut1 correction | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_001_julian_day_agrees_to_within_the_ut1_correction` |  |
-| AST 002 | Lahiri ayanamsha agrees with the definition carried by precession | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_002_lahiri_ayanamsha_agrees_with_the_definition_carried_by_precession` |  |
-| AST 003 | Sun and planets agree with vsop87 to one arcsecond | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_003_sun_and_planets_agree_with_vsop87_to_one_arcsecond` |  |
-| AST 004 | Moon agrees within the accuracy of the meeus lunar theory | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_004_moon_agrees_within_the_accuracy_of_the_meeus_lunar_theory` |  |
-| AST 005 | Mean node agrees with the meeus polynomial | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_005_mean_node_agrees_with_the_meeus_polynomial` |  |
-| AST 006 | Ascendant agrees with sidereal time and obliquity | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_006_ascendant_agrees_with_sidereal_time_and_obliquity` |  |
-| AST 007 | Rashi nakshatra pada and lord agree for every point | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_007_rashi_nakshatra_pada_and_lord_agree_for_every_point` |  |
-| AST 008 | Retrograde status agrees with a finite difference of position | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_008_retrograde_status_agrees_with_a_finite_difference_of_position` |  |
-| AST 009 | Vimshottari sequence balance and current periods agree | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_009_vimshottari_sequence_balance_and_current_periods_agree` |  |
-| AST 010 | Pyjhora agrees once conventions are aligned | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_010_pyjhora_agrees_once_conventions_are_aligned` |  |
+### Dasha periods
 
-## 5. Blocked tests
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| DAS 001 | Any period can be explained with exact dates | As expected | Pass | `tests/test_refinement.py::test_DAS_001_any_period_can_be_explained_with_exact_dates` |
+
+### Ask Jyotisha
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| ASK 001 | Consultation answers the named question types (Does my Navamsa support my birth chart?-navamsa-Navamsa Lagna is Vrishchika) | As expected | Pass | `tests/test_refinement.py::test_ASK_001_consultation_answers_the_named_question_types[Does my Navamsa support my birth chart?-navamsa-Navamsa Lagna is Vrishchika]` |
+| ASK 001 | Consultation answers the named question types (Explain the rule behind my career reading-career-rests on) | As expected | Pass | `tests/test_refinement.py::test_ASK_001_consultation_answers_the_named_question_types[Explain the rule behind my career reading-career-rests on]` |
+| ASK 001 | Consultation answers the named question types (How does my 10th house affect my career?-career-career) | As expected | Pass | `tests/test_refinement.py::test_ASK_001_consultation_answers_the_named_question_types[How does my 10th house affect my career?-career-career]` |
+| ASK 001 | Consultation answers the named question types (Tell me about my 10th house-house:10-Your 10th house is Kanya, ruled by Mercury) | As expected | Pass | `tests/test_refinement.py::test_ASK_001_consultation_answers_the_named_question_types[Tell me about my 10th house-house:10-Your 10th house is Kanya, ruled by Mercury]` |
+| ASK 001 | Consultation answers the named question types (What is my current Mahadasha?-dasha-Mahadasha) | As expected | Pass | `tests/test_refinement.py::test_ASK_001_consultation_answers_the_named_question_types[What is my current Mahadasha?-dasha-Mahadasha]` |
+| ASK 001 | Consultation answers the named question types (Why do some career factors disagree?-career-support) | As expected | Pass | `tests/test_refinement.py::test_ASK_001_consultation_answers_the_named_question_types[Why do some career factors disagree?-career-support]` |
+| ASK 001 | Consultation answers the named question types (Why is Saturn important in my chart?-planet:Saturn-Saturn) | As expected | Pass | `tests/test_refinement.py::test_ASK_001_consultation_answers_the_named_question_types[Why is Saturn important in my chart?-planet:Saturn-Saturn]` |
+| ASK 001 | Consultation answers the named question types (Why is this planet important?-clarify-Name the planet) | As expected | Pass | `tests/test_refinement.py::test_ASK_001_consultation_answers_the_named_question_types[Why is this planet important?-clarify-Name the planet]` |
+| ASK 001 | Consultation answers the named question types (Will I buy a house?-home-) | As expected | Pass | `tests/test_refinement.py::test_ASK_001_consultation_answers_the_named_question_types[Will I buy a house?-home-]` |
+| ASK 002 | Reasoning can be opened in more detail | As expected | Pass | `tests/test_refinement.py::test_ASK_002_reasoning_can_be_opened_in_more_detail` |
+| ASK 003 | No invented verses or citations | As expected | Pass | `tests/test_refinement.py::test_ASK_003_no_invented_verses_or_citations` |
+
+### Divisional chart rules
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| VAR 001 | Guide covers every implemented chart and nothing else | As expected | Pass | `tests/test_refinement.py::test_VAR_001_guide_covers_every_implemented_chart_and_nothing_else` |
+| VAR 002 | Distance to the next change is exact (1) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[1]` |
+| VAR 002 | Distance to the next change is exact (10) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[10]` |
+| VAR 002 | Distance to the next change is exact (12) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[12]` |
+| VAR 002 | Distance to the next change is exact (16) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[16]` |
+| VAR 002 | Distance to the next change is exact (2) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[2]` |
+| VAR 002 | Distance to the next change is exact (20) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[20]` |
+| VAR 002 | Distance to the next change is exact (24) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[24]` |
+| VAR 002 | Distance to the next change is exact (3) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[3]` |
+| VAR 002 | Distance to the next change is exact (30) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[30]` |
+| VAR 002 | Distance to the next change is exact (4) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[4]` |
+| VAR 002 | Distance to the next change is exact (60) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[60]` |
+| VAR 002 | Distance to the next change is exact (7) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[7]` |
+| VAR 002 | Distance to the next change is exact (9) | As expected | Pass | `tests/test_refinement.py::test_VAR_002_distance_to_the_next_change_is_exact[9]` |
+
+### One page Kundali PDF
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| KUN 001 | Kundali is one landscape page on either paper (a4-size1) | As expected | Pass | `tests/test_refinement.py::test_KUN_001_kundali_is_one_landscape_page_on_either_paper[a4-size1]` |
+| KUN 001 | Kundali is one landscape page on either paper (letter-size0) | As expected | Pass | `tests/test_refinement.py::test_KUN_001_kundali_is_one_landscape_page_on_either_paper[letter-size0]` |
+| KUN 002 | Kundali shows exactly what the application shows | As expected | Pass | `tests/test_refinement.py::test_KUN_002_kundali_shows_exactly_what_the_application_shows` |
+| KUN 003 | Current period follows the date of preparation | As expected | Pass | `tests/test_refinement.py::test_KUN_003_current_period_follows_the_date_of_preparation` |
+
+### Other PDF reports
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| PDF 001 | Four downloads and refusals | As expected | Pass | `tests/test_refinement.py::test_PDF_001_four_downloads_and_refusals` |
+| PDF 002 | Comprehensive report holds every chart with matching placements | As expected | Pass | `tests/test_refinement.py::test_PDF_002_comprehensive_report_holds_every_chart_with_matching_placements` |
+| PDF 003 | Essential report is two pages with the five required parts | As expected | Pass | `tests/test_refinement.py::test_PDF_003_essential_report_is_two_pages_with_the_five_required_parts` |
+| PDF 004 | Each chart can be downloaded alone (1) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[1]` |
+| PDF 004 | Each chart can be downloaded alone (10) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[10]` |
+| PDF 004 | Each chart can be downloaded alone (12) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[12]` |
+| PDF 004 | Each chart can be downloaded alone (16) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[16]` |
+| PDF 004 | Each chart can be downloaded alone (2) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[2]` |
+| PDF 004 | Each chart can be downloaded alone (20) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[20]` |
+| PDF 004 | Each chart can be downloaded alone (24) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[24]` |
+| PDF 004 | Each chart can be downloaded alone (3) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[3]` |
+| PDF 004 | Each chart can be downloaded alone (30) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[30]` |
+| PDF 004 | Each chart can be downloaded alone (4) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[4]` |
+| PDF 004 | Each chart can be downloaded alone (60) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[60]` |
+| PDF 004 | Each chart can be downloaded alone (7) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[7]` |
+| PDF 004 | Each chart can be downloaded alone (9) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[9]` |
+| PDF 005 | Report differs by birth and never reuses another chart | As expected | Pass | `tests/test_refinement.py::test_PDF_005_report_differs_by_birth_and_never_reuses_another_chart` |
+| PDF 006 | Page offers all three downloads | As expected | Pass | `tests/test_refinement.py::test_PDF_006_page_offers_all_three_downloads` |
+
+### Browser journey, desktop
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| E2E 001 | Landing states the product and shows a calculated sample | As expected | Pass | `tests/test_regression_browser.py::test_E2E_001_landing_states_the_product_and_shows_a_calculated_sample` |
+| E2E 002 | Form keeps entries and explains what is missing | As expected | Pass | `tests/test_regression_browser.py::test_E2E_002_form_keeps_entries_and_explains_what_is_missing` |
+| E2E 003 | Birth identity matches the engine and can be corrected | As expected | Pass | `tests/test_regression_browser.py::test_E2E_003_birth_identity_matches_the_engine_and_can_be_corrected` |
+| E2E 004 | Rasi chart draws every placement from the api | As expected | Pass | `tests/test_regression_browser.py::test_E2E_004_rasi_chart_draws_every_placement_from_the_api` |
+| E2E 005 | Planet panel and every divisional chart | As expected | Pass | `tests/test_regression_browser.py::test_E2E_005_planet_panel_and_every_divisional_chart` |
+| E2E 006 | Planets table matches the api | As expected | Pass | `tests/test_regression_browser.py::test_E2E_006_planets_table_matches_the_api` |
+| E2E 007 | Dasha current period and any selected period | As expected | Pass | `tests/test_regression_browser.py::test_E2E_007_dasha_current_period_and_any_selected_period` |
+| E2E 008 | Sixteen life areas open chart specific readings | As expected | Pass | `tests/test_regression_browser.py::test_E2E_008_sixteen_life_areas_open_chart_specific_readings` |
+| E2E 009 | Ask jyotisha answers from the chart and keeps context | As expected | Pass | `tests/test_regression_browser.py::test_E2E_009_ask_jyotisha_answers_from_the_chart_and_keeps_context` |
+| E2E 010 | Settings recalculate and birth details can be deleted | As expected | Pass | `tests/test_regression_browser.py::test_E2E_010_settings_recalculate_and_birth_details_can_be_deleted` |
+| E2E 011 | Saved details reopen the chart after a reload | As expected | Pass | `tests/test_regression_browser.py::test_E2E_011_saved_details_reopen_the_chart_after_a_reload` |
+| E2E 012 | Methodology and privacy pages | As expected | Pass | `tests/test_regression_browser.py::test_E2E_012_methodology_and_privacy_pages` |
+| E2E 013 | Kundali pdf downloads and agrees with the screen | As expected | Pass | `tests/test_regression_browser.py::test_E2E_013_kundali_pdf_downloads_and_agrees_with_the_screen` |
+| E2E 014 | Full report and single chart downloads | As expected | Pass | `tests/test_regression_browser.py::test_E2E_014_full_report_and_single_chart_downloads` |
+
+### Browser journey at nine viewports
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| MOB 001 | Whole journey at each viewport (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[desktop]` |
+| MOB 001 | Whole journey at each viewport (landscape) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[landscape]` |
+| MOB 001 | Whole journey at each viewport (tablet) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[tablet]` |
+| MOB 001 | Whole journey at each viewport (w320) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w320]` |
+| MOB 001 | Whole journey at each viewport (w360) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w360]` |
+| MOB 001 | Whole journey at each viewport (w375) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w375]` |
+| MOB 001 | Whole journey at each viewport (w390) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w390]` |
+| MOB 001 | Whole journey at each viewport (w414) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w414]` |
+| MOB 001 | Whole journey at each viewport (w430) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w430]` |
+
+### Keyboard and contrast
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| A11Y 001 | Keyboard reaches the chart and text has contrast | As expected | Pass | `tests/test_regression_browser.py::test_A11Y_001_keyboard_reaches_the_chart_and_text_has_contrast` |
+
+### API regression from the earlier audit
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| REG 001 | Valid birth returns a complete chart | As expected | Pass | `tests/test_regression_api.py::test_REG_001_valid_birth_returns_a_complete_chart` |
+| REG 002 | Missing required field is rejected (birth_date) | As expected | Pass | `tests/test_regression_api.py::test_REG_002_missing_required_field_is_rejected[birth_date]` |
+| REG 002 | Missing required field is rejected (birth_time) | As expected | Pass | `tests/test_regression_api.py::test_REG_002_missing_required_field_is_rejected[birth_time]` |
+| REG 002 | Missing required field is rejected (latitude) | As expected | Pass | `tests/test_regression_api.py::test_REG_002_missing_required_field_is_rejected[latitude]` |
+| REG 002 | Missing required field is rejected (longitude) | As expected | Pass | `tests/test_regression_api.py::test_REG_002_missing_required_field_is_rejected[longitude]` |
+| REG 003 | Invalid date is rejected () | As expected | Pass | `tests/test_regression_api.py::test_REG_003_invalid_date_is_rejected[]` |
+| REG 003 | Invalid date is rejected (1900-02-29) | As expected | Pass | `tests/test_regression_api.py::test_REG_003_invalid_date_is_rejected[1900-02-29]` |
+| REG 003 | Invalid date is rejected (1990-02-30) | As expected | Pass | `tests/test_regression_api.py::test_REG_003_invalid_date_is_rejected[1990-02-30]` |
+| REG 003 | Invalid date is rejected (1990-13-01) | As expected | Pass | `tests/test_regression_api.py::test_REG_003_invalid_date_is_rejected[1990-13-01]` |
+| REG 003 | Invalid date is rejected (not a date) | As expected | Pass | `tests/test_regression_api.py::test_REG_003_invalid_date_is_rejected[not a date]` |
+| REG 004 | Future date is rejected with a clear message | As expected | Pass | `tests/test_regression_api.py::test_REG_004_future_date_is_rejected_with_a_clear_message` |
+| REG 005 | A time later today is rejected but earlier today is accepted | As expected | Pass | `tests/test_regression_api.py::test_REG_005_a_time_later_today_is_rejected_but_earlier_today_is_accepted` |
+| REG 006 | Date outside the supported range is rejected cleanly (0800-06-01) | As expected | Pass | `tests/test_regression_api.py::test_REG_006_date_outside_the_supported_range_is_rejected_cleanly[0800-06-01]` |
+| REG 006 | Date outside the supported range is rejected cleanly (1200-01-01) | As expected | Pass | `tests/test_regression_api.py::test_REG_006_date_outside_the_supported_range_is_rejected_cleanly[1200-01-01]` |
+| REG 006 | Date outside the supported range is rejected cleanly (1200-12-31) | As expected | Pass | `tests/test_regression_api.py::test_REG_006_date_outside_the_supported_range_is_rejected_cleanly[1200-12-31]` |
+| REG 006 | Date outside the supported range is rejected cleanly (2400-01-01) | As expected | Pass | `tests/test_regression_api.py::test_REG_006_date_outside_the_supported_range_is_rejected_cleanly[2400-01-01]` |
+| REG 007 | Old but supported date works and warns | As expected | Pass | `tests/test_regression_api.py::test_REG_007_old_but_supported_date_works_and_warns` |
+| REG 008 | Invalid time is rejected () | As expected | Pass | `tests/test_regression_api.py::test_REG_008_invalid_time_is_rejected[]` |
+| REG 008 | Invalid time is rejected (12:60:00) | As expected | Pass | `tests/test_regression_api.py::test_REG_008_invalid_time_is_rejected[12:60:00]` |
+| REG 008 | Invalid time is rejected (25:00:00) | As expected | Pass | `tests/test_regression_api.py::test_REG_008_invalid_time_is_rejected[25:00:00]` |
+| REG 008 | Invalid time is rejected (noon) | As expected | Pass | `tests/test_regression_api.py::test_REG_008_invalid_time_is_rejected[noon]` |
+| REG 009 | Coordinates out of range are rejected (-91-77) | As expected | Pass | `tests/test_regression_api.py::test_REG_009_coordinates_out_of_range_are_rejected[-91-77]` |
+| REG 009 | Coordinates out of range are rejected (12--181) | As expected | Pass | `tests/test_regression_api.py::test_REG_009_coordinates_out_of_range_are_rejected[12--181]` |
+| REG 009 | Coordinates out of range are rejected (12-200) | As expected | Pass | `tests/test_regression_api.py::test_REG_009_coordinates_out_of_range_are_rejected[12-200]` |
+| REG 009 | Coordinates out of range are rejected (90-77) | As expected | Pass | `tests/test_regression_api.py::test_REG_009_coordinates_out_of_range_are_rejected[90-77]` |
+| REG 009 | Coordinates out of range are rejected (95-77) | As expected | Pass | `tests/test_regression_api.py::test_REG_009_coordinates_out_of_range_are_rejected[95-77]` |
+| REG 010 | Unknown place returns no candidates and never guesses | As expected | Pass | `tests/test_regression_api.py::test_REG_010_unknown_place_returns_no_candidates_and_never_guesses` |
+| REG 011 | Ambiguous city returns several candidates for the user to choose | As expected | Pass | `tests/test_regression_api.py::test_REG_011_ambiguous_city_returns_several_candidates_for_the_user_to_choose` |
+| REG 012 | Locations outside india resolve with their own time zone (London-GB-Europe/London) | As expected | Pass | `tests/test_regression_api.py::test_REG_012_locations_outside_india_resolve_with_their_own_time_zone[London-GB-Europe/London]` |
+| REG 012 | Locations outside india resolve with their own time zone (Nairobi-KE-Africa/Nairobi) | As expected | Pass | `tests/test_regression_api.py::test_REG_012_locations_outside_india_resolve_with_their_own_time_zone[Nairobi-KE-Africa/Nairobi]` |
+| REG 012 | Locations outside india resolve with their own time zone (Sydney-AU-Australia/Sydney) | As expected | Pass | `tests/test_regression_api.py::test_REG_012_locations_outside_india_resolve_with_their_own_time_zone[Sydney-AU-Australia/Sydney]` |
+| REG 012 | Locations outside india resolve with their own time zone (Tokyo-JP-Asia/Tokyo) | As expected | Pass | `tests/test_regression_api.py::test_REG_012_locations_outside_india_resolve_with_their_own_time_zone[Tokyo-JP-Asia/Tokyo]` |
+| REG 012 | Locations outside india resolve with their own time zone (Toronto-CA-America/Toronto) | As expected | Pass | `tests/test_regression_api.py::test_REG_012_locations_outside_india_resolve_with_their_own_time_zone[Toronto-CA-America/Toronto]` |
+| REG 013 | Historical time zone offset is used | As expected | Pass | `tests/test_regression_api.py::test_REG_013_historical_time_zone_offset_is_used` |
+| REG 014 | Us spring forward gap is rejected | As expected | Pass | `tests/test_regression_api.py::test_REG_014_us_spring_forward_gap_is_rejected` |
+| REG 015 | Us fall back hour asks which one and each choice differs | As expected | Pass | `tests/test_regression_api.py::test_REG_015_us_fall_back_hour_asks_which_one_and_each_choice_differs` |
+| REG 016 | One second either side of midnight is continuous | As expected | Pass | `tests/test_regression_api.py::test_REG_016_one_second_either_side_of_midnight_is_continuous` |
+| REG 017 | Leap day is accepted | As expected | Pass | `tests/test_regression_api.py::test_REG_017_leap_day_is_accepted` |
+| REG 018 | Coordinates on two sides of a time zone border use different zones | As expected | Pass | `tests/test_regression_api.py::test_REG_018_coordinates_on_two_sides_of_a_time_zone_border_use_different_zones` |
+| REG 019 | Open ocean coordinates use a longitude zone and say so | As expected | Pass | `tests/test_regression_api.py::test_REG_019_open_ocean_coordinates_use_a_longitude_zone_and_say_so` |
+| REG 020 | Place name is length limited and markup is harmless | As expected | Pass | `tests/test_regression_api.py::test_REG_020_place_name_is_length_limited_and_markup_is_harmless` |
+| REG 021 | All nine grahas appear exactly once and chart agrees with table | As expected | Pass | `tests/test_regression_api.py::test_REG_021_all_nine_grahas_appear_exactly_once_and_chart_agrees_with_table` |
+| REG 022 | Nodes are opposite and luminaries are never retrograde | As expected | Pass | `tests/test_regression_api.py::test_REG_022_nodes_are_opposite_and_luminaries_are_never_retrograde` |
+| REG 023 | Combustion flag matches the separation and orb | As expected | Pass | `tests/test_regression_api.py::test_REG_023_combustion_flag_matches_the_separation_and_orb` |
+| REG 024 | Degree formatting is degrees minutes seconds within range | As expected | Pass | `tests/test_regression_api.py::test_REG_024_degree_formatting_is_degrees_minutes_seconds_within_range` |
+| REG 025 | Nakshatra lord and pada follow from the longitude | As expected | Pass | `tests/test_regression_api.py::test_REG_025_nakshatra_lord_and_pada_follow_from_the_longitude` |
+| REG 026 | Editing the birth time changes the lagna and keeps slow planets | As expected | Pass | `tests/test_regression_api.py::test_REG_026_editing_the_birth_time_changes_the_lagna_and_keeps_slow_planets` |
+| REG 027 | Lagna sign change is located and consistent on both sides | As expected | Pass | `tests/test_regression_api.py::test_REG_027_lagna_sign_change_is_located_and_consistent_on_both_sides` |
+| REG 028 | Ayanamsha setting shifts every point by the same amount | As expected | Pass | `tests/test_regression_api.py::test_REG_028_ayanamsha_setting_shifts_every_point_by_the_same_amount` |
+| REG 029 | Node setting changes only the nodes | As expected | Pass | `tests/test_regression_api.py::test_REG_029_node_setting_changes_only_the_nodes` |
+| REG 030 | Three dasha levels are complete continuous and total 120 years | As expected | Pass | `tests/test_regression_api.py::test_REG_030_three_dasha_levels_are_complete_continuous_and_total_120_years` |
+| REG 031 | Birth balance matches the moon position | As expected | Pass | `tests/test_regression_api.py::test_REG_031_birth_balance_matches_the_moon_position` |
+| REG 032 | Current period follows the date and boundaries are start inclusive | As expected | Pass | `tests/test_regression_api.py::test_REG_032_current_period_follows_the_date_and_boundaries_are_start_inclusive` |
+| REG 033 | Very early and very late life are covered or reported honestly | As expected | Pass | `tests/test_regression_api.py::test_REG_033_very_early_and_very_late_life_are_covered_or_reported_honestly` |
+| REG 034 | Hamsa needs dignity and a kendra and is not given for either alone | As expected | Pass | `tests/test_regression_api.py::test_REG_034_hamsa_needs_dignity_and_a_kendra_and_is_not_given_for_either_alone` |
+| REG 035 | Budhaditya needs the same sign and states combustion | As expected | Pass | `tests/test_regression_api.py::test_REG_035_budhaditya_needs_the_same_sign_and_states_combustion` |
+| REG 036 | Dhana needs two different wealth lords actually linked | As expected | Pass | `tests/test_regression_api.py::test_REG_036_dhana_needs_two_different_wealth_lords_actually_linked` |
+| REG 037 | Viparita needs a dusthana lord in a dusthana and flags a lagna lord conflict | As expected | Pass | `tests/test_regression_api.py::test_REG_037_viparita_needs_a_dusthana_lord_in_a_dusthana_and_flags_a_lagna_lord_conflict` |
+| REG 038 | Parivartana needs a true exchange and is classified | As expected | Pass | `tests/test_regression_api.py::test_REG_038_parivartana_needs_a_true_exchange_and_is_classified` |
+| REG 039 | Lagna lord strength rules never fire together | As expected | Pass | `tests/test_regression_api.py::test_REG_039_lagna_lord_strength_rules_never_fire_together` |
+| REG 040 | Weakening factors are stated beside a yoga and never hidden | As expected | Pass | `tests/test_regression_api.py::test_REG_040_weakening_factors_are_stated_beside_a_yoga_and_never_hidden` |
+| REG 041 | Every fired rule exposes condition evidence and unverified status | As expected | Pass | `tests/test_regression_api.py::test_REG_041_every_fired_rule_exposes_condition_evidence_and_unverified_status` |
+| REG 042 | No answer quotes a classical verse or names a text | As expected | Pass | `tests/test_regression_api.py::test_REG_042_no_answer_quotes_a_classical_verse_or_names_a_text` |
+| REG 043 | All sixteen life areas answer with evidence for and against visible | As expected | Pass | `tests/test_regression_api.py::test_REG_043_all_sixteen_life_areas_answer_with_evidence_for_and_against_visible` |
+| REG 044 | Empty and blank questions are rejected | As expected | Pass | `tests/test_regression_api.py::test_REG_044_empty_and_blank_questions_are_rejected` |
+| REG 045 | Every explanation depth answers with the same rating (detailed) | As expected | Pass | `tests/test_regression_api.py::test_REG_045_every_explanation_depth_answers_with_the_same_rating[detailed]` |
+| REG 045 | Every explanation depth answers with the same rating (expert) | As expected | Pass | `tests/test_regression_api.py::test_REG_045_every_explanation_depth_answers_with_the_same_rating[expert]` |
+| REG 045 | Every explanation depth answers with the same rating (simple) | As expected | Pass | `tests/test_regression_api.py::test_REG_045_every_explanation_depth_answers_with_the_same_rating[simple]` |
+| REG 045 | Every explanation depth answers with the same rating (teach) | As expected | Pass | `tests/test_regression_api.py::test_REG_045_every_explanation_depth_answers_with_the_same_rating[teach]` |
+| REG 046 | Unknown depth is rejected | As expected | Pass | `tests/test_regression_api.py::test_REG_046_unknown_depth_is_rejected` |
+| REG 047 | Planet dasha yoga and outlook questions route correctly (Do I have any yogas?-yogas) | As expected | Pass | `tests/test_regression_api.py::test_REG_047_planet_dasha_yoga_and_outlook_questions_route_correctly[Do I have any yogas?-yogas]` |
+| REG 047 | Planet dasha yoga and outlook questions route correctly (Tell me about Saturn-planet:Saturn) | As expected | Pass | `tests/test_regression_api.py::test_REG_047_planet_dasha_yoga_and_outlook_questions_route_correctly[Tell me about Saturn-planet:Saturn]` |
+| REG 047 | Planet dasha yoga and outlook questions route correctly (What does the next five years look like?-outlook) | As expected | Pass | `tests/test_regression_api.py::test_REG_047_planet_dasha_yoga_and_outlook_questions_route_correctly[What does the next five years look like?-outlook]` |
+| REG 047 | Planet dasha yoga and outlook questions route correctly (What is my current dasha?-dasha) | As expected | Pass | `tests/test_regression_api.py::test_REG_047_planet_dasha_yoga_and_outlook_questions_route_correctly[What is my current dasha?-dasha]` |
+| REG 048 | Follow up questions keep the topic and give a different focused answer | As expected | Pass | `tests/test_regression_api.py::test_REG_048_follow_up_questions_keep_the_topic_and_give_a_different_focused_answer` |
+| REG 049 | A follow up with no earlier topic is not guessed | As expected | Pass | `tests/test_regression_api.py::test_REG_049_a_follow_up_with_no_earlier_topic_is_not_guessed` |
+| REG 050 | Unsupported and refused questions say so | As expected | Pass | `tests/test_regression_api.py::test_REG_050_unsupported_and_refused_questions_say_so` |
+| REG 051 | Yoga answer shows each condition beside the chart evidence | As expected | Pass | `tests/test_regression_api.py::test_REG_051_yoga_answer_shows_each_condition_beside_the_chart_evidence` |
+| REG 052 | Sample chart is real engine output for the invented birth | As expected | Pass | `tests/test_regression_api.py::test_REG_052_sample_chart_is_real_engine_output_for_the_invented_birth` |
+| REG 053 | Security headers no caching and no cross origin access | As expected | Pass | `tests/test_regression_api.py::test_REG_053_security_headers_no_caching_and_no_cross_origin_access` |
+| REG 054 | Errors never leak paths stack traces or library names | As expected | Pass | `tests/test_regression_api.py::test_REG_054_errors_never_leak_paths_stack_traces_or_library_names` |
+| REG 055 | Malformed and oversized requests are rejected | As expected | Pass | `tests/test_regression_api.py::test_REG_055_malformed_and_oversized_requests_are_rejected` |
+| REG 056 | Rate limiter blocks a burst and recovers | As expected | Pass | `tests/test_regression_api.py::test_REG_056_rate_limiter_blocks_a_burst_and_recovers` |
+| REG 057 | Concurrent requests give identical results | As expected | Pass | `tests/test_regression_api.py::test_REG_057_concurrent_requests_give_identical_results` |
+| REG 058 | Concurrent different charts do not bleed into each other | As expected | Pass | `tests/test_regression_api.py::test_REG_058_concurrent_different_charts_do_not_bleed_into_each_other` |
+| REG 059 | Repeated chart generation is stable | As expected | Pass | `tests/test_regression_api.py::test_REG_059_repeated_chart_generation_is_stable` |
+| REG 060 | No birth detail is written to server logs | As expected | Pass | `tests/test_regression_api.py::test_REG_060_no_birth_detail_is_written_to_server_logs` |
+| REG 061 | An unrelated question mid conversation does not repeat the last topic | As expected | Pass | `tests/test_regression_api.py::test_REG_061_an_unrelated_question_mid_conversation_does_not_repeat_the_last_topic` |
+| REG 062 | Shared transit scan matches a direct scan from the exact moment | As expected | Pass | `tests/test_regression_api.py::test_REG_062_shared_transit_scan_matches_a_direct_scan_from_the_exact_moment` |
+| REG 063 | Chart calculation stays fast | As expected | Pass | `tests/test_regression_api.py::test_REG_063_chart_calculation_stays_fast` |
+| REG 064 | Large responses are compressed and keep their security headers | As expected | Pass | `tests/test_regression_api.py::test_REG_064_large_responses_are_compressed_and_keep_their_security_headers` |
+
+### Astronomical validation, Chennai fixture
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| AST 001 | Julian day agrees to within the ut1 correction | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_001_julian_day_agrees_to_within_the_ut1_correction` |
+| AST 002 | Lahiri ayanamsha agrees with the definition carried by precession | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_002_lahiri_ayanamsha_agrees_with_the_definition_carried_by_precession` |
+| AST 003 | Sun and planets agree with vsop87 to one arcsecond | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_003_sun_and_planets_agree_with_vsop87_to_one_arcsecond` |
+| AST 004 | Moon agrees within the accuracy of the meeus lunar theory | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_004_moon_agrees_within_the_accuracy_of_the_meeus_lunar_theory` |
+| AST 005 | Mean node agrees with the meeus polynomial | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_005_mean_node_agrees_with_the_meeus_polynomial` |
+| AST 006 | Ascendant agrees with sidereal time and obliquity | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_006_ascendant_agrees_with_sidereal_time_and_obliquity` |
+| AST 007 | Rashi nakshatra pada and lord agree for every point | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_007_rashi_nakshatra_pada_and_lord_agree_for_every_point` |
+| AST 008 | Retrograde status agrees with a finite difference of position | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_008_retrograde_status_agrees_with_a_finite_difference_of_position` |
+| AST 009 | Vimshottari sequence balance and current periods agree | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_009_vimshottari_sequence_balance_and_current_periods_agree` |
+| AST 010 | Pyjhora agrees once conventions are aligned | As expected | Pass | `tests/test_fixture_chennai.py::test_AST_010_pyjhora_agrees_once_conventions_are_aligned` |
+
+## 4. Blocked checks
 
 None of these is counted as passed.
 
-| Test ID | Description | Input | Expected result | Actual result | Status | Reference |
-|---|---|---|---|---|---|---|
-| B 01 | Compare the fixture with Jagannatha Hora | Chennai fixture | Agreement within stated tolerances | Not run. Windows desktop program not available | Blocked | K 02 |
-| B 02 | Cold start time on the live site | Live site after 20 minutes idle | Page appears, with waiting notice where applicable | Not run. The live site could not be timed from the audit environment | Blocked | K 04 |
-| B 03 | Response times and rate limiting on the live site | Live site | Within targets | Not run. Same reason | Blocked | K 06 |
-| B 04 | Read the deployed commit from Render | Render dashboard | Equals `main` | Not run. Dashboard not reachable. Inferred from the live page instead | Blocked | K 05 |
-| B 05 | Full flow in Safari and Firefox | Same as E2E 001 to 019 | Same results | Not run. Browsers not installed | Blocked | K 11 |
-| B 06 | Hand entered reference charts | `tests/golden/reference_charts.csv` | Agreement with an outside program | Skipped by pytest. The file holds no charts | Blocked | K 02 |
-
-## 6. Measurements taken by hand during the audit
-
-These were run and observed once on the audit machine. They are not part of the automated suite.
-
-| ID | Measurement | Result |
+| ID | Check | Why it was not run |
 |---|---|---|
-| M 01 | All 14 screens at desktop, tablet and phone size, before changes | 0 console errors, 0 failed requests, 2 of 42 screens scroll sideways |
-| M 02 | The same walk after changes | 0 console errors, 0 failed requests, 0 of 42 screens scroll sideways |
-| M 03 | Chart calculation, 25 runs, before and after | Median 115.3 ms before, 16.7 ms after |
-| M 04 | 100 charts sent 20 at a time, before and after | 19.6 s before, 2.2 s after. All succeeded |
-| M 05 | Live rate limit with the limit set to 10 per minute | Requests 1 to 10 returned 200. Requests 11 to 14 returned 429 with Retry After 60 |
-| M 06 | Landing page load in Chrome | Load event at 80 ms, sample chart drawn at 182 ms, 5 requests |
-| M 07 | `pip-audit -r requirements.txt` | No known vulnerabilities found |
-| M 08 | Chart response size with and without compression | 111.2 KB raw, 17.4 KB compressed |
-| M 09 | Live site landing page fetched | Loads. Title and header read My Janma Patrika |
+| B 01 | Open the PDFs on a physical iPhone and Android phone | Not run. No physical device. Downloads were verified in Chrome with phone viewports and touch emulation |
+| B 02 | Full journey in Safari and Firefox | Not run. Browsers not installed |
+| B 03 | Verify the deployed site after this change | Not run. The change is not deployed until it is pushed to main |
+| B 04 | Compare against the supplied reference image of a Janma Rashi Kundali | Not run. The image did not arrive with the brief, so the layout follows the written description |
+| B 05 | Compare the fixture with Jagannatha Hora | Not run. Windows desktop program not available |
+| B 06 | Review of the interpretive rules by a practicing astrologer | Not run. No reviewer has been engaged |
+| B 07 | Hand entered reference charts | Skipped by pytest. `tests/golden/reference_charts.csv` holds no charts |

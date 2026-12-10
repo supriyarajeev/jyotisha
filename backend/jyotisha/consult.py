@@ -18,11 +18,11 @@ from typing import Optional
 from .analysis import DUSTHANAS, GRAHAS, KENDRAS, PLANETS, TRIKONAS, UPACHAYAS, dignity_in_sign
 from . import reading as R
 from .dasha import running, upcoming
-from .vargas import VARGAS
+from .vargas import TIME_SENSITIVE, VARGAS
 from .zodiac import RASHIS
 
 INSUFFICIENT = "I do not have sufficient verified chart evidence or classical source support to make that conclusion."
-GENERATED_BY = "Deterministic rule engine. No AI model was used and no data left this server."
+GENERATED_BY = "Worked out by fixed rules from your chart. No birth data left this server."
 
 SIGNIFIES = {
     "Sun": "the self, vitality, father and authority", "Moon": "the mind, emotions and mother",
@@ -279,9 +279,9 @@ class _Factors:
     def __init__(self) -> None:
         self.items: list[dict] = []
 
-    def add(self, polarity: str, text: str, principle: str, plain: str = "") -> None:
+    def add(self, polarity: str, text: str, principle: str, plain: str = "", life: Optional[str] = None) -> None:
         self.items.append({"id": f"E{len(self.items) + 1}", "polarity": polarity, "text": text, "principle": principle,
-                           "plain": plain or text, "life": _life(text, principle, polarity)})
+                           "plain": plain or text, "life": _life(text, principle, polarity) if life is None else life})
 
     def of(self, polarity: str) -> list[dict]:
         return [f for f in self.items if f["polarity"] == polarity]
@@ -311,22 +311,32 @@ def _judge_planet(f: _Factors, c: dict, name: str, role: str, target_house: Opti
                   plain_role: str = "a key planet for this area") -> None:
     e = c["planets"][name]
     h, st = e["house"], e["dignity"]["strength"]
+    what = HOUSE_PLAIN[target_house] if target_house else SIGNIFIES[name].split(",")[0].replace("the ", "")
     if name in PLANETS:
         if st >= 2:
-            f.add("supporting", f"{role} {name} is {e['dignity']['status']} in {e['sign']}.", "A planet in exaltation, Moolatrikona or its own sign gives its results with strength.",
-                  f"{name}, {plain_role}, is in a sign where it is strong.")
+            f.add("supporting", f"{role} {name} is in {e['sign']}, {_a(e['dignity']['status'])}.", "A planet in exaltation, Moolatrikona or its own sign gives its results with strength.",
+                  f"{name}, {plain_role}, is in a sign where it is strong.",
+                  life=f"{name} acts at full strength there, so {what} is carried by a capable planet.")
         elif st == -3:
             f.add("opposing", f"{role} {name} is debilitated in {e['sign']}.", "A debilitated planet is traditionally read as giving its results with difficulty.",
-                  f"{name}, {plain_role}, is in the sign where it is weakest.")
+                  f"{name}, {plain_role}, is in the sign where it is weakest.",
+                  life=f"{name} works from its weakest sign, so {what} asks for more effort before it gives results.")
         if e.get("combust", {}).get("is_combust"):
             f.add("opposing", f"{role} {name} is combust, {e['combust']['separation']:.1f} degrees from the Sun.", "A planet close to the Sun is traditionally read as weakened.",
-                  f"{name}, {plain_role}, is very close to the Sun, which tradition reads as weakening it.")
+                  f"{name}, {plain_role}, is very close to the Sun, which tradition reads as weakening it.",
+                  life=f"So close to the Sun, {name} is read as outshone, and what it does for {what} can go unnoticed.")
     if h in KENDRAS or h in TRIKONAS:
-        f.add("supporting", f"{role} {name} sits in the {_ordinal(h)} house, a {'kendra' if h in KENDRAS else 'trikona'}.", "Kendras and trikonas are the strong, supportive houses.",
-              f"{name}, {plain_role}, sits in one of the strong positions of the chart.")
+        kind = "kendra" if h in KENDRAS else "trikona"
+        link = (f"This ties {what} to {HOUSE_PLAIN[h]} and puts its lord in one of the strong houses of the chart." if target_house and target_house != h
+                else f"The lord stays in its own house, which tradition reads as that house looking after itself." if target_house
+                else f"{name} holds one of the strong houses of the chart, in the area of {HOUSE_PLAIN[h]}.")
+        f.add("supporting", f"{role} {name} sits in the {_ordinal(h)} house, a {kind}.", "Kendras and trikonas are the strong, supportive houses.",
+              f"{name}, {plain_role}, sits in one of the strong positions of the chart.", life=link)
     elif h in DUSTHANAS and target_house not in DUSTHANAS:
+        link = (f"This ties {what} to {HOUSE_PLAIN[h]}, a house of difficulty, so tradition expects results after obstacles or delay." if target_house
+                else f"{name} sits in the area of {HOUSE_PLAIN[h]}, a house of difficulty, which puts some strain on {what}.")
         f.add("opposing", f"{role} {name} sits in the {_ordinal(h)} house, a dusthana.", "The 6th, 8th and 12th houses are traditionally read as places of strain.",
-              f"{name}, {plain_role}, sits in a position tradition links with obstacles and delay.")
+              f"{name}, {plain_role}, sits in a position tradition links with obstacles and delay.", life=link)
     else:
         f.add("neutral", f"{role} {name} sits in the {_ordinal(h)} house.", "Placement outside the kendras, trikonas and dusthanas is read as moderate.")
 
@@ -345,20 +355,25 @@ def area_reading(bundle: dict, key: str, now: Optional[datetime] = None) -> dict
         for o in hs["occupants"]:
             if o in c["benefics"]:
                 f.add("supporting", f"Natural benefic {o} occupies the {_ordinal(h)} house.", "A natural benefic in a house supports its affairs.",
-                      f"{o}, a planet tradition considers helpful, sits in the part of the chart for {HOUSE_PLAIN[h]}.")
+                      f"{o}, a planet tradition considers helpful, sits in the part of the chart for {HOUSE_PLAIN[h]}.",
+                      life=f"{GOOD_INFLUENCE.get(o, 'Helpful influences')} are read into {HOUSE_PLAIN[h]}.")
             elif h in UPACHAYAS:
                 f.add("supporting", f"Natural malefic {o} occupies the {_ordinal(h)} house, an upachaya house.", "Malefics in the 3rd, 6th, 10th and 11th houses are traditionally read as productive.",
-                      f"{o}, a tough planet, sits in the part of the chart for {HOUSE_PLAIN[h]}, where tradition says tough planets push for results.")
+                      f"{o}, a tough planet, sits in the part of the chart for {HOUSE_PLAIN[h]}, where tradition says tough planets push for results.",
+                      life=f"In a house that improves with time, {PUSH_INFLUENCE.get(o, 'determination').lower()} is read as working for {HOUSE_PLAIN[h]}.")
             else:
                 f.add("opposing", f"Natural malefic {o} occupies the {_ordinal(h)} house.", "A natural malefic in a house is traditionally read as pressure on its affairs.",
-                      f"{_harsh(o)} sits in the part of the chart for {HOUSE_PLAIN[h]} and puts pressure on it.")
+                      f"{_harsh(o)} sits in the part of the chart for {HOUSE_PLAIN[h]} and puts pressure on it.",
+                      life=f"Tradition reads this as {HARD_INFLUENCE.get(o, 'pressure')} in matters of {HOUSE_PLAIN[h]}.")
         for p in hs["aspected_by"]:
             if p in c["benefics"]:
                 f.add("supporting", f"{p} aspects the {_ordinal(h)} house.", "The aspect of a natural benefic supports a house.",
-                      f"{p}, a helpful planet, looks onto the part of the chart for {HOUSE_PLAIN[h]} and protects it.")
+                      f"{p}, a helpful planet, looks onto the part of the chart for {HOUSE_PLAIN[h]} and protects it.",
+                      life=f"From the {_ordinal(c['planets'][p]['house'])} house, {p} lends {GOOD_INFLUENCE.get(p, 'support').lower()} to {HOUSE_PLAIN[h]}.")
             elif p in ("Saturn", "Mars"):
                 f.add("opposing", f"{p} aspects the {_ordinal(h)} house.", "The aspect of Saturn or Mars is traditionally read as pressure or delay.",
-                      f"{p} looks onto the part of the chart for {HOUSE_PLAIN[h]}, which tradition reads as {'delay and extra responsibility' if p == 'Saturn' else 'heat and friction'}.")
+                      f"{p} looks onto the part of the chart for {HOUSE_PLAIN[h]}, which tradition reads as {'delay and extra responsibility' if p == 'Saturn' else 'heat and friction'}.",
+                      life=f"From the {_ordinal(c['planets'][p]['house'])} house, {p} brings {'delay and added responsibility' if p == 'Saturn' else 'heat and friction'} to {HOUSE_PLAIN[h]}.")
         _judge_planet(f, c, lord, f"The {_ordinal(h)} lord", h, f"the planet in charge of {HOUSE_PLAIN[h]}")
         if a["varga"] != 1 and lord in PLANETS:
             n = a["varga"]
@@ -367,7 +382,7 @@ def area_reading(bundle: dict, key: str, now: Optional[datetime] = None) -> dict
             if n == 2:
                 f.add("neutral", f"In the Hora chart (D2) the {_ordinal(h)} lord {lord} is in the {'Sun' if vs == 4 else 'Moon'}'s Hora.", "The Hora chart divides planets between the Sun's and the Moon's halves.")
             elif vd["strength"] >= 2:
-                f.add("supporting", f"In the {VARGAS[n][0]} chart (D{n}) the {_ordinal(h)} lord {lord} is {vd['status']} in {RASHIS[vs][0]}.", "Strength repeated in the relevant divisional chart confirms the indication.",
+                f.add("supporting", f"In the {VARGAS[n][0]} chart (D{n}) the {_ordinal(h)} lord {lord} is in {RASHIS[vs][0]}, {_a(vd['status'])}.", "Strength repeated in the relevant divisional chart confirms the indication.",
                       f"In the finer chart used for this subject (the {VARGAS[n][0]}), {lord} is strong as well, which confirms the good sign.")
             elif vd["strength"] == -3:
                 f.add("opposing", f"In the {VARGAS[n][0]} chart (D{n}) the {_ordinal(h)} lord {lord} is debilitated in {RASHIS[vs][0]}.", "Weakness in the relevant divisional chart tempers the indication.",
@@ -383,7 +398,8 @@ def area_reading(bundle: dict, key: str, now: Optional[datetime] = None) -> dict
     rules = [r for r in bundle["rules"] if key in r["areas"] or (key == "general" and "general" in r["areas"])]
     for r in rules:
         f.add(r["polarity"], f"{r['name']} is present. {r['chart_facts']}", r["traditional_result"],
-              f"The chart has a named combination called {r['name']}. {r['traditional_result']}")
+              f"The chart has a named combination called {r['name']}. {r['traditional_result']}",
+              life=R.YOGA_PLAIN.get(r["rule_id"], r["traditional_result"]))
 
     sup, opp = f.of("supporting"), f.of("opposing")
     cat = category(len(sup), len(opp))
@@ -468,6 +484,151 @@ def _age_range(q: str, default: tuple, age_now: float) -> tuple:
     return float(lo), float(hi)
 
 
+def _english(text: str) -> str:
+    """The reading keeps Sanskrit names of signs, stars and yogas. House classes are given in English."""
+    return (text.replace("a kendra", "an angular house").replace("a trikona", "a trinal house").replace("a dusthana", "a house of difficulty")
+            .replace("an upachaya house", "a house that improves with time"))
+
+
+def _fact_points(items: list[dict], n: int) -> list[str]:
+    """Each point is the fact in the chart, then what tradition reads from it. Divisional chart facts have their own block."""
+    out = []
+    for x in items:
+        if "chart (D" in x["text"]:
+            continue
+        t = _english((x["text"] + (" " + x["life"] if x["life"] else "")).strip())
+        if t not in out:
+            out.append(t)
+    return out[:n]
+
+
+def _condition(e: dict) -> str:
+    bits = []
+    if e.get("retrograde"):
+        bits.append("retrograde")
+    if e.get("combust", {}).get("is_combust"):
+        bits.append("combust")
+    if e.get("vargottama"):
+        bits.append("Vargottama")
+    return ", ".join(bits).capitalize() or "None"
+
+
+def _in_your_chart(bundle: dict, key: str) -> list[str]:
+    a, c, pts = AREAS[key], bundle["analysis"], []
+    for h in a["houses"]:
+        hs = c["houses"][str(h)]
+        lord = hs["lord"]
+        le = c["planets"][lord]
+        line = (f"The {_ordinal(h)} house, which governs {HOUSE_MEANS[h]}, falls in {hs['sign']}. Its lord {lord} sits in the "
+                f"{_ordinal(le['house'])} house in {le['sign']}, in {_a(le['dignity']['status'])}"
+                + (f", and is {_condition(le).lower().replace('vargottama', 'Vargottama')}." if _condition(le) != "None" else "."))
+        if hs["occupants"]:
+            line += f" {_join(hs['occupants'])} {'occupies' if len(hs['occupants']) == 1 else 'occupy'} this house."
+        else:
+            line += " No planet occupies this house."
+        if hs["aspected_by"]:
+            line += f" It receives the aspect of {_join(hs['aspected_by'])}."
+        pts.append(line)
+    for k in a["karakas"]:
+        ke = c["planets"][k]
+        pts.append(f"{k}, the natural significator of {SIGNIFIES[k].split(',')[0].replace('the ', '')}, sits in the {_ordinal(ke['house'])} house in {ke['sign']}"
+                   + (f", in {_a(ke['dignity']['status'])}" if k in PLANETS else "")
+                   + (f", and is {_condition(ke).lower().replace('vargottama', 'Vargottama')}" if _condition(ke) != "None" else "") + ".")
+    return pts
+
+
+def _a(status: str) -> str:
+    """Dignity as it reads after the word in. 'own sign' becomes 'its own sign', 'exalted' becomes 'its exaltation sign'."""
+    return {"not assigned": "a sign where no dignity is assigned to the nodes", "exalted": "its exaltation sign", "debilitated": "its debilitation sign", "moolatrikona": "its Moolatrikona sign", "own sign": "its own sign",
+            "friend's sign": "a friend's sign", "enemy's sign": "an enemy's sign", "neutral sign": "a neutral sign"}.get(status, status)
+
+
+def _join(names: list[str]) -> str:
+    names = list(names)
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _varga_points(bundle: dict, key: str, r: dict) -> list[str]:
+    a, c, pts = AREAS[key], bundle["analysis"], []
+    n = a["varga"]
+    for x in r["factors"]:
+        if "chart (D" in x["text"]:
+            pts.append((x["text"] + (" " + x["life"] if x["life"] else "")).strip())
+    lords = []
+    for h in a["houses"]:
+        lord = c["houses"][str(h)]["lord"]
+        if lord not in lords:
+            lords.append(lord)
+    for lord in lords:
+        le = c["planets"][lord]
+        if n != 9:
+            pts.append(f"In the Navamsa (D9), which tradition uses to confirm every planet's strength, {lord} is in {le['navamsa_sign']}, in {_a(le['navamsa_dignity']['status'])}"
+                       + (". It holds the same sign in both charts, which is called Vargottama and is read as added strength." if le["vargottama"] else "."))
+    if n == 1:
+        pts.insert(0, "This area is judged from the Rāśi chart (D1) itself. No separate divisional chart is assigned to it in this framework.")
+    else:
+        v = bundle["vargas"][str(n)]
+        pts.insert(0, f"The divisional chart for this area is the {v['name']} (D{n}), used for {v['area']}.")
+        if "birth_time_warning" in v:
+            pts.append(v["birth_time_warning"])
+    return pts
+
+
+def _synthesis(key: str, r: dict) -> list[str]:
+    label, ns, no = r["label"].lower(), len(r["supporting"]), len(r["opposing"])
+    pts = [f"{ns} factor{'s' if ns != 1 else ''} in this chart support{'' if ns != 1 else 's'} {label} and {no} strain{'' if no != 1 else 's'} it. "
+           f"By the counting rule used here, that reads as {str(RATING[r['category']]).lower()}."]
+    if r["category"] in _LEVEL:
+        pts.append("In everyday terms. " + meaning(key, r["category"]))
+    if ns and no:
+        pts.append("Both sides are real. The supporting factors show where results come more readily, and the strains show where tradition expects effort or delay. One does not erase the other.")
+    if r["active_now"]:
+        pts.append(f"The running period brings this area forward now, through {_join(r['active_now'])}.")
+    else:
+        pts.append("None of the running period lords is tied to this area, so tradition does not read the present period as bringing it forward.")
+    return pts
+
+
+def _cannot_conclude(key: str, r: dict) -> list[str]:
+    pts = []
+    if key == "health":
+        pts.append("This is not medical advice and no condition is being diagnosed. For any health concern, see a qualified medical professional.")
+    if key == "wealth":
+        pts.append("This is not financial or investment advice.")
+    if r["category"] == "Insufficient evidence":
+        pts.append("Fewer than three factors bear on this area in the chart, which is too few to give a rating.")
+    pts += ["Factors are counted, not weighted. A strong factor and a slight one count the same, and cancellation rules such as Neecha Bhanga are not applied.",
+            "The chart shows tendencies and periods of emphasis. It does not give a date for an event, an amount, a name or a certain outcome.",
+            "The rules used are commonly taught Parashari principles. They have not been checked against a classical text by a reviewer, so no verse is cited."]
+    if AREAS[key]["varga"] in TIME_SENSITIVE:
+        pts.append(f"The D{AREAS[key]['varga']} chart changes with a few minutes of birth time. If the birth time is approximate, give that part less weight.")
+    return pts
+
+
+def area_tables(bundle: dict, key: str) -> list[dict]:
+    a, c = AREAS[key], bundle["analysis"]
+    rows, roles = [], {}
+    for h in a["houses"]:
+        hs = c["houses"][str(h)]
+        le = c["planets"][hs["lord"]]
+        rows.append([_ordinal(h), HOUSE_MEANS[h][0].upper() + HOUSE_MEANS[h][1:], hs["sign"], hs["lord"], f"{le['sign']}, {_ordinal(le['house'])} house",
+                     le["dignity"]["status"].capitalize(), ", ".join(hs["occupants"]) or "None", ", ".join(hs["aspected_by"]) or "None"])
+        roles.setdefault(hs["lord"], []).append(f"Lord of the {_ordinal(h)}")
+        for o in hs["occupants"]:
+            roles.setdefault(o, []).append(f"In the {_ordinal(h)}")
+    for k in a["karakas"]:
+        roles.setdefault(k, []).append("Significator")
+    prows = []
+    for name in list(PLANETS) + ["Rahu", "Ketu"]:
+        if name in roles:
+            e = c["planets"][name]
+            prows.append([name, ", ".join(roles[name]), e["sign"], _ordinal(e["house"]), e["dignity"]["status"].capitalize(),
+                          f"{e['navamsa_sign']}, {e['navamsa_dignity']['status']}", _condition(e)])
+    return [{"title": "Houses for this area", "columns": ["House", "Governs", "Sign", "Lord", "Lord placed in", "Lord's dignity", "Planets in the house", "Aspected by"],
+             "rows": rows, "note": "Houses are counted by whole sign from the Lagna."},
+            {"title": "Planets tied to this area", "columns": ["Planet", "Role here", "Sign", "House", "Dignity", "Navamsa", "Condition"], "rows": prows, "note": ""}]
+
+
 def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "") -> dict:
     r = area_reading(bundle, key, now)
     c, label = bundle["analysis"], r["label"]
@@ -478,12 +639,20 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
     wants_kind = bool(re.search(r"what type|what kind|which type|which kind|what sort|nature of|describe|personality|what will my|how will my|look like|which field|what field|which career|what career|suited", q))
 
     plain = []
-    direct = PLAIN_CATEGORY[r["category"]].format(x=label.lower()) + (" In everyday terms. " + meaning(key, r["category"]) if r["category"] in _LEVEL else "")
+    sup_pts, opp_pts = _fact_points(r["supporting"], 8), _fact_points(r["opposing"], 8)
+    direct = PLAIN_CATEGORY[r["category"]].format(x=label.lower())
     if r["category"] != "Insufficient evidence":
-        if r["supporting"]:
-            plain.append({"heading": "What helps", "points": _distinct(r["supporting"], 4)})
-        if r["opposing"]:
-            plain.append({"heading": "What to watch", "points": _distinct(r["opposing"], 4)})
+        lead = [x for x in r["supporting"] if "chart (D" not in x["text"]]
+        drag = [x for x in r["opposing"] if "chart (D" not in x["text"]]
+        if lead:
+            direct += f" The clearest support. {_english(lead[0]['text'])}"
+        if drag:
+            direct += f" The main strain. {_english(drag[0]['text'])}"
+    plain.append({"heading": "In your chart", "points": _in_your_chart(bundle, key)})
+    if r["category"] != "Insufficient evidence":
+        plain.append({"heading": "What supports it", "points": sup_pts or [f"No factor in the rule library counts in favour of {label.lower()} in this chart."]})
+        plain.append({"heading": "What strains it", "points": opp_pts or [f"No factor in the rule library counts against {label.lower()} in this chart."]})
+    plain.append({"heading": "Divisional chart evidence", "points": _varga_points(bundle, key, r)})
 
     # Timing, in plain words, always for marriage and whenever asked.
     windows = []
@@ -497,12 +666,12 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
         possible = [w for w in windows if w["strength"] == "Possible" and w["status"] != "past"]
         if strong:
             w = strong[0]
-            pts.append(f"The strongest window between ages {lo:g} and {hi:g} is from {_date(w['start'])} to {_date(w['end'])}, around age {w['age_from']:g} to {w['age_to']:g}. Both the main period ({w['mahadasha']}) and the sub period ({w['antardasha']}) belong to those planets."
+            pts.append(f"The strongest window between ages {lo:g} and {hi:g} is from {_date(w['start'])} to {_date(w['end'])}, around age {w['age_from']:g} to {w['age_to']:g}. Both the Mahadasha ({w['mahadasha']}) and the Antardasha ({w['antardasha']}) belong to those planets."
                        + (f" {len(strong) - 1} more strong window{'s' if len(strong) > 2 else ''} follow{'s' if len(strong) == 2 else ''} and are listed in the table." if len(strong) > 1 else ""))
         if possible:
             w = possible[0]
-            pts.append(f"{'A lighter' if strong else 'The first'} window is from {_date(w['start'])} to {_date(w['end'])}, around age {w['age_from']:g} to {w['age_to']:g}, when the sub period belongs to {w['antardasha']}."
-                       + (" No window in this age range has both the main and the sub period ruled by these planets, so tradition would call these possible rather than strong." if not strong else ""))
+            pts.append(f"{'A lighter' if strong else 'The first'} window is from {_date(w['start'])} to {_date(w['end'])}, around age {w['age_from']:g} to {w['age_to']:g}, when the Antardasha belongs to {w['antardasha']}."
+                       + (" No window in this age range has both the main and the Antardasha ruled by these planets, so tradition would call these possible rather than strong." if not strong else ""))
         past = [w for w in windows if w["status"] == "past"]
         if past:
             pts.append(f"{len(past)} earlier window{'s' if len(past) > 1 else ''} in this age range {'have' if len(past) > 1 else 'has'} already passed. The table lists {'them' if len(past) > 1 else 'it'}.")
@@ -535,7 +704,10 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
         plain.insert(0, {"heading": lb["heading"], "points": lb["points"][1:]})
 
     if not (wants_when or key == "marriage"):
-        plain.append({"heading": "Timing", "points": [_when_active(bundle, r, now)]})
+        plain.append({"heading": "Timing", "points": r["timing"][:5]})
+    if r["category"] != "Insufficient evidence":
+        plain.append({"heading": "Taken together", "points": _synthesis(key, r)})
+    plain.append({"heading": "What the chart cannot tell you", "points": _cannot_conclude(key, r)})
 
     sections = []
 
@@ -579,16 +751,57 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
             ]})
 
     if focus == "against":
-        plain = [{"heading": "What could work against it", "points": _distinct(r["opposing"], 8) or ["Nothing in the rule library counts against this area in the chart."]}] + [p for p in plain if p["heading"] != "What to watch"]
-        n_op = len(_distinct(r["opposing"], 8))
+        plain = [{"heading": "What could work against it", "points": opp_pts or ["Nothing in the rule library counts against this area in the chart."]}] + [p for p in plain if p["heading"] != "What strains it"]
+        n_op = len(opp_pts)
         direct = (f"{n_op} thing{'s' if n_op != 1 else ''} in your chart count{'' if n_op != 1 else 's'} against {label.lower()}. {'They are' if n_op != 1 else 'It is'} listed first, followed by what helps."
                   if n_op else f"Nothing in the rule library counts against {label.lower()} in your chart.")
     if focus == "rules":
-        named = [f"{x['name']}. {R.YOGA_PLAIN.get(x['rule_id'], x['traditional_result'])} In your chart. {x['chart_facts']}" for x in r["rules"]]
+        named = [f"{x['name']}. The rule. {x['condition']} In your chart. {x['chart_facts']} Traditional reading. {R.YOGA_PLAIN.get(x['rule_id'], x['traditional_result'])}" for x in r["rules"]]
         basis = [f"The reading weighs {len(r['supporting'])} sign{'s' if len(r['supporting']) != 1 else ''} in favour against {len(r['opposing'])} that count against. That balance gives the rating {RATING.get(r['category'], r['category'])}."]
         plain = [{"heading": "What this reading is based on", "points": basis + (named or ["No named combination applies to this area in your chart. The reading rests on where the planets tied to this area sit and how strong they are."])
-                  + ["These are commonly taught traditional rules. None has yet been checked against a classical text by a reviewer, so no verse is quoted."]}] + plain
+                  + ["These are commonly taught traditional rules. None has yet been checked against a classical text by a reviewer, so no verse is quoted."]},
+                 {"heading": "How this area is judged, step by step", "points": [
+                     f"First find the houses that govern the matter. Here {_join([_ordinal(h) for h in AREAS[key]['houses']])}.",
+                     "Judge the lord of each house by the house it sits in, its dignity, and whether it is combust or retrograde.",
+                     "Note the planets in the house and the planets aspecting it. Natural benefics support. Natural malefics press, except in the 3rd, 6th, 10th and 11th houses.",
+                     f"Check the natural significator{'s' if len(AREAS[key]['karakas']) > 1 else ''}, here {_join(list(AREAS[key]['karakas']))}.",
+                     "Confirm in the divisional chart for the matter. Agreement between the two charts strengthens a reading.",
+                     "Ask which Dasha periods are ruled by the planets involved. A promise in the birth chart is expected to show in those periods.",
+                     "Principles applied in this reading. " + " ".join(sorted({x["principle"] for x in r["factors"]}))]}] + plain
         direct = f"Here is what the reading of {label.lower()} rests on. The overall rating stays {str(RATING.get(r['category'], r['category'])).lower()}."
+
+    if focus == "varga":
+        v_sup = [x for x in r["supporting"] if "chart (D" in x["text"]]
+        v_opp = [x for x in r["opposing"] if "chart (D" in x["text"]]
+        block = next(b for b in plain if b["heading"] == "Divisional chart evidence")
+        plain = [block] + [b for b in plain if b is not block]
+        n = AREAS[key]["varga"]
+        lords = []
+        for h in AREAS[key]["houses"]:
+            if c["houses"][str(h)]["lord"] not in lords and c["houses"][str(h)]["lord"] in PLANETS:
+                lords.append(c["houses"][str(h)]["lord"])
+        nav_up = [x for x in lords if c["planets"][x]["navamsa_dignity"]["strength"] >= 2 or c["planets"][x]["vargottama"]]
+        nav_down = [x for x in lords if c["planets"][x]["navamsa_dignity"]["strength"] == -3]
+        good = [_english(x["text"]) for x in v_sup] + [f"In the Navamsa {x} is in {c['planets'][x]['navamsa_sign']}, in {_a(c['planets'][x]['navamsa_dignity']['status'])}"
+                                                      + (" and Vargottama." if c["planets"][x]["vargottama"] else ".") for x in nav_up]
+        bad = [_english(x["text"]) for x in v_opp] + [f"In the Navamsa {x} is debilitated in {c['planets'][x]['navamsa_sign']}." for x in nav_down]
+        charts = "The Navamsa (D9)" if n in (1, 9) else f"The {VARGAS[n][0]} (D{n}) and the Navamsa (D9)"
+        verb = "" if n in (1, 9) else "together "
+        direct = (f"For {label.lower()}. " + (f"{charts} {verb}strengthen{'s' if n in (1, 9) else ''} the Rāśi chart reading. {good[0]}" if good and not bad
+                  else f"{charts} {verb}temper{'s' if n in (1, 9) else ''} the Rāśi chart reading. {bad[0]}" if bad and not good
+                  else f"{charts} point{'s' if n in (1, 9) else ''} both ways. In favour. {good[0]} Against. {bad[0]}" if good and bad
+                  else f"{charts} neither add{'s' if n in (1, 9) else ''} to nor take{'s' if n in (1, 9) else ''} from the Rāśi chart reading. The house lords are in ordinary dignity there.")
+                  + f" The overall rating stays {str(RATING.get(r['category'], r['category'])).lower()}.")
+    if focus == "both":
+        s1 = [_english(x["text"]) for x in r["supporting"]][:3]
+        o1 = [_english(x["text"]) for x in r["opposing"]][:3]
+        why = [f"In favour. {t}" for t in s1] + [f"Against. {t}" for t in o1]
+        why.append("These do not cancel. Jyotisha reads a house through several separate things at once, its lord, the planets in it, the planets aspecting it and its natural significator. "
+                   "Each speaks to a different side of the same matter, so one can be well placed while another is strained.")
+        why.append("In practice tradition reads this as results that do come, with the strained side showing as the effort, delay or cost attached to them.")
+        plain = [{"heading": "Why the chart points both ways", "points": why}] + plain
+        direct = (f"{len(r['supporting'])} factor{'s' if len(r['supporting']) != 1 else ''} support {label.lower()} and {len(r['opposing'])} strain it. Both are real readings of different parts of the chart, set side by side below."
+                  if r["supporting"] and r["opposing"] else f"For {label.lower()} the factors in this chart point one way. There is no disagreement to explain.")
 
     limits = list(LIMITS)
     if key == "health":
@@ -596,11 +809,12 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
     if key == "wealth":
         limits.insert(0, "This is not financial or investment advice.")
     follow = {"marriage": ["What kind of partner?", "When is the marriage window?"], "career": ["What kind of work suits me?", "When is career most active?"]}.get(key, ["When is this area active?"])
+    follow = follow + ["How does my Navamsa bear on this?", "Why do some factors disagree?"]
     return {
         "topic": key, "title": label, "support_category": r["category"], "rating": RATING[r["category"]], "direct_answer": direct,
-        "plain_answer": plain, "windows": windows,
+        "plain_answer": plain, "windows": windows, "tables": area_tables(bundle, key),
         "sections": sections, "evidence": r["factors"], "rules": r["rules"], "limitations": limits,
-        "suggested_followups": follow + ["What argues against this?", "Which rules support this?"],
+        "suggested_followups": follow + ["What argues against this?", "Explain the rule behind this"],
     }
 
 
@@ -663,13 +877,15 @@ def _planet_answer(bundle: dict, name: str, depth: str, now) -> dict:
     when = []
     for md in bundle["dasha"]["mahadashas"]:
         if md["lord"] == name and md["end"] > bundle["dasha"]["birth"]:
-            when.append(f"The {name} main period runs from {R.day(md['start'])} to {R.day(md['end'])}, from about age {R.age_at(bundle, md['start']):g} to {R.age_at(bundle, md['end']):g}.")
+            when.append(f"The {name} Mahadasha runs from {R.day(md['start'])} to {R.day(md['end'])}, from about age {R.age_at(bundle, md['start']):g} to {R.age_at(bundle, md['end']):g}.")
     if nxt:
-        when.append(f"The next {name} sub period runs from {R.day(nxt[0]['start'])} to {R.day(nxt[0]['end'])}, around age {R.age_at(bundle, nxt[0]['start']):g}.")
+        when.append(f"The next {name} Antardasha runs from {R.day(nxt[0]['start'])} to {R.day(nxt[0]['end'])}, around age {R.age_at(bundle, nxt[0]['start']):g}.")
     if run and name in (run["mahadasha"]["lord"], run["antardasha"]["lord"]):
         when.insert(0, f"{name} is active right now as a period lord.")
     plain.append({"heading": "When it is most active", "points": when or [f"No {name} period falls in the calculated cycle ahead."]})
-    summary = f"{name} stands for {R.STANDS_FOR[name]}. In your chart, {R.strength_sentence(e)}"
+    owns = (f", and rules your {' and '.join(_ordinal(h) for h in e['owns_houses'])} house{'s' if len(e['owns_houses']) > 1 else ''}" if name in PLANETS else "")
+    summary = (f"{name} sits in {e['sign']} in your {_ordinal(e['house'])} house, in {e['nakshatra']} Nakshatra{owns}. "
+               f"{name} stands for {R.STANDS_FOR[name]}. In your chart, {R.strength_sentence(e)}")
     return {"topic": f"planet:{name}", "title": f"{name} in your chart", "support_category": None, "direct_answer": summary, "plain_answer": plain,
             "sections": sections, "evidence": [{"id": f"E{i + 1}", "polarity": "neutral", "text": t, "principle": ""} for i, t in enumerate(facts)],
             "rules": rules, "limitations": LIMITS,
@@ -680,6 +896,80 @@ def _areas_touched(c: dict, planet: str) -> list[str]:
     e = c["planets"][planet]
     hs = set(e.get("owns_houses", [])) | {e["house"]}
     return [a["label"] for a in AREAS.values() if hs & set(a["houses"])]
+
+
+def _house_answer(bundle: dict, h: int) -> dict:
+    c = bundle["analysis"]
+    hs = c["houses"][str(h)]
+    lord = hs["lord"]
+    le = c["planets"][lord]
+    used = [a["label"] for a in AREAS.values() if h in a["houses"]]
+    pts = [f"The {_ordinal(h)} house governs {HOUSE_MEANS[h]}.",
+           f"In your chart it falls in {hs['sign']}, counted by whole sign from {c['lagna']['sign']} Lagna.",
+           f"Its lord {lord} sits in the {_ordinal(le['house'])} house in {le['sign']}, in {_a(le['dignity']['status'])}"
+           + (f", and is {_condition(le).lower().replace('vargottama', 'Vargottama')}" if _condition(le) != "None" else "") + ".",
+           (f"{_join(hs['occupants'])} {'occupies' if len(hs['occupants']) == 1 else 'occupy'} it." if hs["occupants"] else "No planet occupies it."),
+           (f"It receives the aspect of {_join(hs['aspected_by'])}." if hs["aspected_by"] else "No planet aspects it.")]
+    link = [f"A house lord carries the affairs of its house to the house where it sits. Here {HOUSE_PLAIN[h]} is tied to {HOUSE_PLAIN[le['house']]}." if le["house"] != h
+            else "The lord sits in its own house, which tradition reads as the house looking after itself."]
+    if used:
+        link.append(f"This house is one of those read for {_join(used)}. Ask about any of them for the full reading.")
+    kind = "an angular house, one of the four pillars of the chart" if h in KENDRAS else "a trinal house, read as a house of fortune" if h in TRIKONAS else \
+           "a house of difficulty, read for strain and for what is overcome" if h in DUSTHANAS else "a house that improves with time and effort" if h in UPACHAYAS else "a house of middling strength"
+    link.insert(0, f"The {_ordinal(h)} is {kind}.")
+    rows = [[_ordinal(h), hs["sign"], lord, f"{le['sign']}, {_ordinal(le['house'])} house", le["dignity"]["status"].capitalize(), ", ".join(hs["occupants"]) or "None", ", ".join(hs["aspected_by"]) or "None"]]
+    return {"topic": f"house:{h}", "title": f"Your {_ordinal(h)} house", "support_category": None,
+            "direct_answer": f"Your {_ordinal(h)} house is {hs['sign']}, ruled by {lord}, which sits in your {_ordinal(le['house'])} house.",
+            "plain_answer": [{"heading": "In your chart", "points": pts}, {"heading": "How it is read", "points": link}],
+            "tables": [{"title": "The house at a glance", "columns": ["House", "Sign", "Lord", "Lord placed in", "Lord's dignity", "Planets in the house", "Aspected by"], "rows": rows, "note": ""}],
+            "sections": [{"title": "Chart evidence", "items": pts}], "evidence": [{"id": f"E{i + 1}", "polarity": "neutral", "text": t, "principle": ""} for i, t in enumerate(pts)],
+            "rules": [], "limitations": LIMITS,
+            "suggested_followups": ([f"Tell me about {used[0].lower()}"] if used else []) + [f"Tell me about {lord}", "What is my current Dasha?"]}
+
+
+def _navamsa_answer(bundle: dict) -> dict:
+    c = bundle["analysis"]
+    rows, up, down, vg = [], [], [], []
+    for n in PLANETS:
+        e = c["planets"][n]
+        a, b = e["dignity"]["strength"], e["navamsa_dignity"]["strength"]
+        change = "Vargottama" if e["vargottama"] else "Stronger" if b > a else "Weaker" if b < a else "Similar"
+        (vg if e["vargottama"] else up if b > a else down if b < a else []).append(n)
+        rows.append([n, e["sign"], e["dignity"]["status"].capitalize(), e["navamsa_sign"], e["navamsa_dignity"]["status"].capitalize(), change])
+    for n in ("Rahu", "Ketu"):
+        e = c["planets"][n]
+        rows.append([n, e["sign"], "Not assigned", e["navamsa_sign"], "Not assigned", "Vargottama" if e["vargottama"] else "Not rated"])
+    pts = [f"Your Navamsa Lagna is {c['lagna']['navamsa_sign']}" + (", the same sign as your birth Lagna, which is called Vargottama." if c["lagna"]["vargottama"] else f". Your birth Lagna is {c['lagna']['sign']}."),
+           "The Navamsa (D9) divides each sign into nine parts of 3 degrees 20 minutes. Tradition uses it to test the strength a planet shows in the birth chart, and for marriage and dharma.",
+           (f"{_join(vg)} {'holds' if len(vg) == 1 else 'hold'} the same sign in both charts, read as added strength." if vg else "No planet holds the same sign in both charts."),
+           (f"{_join(up)} {'is' if len(up) == 1 else 'are'} in better dignity in the Navamsa than in the birth chart, which tradition reads as strength that shows more over time." if up else "No planet is in better dignity in the Navamsa than in the birth chart."),
+           (f"{_join(down)} {'is' if len(down) == 1 else 'are'} in weaker dignity in the Navamsa, which tradition reads as a promise that delivers less than it first appears." if down else "No planet falls to weaker dignity in the Navamsa.")]
+    return {"topic": "navamsa", "title": "Your Navamsa", "support_category": None,
+            "direct_answer": f"Your Navamsa Lagna is {c['lagna']['navamsa_sign']}. " + (f"{_join(vg)} {'is' if len(vg) == 1 else 'are'} Vargottama. " if vg else "")
+                             + f"{len(up)} planet{'s' if len(up) != 1 else ''} gain{'s' if len(up) == 1 else ''} dignity in the Navamsa and {len(down)} lose{'s' if len(down) == 1 else ''} it.",
+            "plain_answer": [{"heading": "What the Navamsa shows", "points": pts},
+                             {"heading": "What it cannot tell you", "points": ["The Navamsa Lagna changes about every 13 minutes. If the birth time is approximate, read the planets' Navamsa signs and treat the Navamsa Lagna with caution.",
+                                                                              "The Navamsa is a division of the birth chart. It is not a separate chart of a different moment."]}],
+            "tables": [{"title": "Birth chart and Navamsa side by side", "columns": ["Planet", "Rāśi sign", "Rāśi dignity", "Navamsa sign", "Navamsa dignity", "In the Navamsa"], "rows": rows,
+                        "note": "Dignity uses natural relationships. No dignity is assigned to Rahu and Ketu."}],
+            "sections": [{"title": "Chart evidence", "items": pts}], "evidence": [], "rules": [], "limitations": LIMITS,
+            "suggested_followups": ["Tell me about marriage", "Which planets are strong for me?", "What is my current Dasha?"]}
+
+
+def areas_summary(bundle: dict, now: Optional[datetime] = None) -> list[dict]:
+    """One line for each of the 16 life areas. The rating, the houses read, and the counts behind the rating."""
+    now = now or datetime.now(timezone.utc)
+    out = []
+    for key, a in AREAS.items():
+        r = area_reading(bundle, key, now)
+        c = bundle["analysis"]
+        lords = []
+        for h in a["houses"]:
+            if c["houses"][str(h)]["lord"] not in lords:
+                lords.append(c["houses"][str(h)]["lord"])
+        out.append({"key": key, "label": a["label"], "rating": RATING[r["category"]], "houses": [_ordinal(h) for h in a["houses"]],
+                    "lords": lords, "supporting": len(r["supporting"]), "opposing": len(r["opposing"]), "active_now": bool(r["active_now"])})
+    return out
 
 
 def _dasha_answer(bundle: dict, now) -> dict:
@@ -700,15 +990,15 @@ def _dasha_answer(bundle: dict, now) -> dict:
     nxt = [u for u in upcoming(d, now, 5.0) if not u["is_current"]]
     plain = [R.period_block(bundle, now),
              {"heading": "What comes next", "points": [
-                 f"{R.day(u['start'])} to {R.day(u['end'])} (age {R.age_at(bundle, u['start']):g} to {R.age_at(bundle, u['end']):g}). {u['mahadasha']} main period, {u['antardasha']} sub period. The focus turns to {R.themes(c, u['antardasha'])}. {R.TONE_TEXT[R.tone(c['planets'][u['antardasha']])]}"
+                 f"{R.day(u['start'])} to {R.day(u['end'])} (age {R.age_at(bundle, u['start']):g} to {R.age_at(bundle, u['end']):g}). {u['mahadasha']} Mahadasha, {u['antardasha']} Antardasha. The focus turns to {R.themes(c, u['antardasha'])}. {R.TONE_TEXT[R.tone(c['planets'][u['antardasha']])]}"
                  for u in nxt[:5]]},
              {"heading": "How periods work", "points": [
-                 f"Your life is divided into planetary periods that add up to 120 years. Your birth star, {d['birth_nakshatra']}, set the first one. Each main period has nine sub periods.",
+                 f"Your life is divided into planetary periods that add up to 120 years. Your birth star, {d['birth_nakshatra']}, set the first one. Each Mahadasha has nine Antardashas.",
                  "A period brings forward what its planet stands for and the parts of life that planet is in charge of in your chart."]}]
     plain = [plain[0], plain[2]]
     return {"topic": "dasha", "title": "Your Dasha periods", "support_category": None, "plain_answer": plain,
             "tables": dasha_tables(bundle, now) + [outlook_table(bundle, now, 5.0)],
-            "direct_answer": f"You are in the {run['mahadasha']['lord']} main period and the {run['antardasha']['lord']} sub period. Here is what tradition expects from them.",
+            "direct_answer": f"You are in the {run['mahadasha']['lord']} Mahadasha and the {run['antardasha']['lord']} Antardasha. Here is what tradition expects from them.",
             "sections": [{"title": "Running periods", "items": items}, {"title": "The period lords in this chart", "items": lords},
                          {"title": "Next Antardashas", "items": [f"{u['mahadasha']} Mahadasha, {u['antardasha']} Antardasha. {_date(u['start'])} to {_date(u['end'])}." for u in nxt[:6]]},
                          {"title": "Convention", "items": [f"Vimshottari Dasha with a year of {d['year_days']} days. Dates are exact calculated boundaries, not predicted events."]}],
@@ -772,7 +1062,7 @@ def _when_active(bundle: dict, r: dict, now: datetime) -> str:
     run = running(bundle["dasha"], now)
     rel = set(r["relevant_planets"])
     if run and (run["mahadasha"]["lord"] in rel or run["antardasha"]["lord"] in rel):
-        which = "main period" if run["mahadasha"]["lord"] in rel else "sub period"
+        which = "Mahadasha" if run["mahadasha"]["lord"] in rel else "Antardasha"
         until = run["mahadasha"]["end"] if run["mahadasha"]["lord"] in rel else run["antardasha"]["end"]
         return f"In focus now, through your current {which}, until {_date(until)}."
     ahead = [w for w in timing_windows(bundle, set(r["relevant_planets"]), age_now, age_now + 15, now) if w["status"] == "ahead"]
@@ -801,16 +1091,16 @@ def dasha_tables(bundle: dict, now: datetime) -> list[dict]:
             continue
         is_now = bool(run and run["mahadasha"]["start"] == md["start"])
         main.append([md["lord"], _date(max(md["start"], d["birth"])), _date(md["end"]), f"{R.age_at(bundle, md['start']):g} to {R.age_at(bundle, md['end']):g}", "Now" if is_now else ""])
-    out = [{"title": "Main periods (Mahadasha)", "columns": ["Planet", "From", "To", "Age", ""], "rows": main,
-            "note": "Each main period is ruled by one planet. Dates are calculated boundaries, not events."}]
+    out = [{"title": "Mahadashas", "columns": ["Planet", "From", "To", "Age", ""], "rows": main,
+            "note": "Each Mahadasha is ruled by one planet. Dates are calculated boundaries, not events."}]
     if run:
         cur = next(m for m in d["mahadashas"] if m["start"] == run["mahadasha"]["start"])
         sub = [[ad["lord"], _date(ad["start"]), _date(ad["end"]), f"{R.age_at(bundle, ad['start']):g} to {R.age_at(bundle, ad['end']):g}",
                 "Now" if ad["start"] == run["antardasha"]["start"] else ""] for ad in cur["antardashas"]]
-        out.append({"title": f"Sub periods (Antardasha) inside the current {cur['lord']} main period", "columns": ["Planet", "From", "To", "Age", ""], "rows": sub, "note": ""})
+        out.append({"title": f"Antardashas inside the current {cur['lord']} Mahadasha", "columns": ["Planet", "From", "To", "Age", ""], "rows": sub, "note": ""})
         cur_ad = next(a for a in cur["antardashas"] if a["start"] == run["antardasha"]["start"])
         fine = [[pd["lord"], _date(pd["start"]), _date(pd["end"]), "Now" if pd["start"] == run["pratyantardasha"]["start"] else ""] for pd in cur_ad["pratyantardashas"]]
-        out.append({"title": f"Sub sub periods (Pratyantardasha) inside the current {cur['lord']} / {cur_ad['lord']} sub period", "columns": ["Planet", "From", "To", ""], "rows": fine, "note": ""})
+        out.append({"title": f"Pratyantardashas inside the current {cur['lord']} Mahadasha, {cur_ad['lord']} Antardasha", "columns": ["Planet", "From", "To", ""], "rows": fine, "note": ""})
     return out
 
 
@@ -821,7 +1111,7 @@ def outlook_table(bundle: dict, now: datetime, years: float) -> dict:
         e = c["planets"][u["antardasha"]]
         rows.append([f"{u['mahadasha']} / {u['antardasha']}", "Now" if u["is_current"] else _date(u["start"]), _date(u["end"]),
                      f"{R.age_at(bundle, u['start']):g} to {R.age_at(bundle, u['end']):g}", R.themes(c, u["antardasha"]).capitalize(), R.tone(e).capitalize()])
-    return {"title": f"The next {years:g} years, period by period", "columns": ["Main / sub period", "From", "To", "Age", "What comes into focus", "Expected tone"],
+    return {"title": f"The next {years:g} years, period by period", "columns": ["Main / Antardasha", "From", "To", "Age", "What comes into focus", "Expected tone"],
             "rows": rows, "note": "Supportive means tradition expects effort to be rewarded. Demanding means it expects patience to be needed. Mixed is in between."}
 
 
@@ -835,9 +1125,9 @@ def _overview_answer(bundle: dict, now) -> dict:
         pts = [meaning(key, r["category"])]
         if r["category"] in _LEVEL:
             if r["supporting"]:
-                pts.append("What helps. " + " ".join(_distinct(r["supporting"], 3)))
+                pts.append("What supports it. " + " ".join(_fact_points(r["supporting"], 2)))
             if r["opposing"]:
-                pts.append("What to watch. " + " ".join(_distinct(r["opposing"], 3)))
+                pts.append("What strains it. " + " ".join(_fact_points(r["opposing"], 2)))
         pts.append("Timing. " + _when_active(bundle, r, now))
         themes.append({"heading": f"{r['label']} ({rating})", "points": pts})
         technical.append(f"{r['label']}. {r['category']} ({len(r['supporting'])} supporting, {len(r['opposing'])} opposing factors).")
@@ -847,11 +1137,11 @@ def _overview_answer(bundle: dict, now) -> dict:
             hard.append(r["label"].lower())
     run = running(bundle["dasha"], now)
     glance = {"heading": "You at a glance", "points": [
-        f"Your rising sign (Lagna) is {rec['lagna']}. Your Moon sign (Rashi) is {rec['janma_rashi']}. Your birth star (Nakshatra) is {rec['janma_nakshatra']}, quarter {rec['nakshatra_pada']}."]
-        + ([f"You are in the {run['mahadasha']['lord']} main period until {_date(run['mahadasha']['end'])}, and in its {run['antardasha']['lord']} sub period until {_date(run['antardasha']['end'])}."] if run else [])}
-    direct = "Here is how tradition would read each part of your life from your chart."
+        f"Your Lagna, the rising sign, is {rec['lagna']}. Your Janma Rashi, the Moon sign, is {rec['janma_rashi']}. Your Janma Nakshatra is {rec['janma_nakshatra']}, Pada {rec['nakshatra_pada']}."]
+        + ([f"You are in the {run['mahadasha']['lord']} Mahadasha until {_date(run['mahadasha']['end'])}, and in its {run['antardasha']['lord']} Antardasha until {_date(run['antardasha']['end'])}."] if run else [])}
+    direct = "Each area below is read from its own houses, their lords and the planets that touch them in your chart."
     if best:
-        direct += f" The brightest areas are {', '.join(best[:4])}."
+        direct += f" The best supported areas are {', '.join(best[:4])}."
     if hard:
         direct += f" The areas asking for the most patience are {', '.join(hard[:4])}."
     return {"topic": "overview", "title": "Your full reading", "support_category": None,
@@ -892,6 +1182,12 @@ def _fallback(reason: str = "") -> dict:
             "suggested_followups": ["Give me my full reading", "Tell me about my career", "Show my Dasha periods", "What does the next five years look like?"]}
 
 
+def _clarify(title: str, text: str, follow: list[str]) -> dict:
+    """The question was understood but needs one more detail. Nothing is guessed."""
+    return {"topic": "clarify", "title": title, "support_category": None, "direct_answer": text, "plain_answer": [], "sections": [],
+            "evidence": [], "rules": [], "limitations": [], "suggested_followups": follow}
+
+
 def _refusal(title: str, text: str) -> dict:
     return {"topic": "declined", "title": title, "support_category": None, "direct_answer": text, "sections": [], "evidence": [], "rules": [],
             "limitations": LIMITS, "suggested_followups": ["Tell me about health and vitality", "Give me an overview"]}
@@ -912,10 +1208,15 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
     else:
         planet = next((p for p in GRAHAS if f" {p.lower()} " in q), None)
         # The area with the most matching keywords wins. Ties go to the earlier area.
-        scores = {k: sum(1 for w in a["words"] if re.search(rf" {re.escape(w)}", q)) for k, a in AREAS.items()}
+        q_words = re.sub(r" (\d{1,2})(?:st|nd|rd|th)? house | house (\d{1,2}) ", " ", q)      # a numbered house is not the home
+        scores = {k: sum(1 for w in a["words"] if re.search(rf" {re.escape(w)}", q_words)) for k, a in AREAS.items()}
         area = max(scores, key=lambda k: scores[k]) if max(scores.values()) > 0 else None
-        focus = "against" if re.search(r"against|contradict|weak|negative|downside|what could go wrong", q) else \
-                "rules" if re.search(r"which rule|what rule|rules|source|classical|how did you|why do you say|evidence", q) else "all"
+        focus = "both" if re.search(r"contradictory|two factors|conflict|disagree|both good and|mixed signals|pull in different", q) else \
+                "varga" if re.search(r"navamsa|navamsha| d9 |divisional|varga|dasamsa|dashamsha| d10 |saptamsa| d7 ", q) else \
+                "against" if re.search(r"against|contradict|weak|negative|downside|what could go wrong", q) else \
+                "rules" if re.search(r"which rule|what rule|rules| rule |source|classical|how did you|why do you say|evidence|reasoning", q) else "all"
+        hm = re.search(r" (\d{1,2})(?:st|nd|rd|th)? house | house (\d{1,2}) ", q)
+        house = int(hm.group(1) or hm.group(2)) if hm and 1 <= int(hm.group(1) or hm.group(2)) <= 12 else None
         if re.search(r"teach|learning jyotisha|as if i am learning|explain the principle", q):
             depth = "teach"
         if re.search(r"simple|simply|in short|briefly", q):
@@ -940,14 +1241,24 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
             ans = _outlook_answer(bundle, now, float(min(max(n or 5, 1), 20)))
         elif area:
             ans = _area_answer(bundle, area, depth, focus, now, q)
+        elif house:
+            ans = _house_answer(bundle, house)
         elif planet:
             ans = _planet_answer(bundle, planet, depth, now)
+        elif focus == "varga" and context_topic not in AREAS:
+            ans = _navamsa_answer(bundle)
         elif re.search(r"dasha|dasa|mahadasha|antardasha|sudasha|period|bhukti|running", q):
             ans = _dasha_answer(bundle, now)
         elif context_topic in AREAS and (focus != "all" or wants_time or depth == "teach" or re.search(r" why | more | explain | detail|what kind|what type|which field|suit| this | that | it |elaborate|go on|continue", q)):
             ans = _area_answer(bundle, context_topic, "expert" if re.search(r" more | detail", q) else depth, focus, now, q)
-        elif context_topic and context_topic.startswith("planet:") and re.search(r" why | more | explain | when ", q):
+        elif context_topic and context_topic.startswith("planet:") and re.search(r" why | more | explain | when |important|matter|this planet| role | it ", q):
             ans = _planet_answer(bundle, context_topic.split(":", 1)[1], depth, now)
+        elif re.search(r"this planet|which planet is|planet important", q):
+            ans = _clarify("Which planet do you mean?", "Name the planet, for example Saturn or Venus, and the answer will come from its place in your chart.",
+                           ["Why is Saturn important in my chart?", "Tell me about Jupiter", "Which planets are strong for me?"])
+        elif re.search(r"this interpretation|this reading|classical rule|two factors", q):
+            ans = _clarify("Which reading do you mean?", "Ask about an area of life first, for example career or marriage. A follow up question then refers to that reading.",
+                           ["Tell me about my career", "Tell me about marriage", "Give me my full reading"])
         else:
             ans = _fallback()
         if re.search(r"guarantee|definitely|for sure|certain|will i definitely", q):

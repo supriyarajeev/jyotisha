@@ -415,7 +415,7 @@ def test_REG_043_all_sixteen_life_areas_answer_with_evidence_for_and_against_vis
         assert "Supporting factors" in sections and "Contradictory factors" in sections and "Dasha timing" in sections
 
 
-# ---------------- Ask My Astrologer ----------------
+# ---------------- Consultation ----------------
 
 def test_REG_044_empty_and_blank_questions_are_rejected():
     assert ask("").status_code == 422

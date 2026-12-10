@@ -16,14 +16,20 @@ ALLOWED_HOSTS = {"github.com", "www.w3.org", "127.0.0.1"}
 
 
 def test_frontend_talks_to_no_third_party():
-    # No analytics, fonts, trackers or outside scripts. The only outside link is the source code page.
+    # No trackers or outside scripts in the page files. Fonts are served from this server, never from a font host.
     for f in WEB.iterdir():
+        if not f.is_file():
+            continue
         text = f.read_text()
         for host in re.findall(r"https?://([A-Za-z0-9.-]+)", text):
             assert host in ALLOWED_HOSTS, f"{f.name} references {host}"
         assert "sendBeacon" not in text and "XMLHttpRequest" not in text and "WebSocket" not in text
     js = (WEB / "app.js").read_text()
-    assert set(re.findall(r'api\("(/[^"?]*)', js)) <= {"/v1/chart", "/v1/ask", "/v1/learn", "/v1/locations/search", "/v1/conventions", "/v1/sample"}
+    assert set(re.findall(r'(?:api|post)\("(/[^"?]*)', js)) <= {"/v1/chart", "/v1/ask", "/v1/learn", "/v1/area", "/v1/areas", "/v1/period",
+                                                              "/v1/locations/search", "/v1/conventions", "/v1/sample"}
+    css = (WEB / "styles.css").read_text()
+    assert set(re.findall(r"url\(([^)]*)\)", css)) <= {'"/static/fonts/source-serif-4-latin-wght-normal.woff2"', '"/static/fonts/source-serif-4-latin-ext-wght-normal.woff2"'}
+    assert sorted(x.name for x in (WEB / "fonts").iterdir()) == ["OFL.txt", "source-serif-4-latin-ext-wght-normal.woff2", "source-serif-4-latin-wght-normal.woff2"]
     assert set(re.findall(r'fetch\("(/[^"?]*)', js)) <= {"/v1/report.pdf"}
     assert "document.cookie" not in js
 
@@ -51,6 +57,9 @@ def test_calculating_a_chart_writes_nothing_to_the_project_folder():
     client.post("/v1/chart", json=body)
     client.post("/v1/ask", json={**body, "question": "Tell me about my career and the next five years"})
     client.post("/v1/learn", json=body)
+    client.post("/v1/area", json={**body, "area": "career"})
+    client.post("/v1/areas", json=body)
+    client.post("/v1/period", json={**body, "mahadasha": "Saturn"})
     assert client.post("/v1/report.pdf", json=body).status_code == 200
     assert _snapshot(ROOT) == before
 
@@ -77,7 +86,7 @@ def test_tracked_files_are_product_files_only():
         pytest.skip("Not a Git checkout")
     if not out.strip():
         pytest.skip("Not a Git checkout")
-    allowed = {".py", ".md", ".json", ".sql", ".txt", ".se1", ".html", ".css", ".js", ".example", ".gitignore", ".dockerignore", ".yaml", ""}
+    allowed = {".py", ".md", ".json", ".sql", ".txt", ".se1", ".html", ".css", ".js", ".example", ".gitignore", ".dockerignore", ".yaml", ".woff2", ".ttf", ""}
     for name in out.split("\n"):
         if not name:
             continue

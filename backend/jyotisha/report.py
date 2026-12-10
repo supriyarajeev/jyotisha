@@ -1,158 +1,671 @@
-"""Kundli report as a PDF. Built in memory from the chart bundle. Nothing is written to disk."""
+"""Birth chart reports as PDF. Built in memory from the chart bundle. Nothing is written to disk.
+
+Three reports share one design.
+  essential       D1, D9, planetary positions, birth identity and the Vimshottari Dasha summary.
+  comprehensive   Everything above, every divisional chart the engine implements, and the sixteen life areas.
+  one chart       A single divisional chart with its purpose, placements and birth time limits.
+
+Every sign placement is read from the same bundle the application shows. Nothing is recalculated here.
+"""
 from __future__ import annotations
 
 from datetime import datetime
 from io import BytesIO
+from pathlib import Path
 
 from reportlab.graphics.shapes import Drawing, Line, Polygon, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import KeepTogether, ListFlowable, ListItem, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import (CondPageBreak, KeepTogether, ListFlowable, ListItem, PageBreak, Paragraph, SimpleDocTemplate,
+                                Spacer, Table, TableStyle)
+from reportlab.platypus.tableofcontents import TableOfContents
 
 from . import reading as R
-from .consult import _overview_answer
+from .analysis import dignity_in_sign
+from .consult import _a, _overview_answer
+from .vargas import VARGA_GUIDE, VARGAS, degrees_to_change
 from .zodiac import RASHIS
 
-INDIGO, GOLD, LINE, IVORY = colors.HexColor("#1f2a56"), colors.HexColor("#b08a4f"), colors.HexColor("#cfc6b2"), colors.HexColor("#f3e9d6")
-ABBR = {"Lagna": "Asc", "Sun": "Su", "Moon": "Mo", "Mars": "Ma", "Mercury": "Me", "Jupiter": "Ju", "Venus": "Ve", "Saturn": "Sa", "Rahu": "Ra", "Ketu": "Ke"}
-# South Indian fixed layout. sign number -> (row, column), top left is 1, 1.
+# The palette of the application. Midnight indigo, muted jade, antique gold, stone grey and a pale jade tint.
+INDIGO, GOLD, LINE, TINT = colors.HexColor("#19283D"), colors.HexColor("#B29A69"), colors.HexColor("#C5CFD3"), colors.HexColor("#E6EFEE")
+JADE, SLATE, STONE_SOFT = colors.HexColor("#326B68"), colors.HexColor("#5A6676"), colors.HexColor("#EEF2F3")
+
+# Source Serif 4, the typeface of the application, embedded so that Sanskrit diacritics print correctly.
+_FONTS = Path(__file__).parent / "fonts"
+SERIF, SERIF_BOLD = "SourceSerif4", "SourceSerif4-Semibold"
+for _name, _file in ((SERIF, "SourceSerif4-Regular.ttf"), (SERIF_BOLD, "SourceSerif4-Semibold.ttf")):
+    if _name not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont(_name, str(_FONTS / _file)))
+pdfmetrics.registerFontFamily(SERIF, normal=SERIF, bold=SERIF_BOLD, italic=SERIF, boldItalic=SERIF_BOLD)
+
+ABBR = {"Lagna": "Lg", "Sun": "Su", "Moon": "Mo", "Mars": "Ma", "Mercury": "Me", "Jupiter": "Ju", "Venus": "Ve", "Saturn": "Sa", "Rahu": "Ra", "Ketu": "Ke"}
+POINTS = ["Lagna", "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]
+SHORT = ["Mes", "Vrs", "Mit", "Kar", "Sim", "Kan", "Tul", "Vrc", "Dha", "Mak", "Kum", "Mee"]
+# Fixed sign layout. sign number -> (row, column), top left is 1, 1.
 CELLS = {12: (1, 1), 1: (1, 2), 2: (1, 3), 3: (1, 4), 4: (2, 4), 5: (3, 4), 6: (4, 4), 7: (4, 3), 8: (4, 2), 9: (4, 1), 10: (3, 1), 11: (2, 1)}
+KINDS = {"essential": "Essential birth chart", "comprehensive": "Comprehensive Jyotisha report"}
+MINUTES_PER_DEGREE = 4          # the Lagna crosses 360 degrees in a day, so about one degree every four minutes on average
+
+H1 = ParagraphStyle("h1", fontName=SERIF_BOLD, fontSize=26, leading=32, textColor=INDIGO, alignment=TA_CENTER, spaceAfter=2)
+KICKER = ParagraphStyle("kicker", fontName=SERIF_BOLD, fontSize=8, leading=11, textColor=JADE, alignment=TA_CENTER, spaceAfter=3)
+SUB = ParagraphStyle("sub", fontName=SERIF, fontSize=9.5, leading=13, textColor=SLATE, alignment=TA_CENTER, spaceAfter=12)
+H2 = ParagraphStyle("h2", fontName=SERIF_BOLD, fontSize=15, leading=19, textColor=INDIGO, spaceBefore=10, spaceAfter=6)
+H3 = ParagraphStyle("h3", fontName=SERIF_BOLD, fontSize=11.5, leading=15, textColor=INDIGO, spaceBefore=4, spaceAfter=1)
+LABEL = ParagraphStyle("label", fontName=SERIF_BOLD, fontSize=7.8, leading=11, textColor=JADE, spaceBefore=7, spaceAfter=3)
+BODY = ParagraphStyle("body", fontName=SERIF, fontSize=9.5, leading=13.5, textColor=INDIGO)
+TIGHT = ParagraphStyle("tight", parent=BODY, fontSize=8.8, leading=12, spaceAfter=2.5)
+SMALL = ParagraphStyle("small", parent=BODY, fontSize=8, leading=11, textColor=SLATE)
+CELL = ParagraphStyle("cell", parent=BODY, fontSize=8, leading=10.5)
+TOC1 = ParagraphStyle("toc1", fontName=SERIF_BOLD, fontSize=9.5, leading=15, textColor=INDIGO)
+TOC2 = ParagraphStyle("toc2", fontName=SERIF, fontSize=9, leading=13, textColor=INDIGO, leftIndent=12)
+
+
+def _upper(text: str) -> str:
+    return text.upper()
+
+
+def _table(rows, widths, header=True, size=8.5, pad=3):
+    t = Table(rows, colWidths=widths, repeatRows=1 if header else 0)
+    style = [("FONTNAME", (0, 0), (-1, -1), SERIF), ("FONTSIZE", (0, 0), (-1, -1), size), ("TEXTCOLOR", (0, 0), (-1, -1), INDIGO),
+             ("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+             ("TOPPADDING", (0, 0), (-1, -1), pad), ("BOTTOMPADDING", (0, 0), (-1, -1), pad)]
+    if header:
+        style += [("FONTNAME", (0, 0), (-1, 0), SERIF_BOLD), ("BACKGROUND", (0, 0), (-1, 0), STONE_SOFT), ("LINEBELOW", (0, 0), (-1, 0), 0.8, INDIGO)]
+    else:
+        style += [("TEXTCOLOR", (0, 0), (0, -1), SLATE)]
+    t.setStyle(TableStyle(style))
+    return t
+
+
+def _bullets(points):
+    return ListFlowable([ListItem(Paragraph(p, BODY), leftIndent=10) for p in points], bulletType="bullet", start="•", bulletFontName=SERIF,
+                        bulletFontSize=10, bulletColor=JADE, leftIndent=12)
+
+
+def _heading(text: str, level: int = 0, style: ParagraphStyle = H2) -> Paragraph:
+    """A heading that is also entered in the table of contents and the PDF outline."""
+    p = Paragraph(text, style)
+    p.toc = (level, text)
+    return p
 
 
 def _chart(bundle: dict, varga: str, title: str, size: float = 230) -> Drawing:
+    """One chart in the fixed sign layout. Signs never move. The Lagna box is tinted and carries a corner mark."""
     place = bundle["vargas"][varga]["placements"]
     retro = {n: g.get("retrograde") for n, g in bundle["record"]["grahas"].items()}
+    k = size / 230
     d = Drawing(size, size)
     cell = size / 4
     by_sign: dict[int, list[str]] = {}
-    for name, sign in place.items():
+    for name in POINTS:
         tag = ABBR[name] + ("(R)" if retro.get(name) and name not in ("Rahu", "Ketu") else "")
-        by_sign.setdefault(sign, []).append(tag)
+        by_sign.setdefault(place[name], []).append(tag)
     for sign, (row, col) in CELLS.items():
         x, y = (col - 1) * cell, size - row * cell
         is_lagna = place["Lagna"] == sign
-        d.add(Rect(x, y, cell, cell, strokeColor=LINE, strokeWidth=0.7, fillColor=IVORY if is_lagna else colors.white))
+        d.add(Rect(x, y, cell, cell, strokeColor=LINE, strokeWidth=0.7, fillColor=TINT if is_lagna else colors.white))
         if is_lagna:
-            d.add(Polygon([x + cell - 10, y + cell, x + cell, y + cell, x + cell, y + cell - 10], fillColor=GOLD, strokeColor=GOLD))
-        d.add(String(x + 3, y + cell - 9, RASHIS[sign - 1][0].upper(), fontName="Helvetica", fontSize=5.5, fillColor=colors.HexColor("#6b6f85")))
+            d.add(Polygon([x, y + cell, x + 11 * k, y + cell, x, y + cell - 11 * k], fillColor=JADE, strokeColor=JADE))
+        d.add(String(x + (13 if is_lagna else 3) * k, y + cell - 9 * k, RASHIS[sign - 1][0].upper(), fontName=SERIF, fontSize=5.6 * k, fillColor=JADE if is_lagna else SLATE))
+        if varga != "2":           # houses are not counted in the Hora
+            d.add(String(x + cell - 3 * k, y + cell - 9 * k, str((sign - place["Lagna"]) % 12 + 1), fontName=SERIF_BOLD, fontSize=6.5 * k, fillColor=JADE, textAnchor="end"))
         tags = by_sign.get(sign, [])
-        lines = [" ".join(tags[i:i + 3]) for i in range(0, len(tags), 3)]
+        room, lines = int(cell / (9 * k * 0.54)), []          # characters that fit on one line of a sign box
+        for tag in tags:
+            if lines and len(lines[-1]) + 1 + len(tag) <= room:
+                lines[-1] += " " + tag
+            else:
+                lines.append(tag)
+        fs = min(9 * k, (cell - 11 * k) / (max(len(lines), 1) * 1.2))        # a crowded sign shrinks its text and never spills
+        step = fs * 1.2
+        top = y + (cell - 9 * k) / 2 + (len(lines) - 1) * step / 2 - fs * 0.35
         for i, line in enumerate(lines):
-            d.add(String(x + cell / 2, y + cell / 2 + (len(lines) - 1) * 5 - i * 11 - 4, line, fontName="Helvetica-Bold", fontSize=9,
-                         fillColor=INDIGO, textAnchor="middle"))
-    d.add(Rect(cell, cell, 2 * cell, 2 * cell, strokeColor=LINE, strokeWidth=0.7, fillColor=colors.HexColor("#faf6ee")))
-    d.add(String(size / 2, size / 2 + 4, title, fontName="Times-Bold", fontSize=13, fillColor=INDIGO, textAnchor="middle"))
-    d.add(String(size / 2, size / 2 - 10, "South Indian style", fontName="Helvetica", fontSize=7, fillColor=colors.HexColor("#6b6f85"), textAnchor="middle"))
-    d.add(Rect(0, 0, size, size, strokeColor=INDIGO, strokeWidth=1.4, fillColor=None))
+            d.add(String(x + cell / 2, top - i * step, line, fontName=SERIF_BOLD, fontSize=fs, fillColor=INDIGO, textAnchor="middle"))
+    d.add(Rect(cell, cell, 2 * cell, 2 * cell, strokeColor=LINE, strokeWidth=0.7, fillColor=colors.white))
+    mid = size / 2
+    d.add(String(mid, mid + 14 * k, "BIRTH CHART" if varga == "1" else "DIVISIONAL CHART", fontName=SERIF_BOLD, fontSize=5.6 * k, fillColor=JADE, textAnchor="middle"))
+    d.add(String(mid, mid - 2 * k, title, fontName=SERIF_BOLD, fontSize=(13 if len(title) < 14 else 10.5) * k, fillColor=INDIGO, textAnchor="middle"))
+    d.add(Line(mid - 14 * k, mid - 9 * k, mid + 14 * k, mid - 9 * k, strokeColor=GOLD, strokeWidth=0.6))
+    d.add(String(mid, mid - 20 * k, f"D{varga}  ·  Lagna {RASHIS[place['Lagna'] - 1][0]}", fontName=SERIF, fontSize=7 * k, fillColor=SLATE, textAnchor="middle"))
+    d.add(Rect(0, 0, size, size, strokeColor=INDIGO, strokeWidth=1.1, fillColor=None))
     return d
 
 
-def build_pdf(bundle: dict, now: datetime) -> bytes:
-    rec, c = bundle["record"], bundle["analysis"]
-    ident, rt = rec["birth_identity"], rec["resolved_time"]
-    ss = getSampleStyleSheet()
-    h1 = ParagraphStyle("h1", parent=ss["Title"], fontName="Times-Bold", fontSize=24, leading=30, textColor=INDIGO, spaceAfter=4)
-    sub = ParagraphStyle("sub", parent=ss["Normal"], fontSize=9, textColor=colors.HexColor("#6b6f85"), alignment=TA_CENTER, spaceAfter=10)
-    h2 = ParagraphStyle("h2", parent=ss["Heading2"], fontName="Times-Bold", fontSize=14, textColor=INDIGO, spaceBefore=12, spaceAfter=6)
-    h3 = ParagraphStyle("h3", parent=ss["Heading3"], fontName="Helvetica-Bold", fontSize=9, textColor=GOLD, spaceBefore=8, spaceAfter=3)
-    body = ParagraphStyle("body", parent=ss["Normal"], fontSize=9.5, leading=13.5)
-    small = ParagraphStyle("small", parent=body, fontSize=8, leading=11, textColor=colors.HexColor("#6b6f85"))
-
-    def table(rows, widths, header=True):
-        t = Table(rows, colWidths=widths, repeatRows=1 if header else 0)
-        style = [("FONTSIZE", (0, 0), (-1, -1), 8.5), ("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                 ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]
-        if header:
-            style += [("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"), ("TEXTCOLOR", (0, 0), (-1, 0), INDIGO), ("BACKGROUND", (0, 0), (-1, 0), IVORY)]
-        else:
-            style += [("TEXTCOLOR", (0, 0), (0, -1), colors.HexColor("#6b6f85"))]
-        t.setStyle(TableStyle(style))
-        return t
-
-    def bullets(points):
-        return ListFlowable([ListItem(Paragraph(p, body), leftIndent=10) for p in points], bulletType="bullet", bulletFontSize=6, leftIndent=12)
-
-    story = [Paragraph("My Janma Patrika", h1), Paragraph("Kundli and reading. South Indian Parashari. Educational use.", sub)]
-
+def _clock(rec: dict) -> str:
     hh, mm_ = rec["input"]["birth_time"][:5].split(":")
-    clock = f"{int(hh) % 12 or 12}.{mm_} {'am' if int(hh) < 12 else 'pm'}"
-    d = datetime.fromisoformat(rec["input"]["birth_date"])
-    details = [
-        ["Date of birth", f"{d.strftime('%B')} {d.day}, {d.year}"], ["Time of birth", f"{clock} local time"],
-        ["Place of birth", rec["input"]["place_name"] or f"{rec['input']['latitude']}, {rec['input']['longitude']}"],
+    return f"{int(hh) % 12 or 12}.{mm_} {'am' if int(hh) < 12 else 'pm'}"
+
+
+def _birth_line(rec: dict) -> str:
+    place = rec["input"].get("place_name") or ""
+    return f"Born {R.day(rec['input']['birth_date'])}, {_clock(rec)}" + (f", {place}" if place else "")
+
+
+def _identity(bundle: dict) -> Table:
+    rec = bundle["record"]
+    ident, rt, run = rec["birth_identity"], rec["resolved_time"], bundle["running"]
+    rows = [
+        ["Date of birth", R.day(rec["input"]["birth_date"])], ["Time of birth", f"{_clock(rec)} local time"],
+        ["Place of birth", rec["input"].get("place_name") or "Coordinates only"],
         ["Time zone", f"{rt['timezone_id']}, UTC{rt['utc_offset']} {rt['zone_abbreviation']}"],
-        ["Rising sign (Lagna)", f"{ident['lagna']} ({ident['lagna_english']}) {ident['lagna_degrees']}"],
-        ["Moon sign (Rashi)", f"{ident['janma_rashi']} ({ident['janma_rashi_english']})"],
-        ["Birth star (Nakshatra)", f"{ident['janma_nakshatra']}, quarter {ident['nakshatra_pada']}, ruled by {ident['nakshatra_lord']}"],
+        ["Lagna", f"{ident['lagna']} ({ident['lagna_english']}) {ident['lagna_degrees']}"],
+        ["Janma Rāśi", f"{ident['janma_rashi']} ({ident['janma_rashi_english']})"],
+        ["Janma Nakshatra", f"{ident['janma_nakshatra']}, Pada {ident['nakshatra_pada']}, lord {ident['nakshatra_lord']}"],
     ]
-    run = bundle["running"]
     if run:
-        details.append(["Current period", f"{run['mahadasha']['lord']} main period, {run['antardasha']['lord']} sub period, until {R.day(run['antardasha']['end'])}"])
-    story += [table(details, [45 * mm, 125 * mm], header=False), Spacer(1, 10)]
+        rows.append(["Current Dasha", f"{run['mahadasha']['lord']} Mahadasha, {run['antardasha']['lord']} Antardasha, until {R.day(run['antardasha']['end'])}"])
+    return _table(rows, [45 * mm, 133 * mm], header=False, size=9)
 
-    charts = Table([[_chart(bundle, "1", "Rashi (D1)"), _chart(bundle, "9", "Navamsa (D9)")]], colWidths=[88 * mm, 88 * mm])
-    charts.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER")]))
-    story += [charts, Paragraph("The shaded box with the gold corner is the rising sign. Signs stay fixed. Meena is the top left box and the signs run clockwise. (R) marks a retrograde planet.", small)]
 
-    story.append(Paragraph("Planetary positions", h2))
-    rows = [["Planet", "Sign", "Degree", "Birth star", "Qtr", "House", "Strength", "For you", "Notes"]]
+def _positions(bundle: dict) -> list:
+    rec, c = bundle["record"], bundle["analysis"]
+    rows = [["Graha", "Rāśi", "Degree", "Nakshatra", "Pada", "House", "Dignity", "For this Lagna", "Notes"]]
     lg = rec["lagna"]
     rows.append(["Lagna", lg["rashi"], lg["degrees_in_rashi_dms"], lg["nakshatra"], str(lg["pada"]), "1", "", "", ""])
     for n, g in rec["grahas"].items():
         e = c["planets"][n]
         notes = [x for x in ("Retrograde" if e.get("retrograde") else "", "Combust" if e.get("combust", {}).get("is_combust") else "",
                              "Vargottama" if e["vargottama"] else "") if x]
-        rows.append([n, g["rashi"], g["degrees_in_rashi_dms"], g["nakshatra"], str(g["pada"]), str(g["house"]),
-                     e["dignity"]["status"].capitalize(), e["functional"]["label"].capitalize(), Paragraph(", ".join(notes), small)])
-    story.append(table(rows, [16 * mm, 21 * mm, 22 * mm, 29 * mm, 8 * mm, 11 * mm, 22 * mm, 31 * mm, 18 * mm]))
-    story.append(Paragraph("Strength is by sign. For you is by the houses the planet rules for this rising sign. Combust means very close to the Sun. Vargottama means the same sign in both charts above.", small))
+        dignity = "" if e["dignity"]["status"] == "not assigned" else e["dignity"]["status"].capitalize()
+        rows.append([n, g["rashi"], g["degrees_in_rashi_dms"], g["nakshatra"], str(g["pada"]), str(g["house"]), dignity,
+                     e["functional"]["label"].capitalize(), Paragraph(", ".join(notes), CELL)])
+    return [_table(rows, [15 * mm, 20 * mm, 21 * mm, 28 * mm, 10 * mm, 11 * mm, 23 * mm, 28 * mm, 22 * mm]),
+            Paragraph("Dignity is by sign. For this Lagna is by the houses the planet rules. Combust means very close to the Sun. "
+                      "Vargottama means the same sign in the birth chart and the Navamsa.", SMALL)]
 
-    story.append(PageBreak())
-    story.append(Paragraph("Vimshottari Dasha periods", h2))
-    bal = bundle["dasha"]["balance_at_birth"]["as_years_months_days"]
-    story.append(Paragraph(f"Birth star {bundle['dasha']['birth_nakshatra']} set the first main period, {bundle['dasha']['starting_lord']}, with {bal[0]} years, {bal[1]} months and {bal[2]} days left at birth. Year length {bundle['dasha']['year_days']} days.", body))
-    rows = [["Main period", "From", "To", "Age"]]
-    for md in bundle["dasha"]["mahadashas"]:
-        if md["end"] <= bundle["dasha"]["birth"]:
+
+def _dasha(bundle: dict) -> list:
+    run, dasha = bundle["running"], bundle["dasha"]
+    bal = dasha["balance_at_birth"]["as_years_months_days"]
+    out = [Paragraph(f"The Moon's Nakshatra at birth, {dasha['birth_nakshatra']}, sets the first Mahadasha, {dasha['starting_lord']}, with {bal[0]} years, "
+                     f"{bal[1]} months and {bal[2]} days left at birth. Year length {dasha['year_days']} days.", BODY), Spacer(1, 4)]
+    rows = [["Mahadasha", "From", "To", "Age"]]
+    for md in dasha["mahadashas"]:
+        if md["end"] <= dasha["birth"]:
             continue
-        rows.append([md["lord"] + (" (now)" if run and run["mahadasha"]["start"] == md["start"] else ""), R.day(max(md["start"], bundle["dasha"]["birth"])), R.day(md["end"]),
+        rows.append([md["lord"] + (" (now)" if run and run["mahadasha"]["start"] == md["start"] else ""), R.day(max(md["start"], dasha["birth"])), R.day(md["end"]),
                      f"{R.age_at(bundle, md['start']):g} to {R.age_at(bundle, md['end']):g}"])
-    story += [Spacer(1, 4), table(rows, [40 * mm, 45 * mm, 45 * mm, 35 * mm])]
+    out.append(_table(rows, [43 * mm, 48 * mm, 48 * mm, 39 * mm]))
     if run:
-        story.append(Paragraph(f"Sub periods in the current {run['mahadasha']['lord']} main period", h3))
-        cur = next(m for m in bundle["dasha"]["mahadashas"] if m["start"] == run["mahadasha"]["start"])
-        rows = [["Sub period", "From", "To", "Age"]]
+        cur = next(m for m in dasha["mahadashas"] if m["start"] == run["mahadasha"]["start"])
+        rows = [["Antardasha", "From", "To", "Age"]]
         for ad in cur["antardashas"]:
             rows.append([ad["lord"] + (" (now)" if ad["start"] == run["antardasha"]["start"] else ""), R.day(ad["start"]), R.day(ad["end"]),
                          f"{R.age_at(bundle, ad['start']):g} to {R.age_at(bundle, ad['end']):g}"])
-        story.append(table(rows, [40 * mm, 45 * mm, 45 * mm, 35 * mm]))
-    story.append(Paragraph("Dates are calculated period boundaries. They are not dates of events.", small))
+        out.append(KeepTogether([Paragraph(_upper(f"Antardashas in the current {run['mahadasha']['lord']} Mahadasha"), LABEL), _table(rows, [43 * mm, 48 * mm, 48 * mm, 39 * mm])]))
+    out.append(Paragraph("Dates are calculated period boundaries. They are not dates of events.", SMALL))
+    return out
 
-    story.append(PageBreak())
-    reading = _overview_answer(bundle, now)
-    story += [Paragraph("Your reading in plain words", h2), Paragraph(reading["direct_answer"], body)]
-    for blk in reading["plain_answer"]:
-        story.append(KeepTogether([Paragraph(blk["heading"].upper(), h3), bullets(blk["points"])]))
 
-    story += [Spacer(1, 14), Paragraph(
-        f"Calculation. Sidereal zodiac, {rec['config']['ayanamsha'].capitalize()} ayanamsha {rec['ayanamsha_dms']}, {rec['config']['node_type']} node, whole sign houses, Swiss Ephemeris {rec['ephemeris']['library_version']}. "
-        f"Fingerprint {rec['fingerprint'][:16]}. Prepared {now.strftime('%B')} {now.day}, {now.year}.", small),
-        Paragraph("Astrology is a traditional system of interpretation. It is not scientifically established, and nothing here is a prediction, a guarantee, or medical, financial or legal advice. "
-                  "The reading comes from a rule based engine and has not been reviewed by a practicing astrologer.", small)]
+def _ordinal(n: int) -> str:
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
-    buf = BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=14 * mm, bottomMargin=14 * mm,
-                            title="My Janma Patrika", author="My Janma Patrika")
 
-    def footer(canvas, doc_):
+def _span(minutes: float) -> str:
+    if minutes < 1.5:
+        return "under 2 minutes"
+    if minutes < 90:
+        return f"about {round(minutes)} minutes"
+    return f"about {minutes / 60:.1f} hours"
+
+
+def lagna_margin(bundle: dict, n: int) -> dict:
+    """How far the Lagna is from the points where its sign in chart Dn changes. Arc is exact. Clock time is an average."""
+    behind, ahead = degrees_to_change(bundle["record"]["lagna"]["longitude"], n)
+    return {"behind_deg": float(behind), "ahead_deg": float(ahead),
+            "earlier_min": float(behind) * MINUTES_PER_DEGREE, "later_min": float(ahead) * MINUTES_PER_DEGREE}
+
+
+def _varga_dignity(name: str, sign: int) -> str:
+    if name == "Lagna":
+        return ""
+    status = dignity_in_sign(name, sign - 1)["status"]
+    return "" if status == "not assigned" else status.capitalize()
+
+
+def _varga_section(bundle: dict, n: int, level: int = 1, size: float = 176) -> list:
+    """One divisional chart. The drawing, the placements beside the birth chart, what it is for and its birth time limit."""
+    v, d1 = bundle["vargas"][str(n)], bundle["vargas"]["1"]["placements"]
+    name, method = VARGAS[n][0], VARGAS[n][2]
+    sanskrit, english, examines, relation, d1_house = VARGA_GUIDE[n]
+    place, lagna = v["placements"], v["placements"]["Lagna"]
+    hora = n == 2
+
+    if hora:
+        size = max(size, 226)                         # all ten points share two signs, so the Hora is drawn larger
+    head = ["Graha", "Rāśi"] if n == 1 else ["Graha", "In D1", f"In D{n}"]
+    rows = [head + (["Hora of"] if hora else ["House", "Dignity"])]
+    for p in POINTS:
+        row = [p, RASHIS[d1[p] - 1][0]] + ([] if n == 1 else [RASHIS[place[p] - 1][0]])
+        row += ["Sun" if place[p] == 5 else "Moon"] if hora else [str((place[p] - lagna) % 12 + 1), _varga_dignity(p, place[p])]
+        rows.append(row)
+    widths = [18 * mm, 23 * mm, 23 * mm, 20 * mm] if hora else [18 * mm, 26 * mm, 14 * mm, 28 * mm] if n == 1 else [17 * mm, 21 * mm, 21 * mm, 11 * mm, 24 * mm]
+    placements = _table(rows, widths, size=8, pad=2.2)
+
+    same = [p for p in POINTS[1:] if place[p] == d1[p]] if n != 1 else []
+    specific = []
+    if d1_house and n != 1:
+        lord = RASHIS[(d1["Lagna"] - 1 + d1_house - 1) % 12][2]
+        ls = place[lord]
+        if hora:
+            specific.append(f"The {_ordinal(d1_house)} lord of the birth chart is {lord}. Here {lord} is in the {'Sun' if ls == 5 else 'Moon'}'s Hora.")
+        else:
+            dig = _varga_dignity(lord, ls)
+            specific.append(f"The {_ordinal(d1_house)} lord of the birth chart is {lord}. Here {lord} is in {RASHIS[ls - 1][0]}"
+                            + (f", {_a(dig.lower())}" if dig and n != 30 else "") + f", the {_ordinal((ls - lagna) % 12 + 1)} house from the {name} Lagna.")
+    if same and not hora:
+        specific.append(f"{', '.join(same)} {'holds' if len(same) == 1 else 'hold'} the same sign as in the birth chart"
+                        + (", which is Vargottama." if n == 9 else "."))
+    elif n not in (1, 2):
+        specific.append("No planet holds the same sign as in the birth chart.")
+
+    m = lagna_margin(bundle, n)
+    if n == 1:
+        timing = (f"The Lagna is {RASHIS[lagna - 1][0]}. It would change sign had the birth been {_span(m['earlier_min'])} earlier or {_span(m['later_min'])} later. "
+                  "Planets change sign far more slowly, so their signs here are firm.")
+    else:
+        timing = (f"The {name} Lagna is {RASHIS[lagna - 1][0]}. It is {m['behind_deg']:.2f}° past one boundary and {m['ahead_deg']:.2f}° short of the next, "
+                  f"so it would change had the birth been {_span(m['earlier_min'])} earlier or {_span(m['later_min'])} later.")
+        if n == 60:
+            timing += " Each part of this chart lasts about 2 minutes of clock time. Unless the birth time is exact to the minute, treat this Lagna and its houses as unconfirmed."
+        elif n >= 16:
+            timing += " This chart needs a birth time accurate to a few minutes. Treat its Lagna and houses with caution otherwise."
+        elif hora:
+            timing += " The planets' Horas do not depend on the birth minute."
+        else:
+            timing += " The planets' signs here are much less sensitive than the Lagna."
+    timing += " Clock figures use the average of one degree of Lagna every 4 minutes."
+
+    title = f"D{n}  {name}"
+    top = Table([[_chart(bundle, str(n), name, size), placements]], colWidths=[size + 8 * mm, 178 * mm - size - 8 * mm])
+    top.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                             ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    text = [Paragraph(f"<b>What it examines.</b> {examines}", TIGHT),
+            Paragraph(f"<b>Relation to the birth chart.</b> {relation} {' '.join(specific)}", TIGHT),
+            Paragraph(f"<b>How it is calculated.</b> {method}", TIGHT),
+            Paragraph(f"<b>Birth time.</b> {timing}", TIGHT)]
+    return [KeepTogether([_heading(title, level, H3), Paragraph(f"{sanskrit}  ·  {english}  ·  {VARGAS[n][1]}", SMALL), Spacer(1, 4), top] + text), Spacer(1, 10)]
+
+
+def _varga_summary(bundle: dict) -> list:
+    order = sorted(VARGAS)
+    rows = [["Graha"] + [f"D{n}" for n in order]]
+    for p in POINTS:
+        rows.append([p] + [SHORT[bundle["vargas"][str(n)]["placements"][p] - 1] for n in order])
+    w = (178 - 20) / len(order)
+    key = "  ·  ".join(f"{SHORT[i]} {RASHIS[i][0]}" for i in range(12))
+    limits = [["Chart", "Lagna", "Changes if the birth were earlier by", "or later by"]]
+    for n in order:
+        m = lagna_margin(bundle, n)
+        limits.append([f"D{n}  {VARGAS[n][0]}", RASHIS[bundle["vargas"][str(n)]["placements"]["Lagna"] - 1][0], _span(m["earlier_min"]), _span(m["later_min"])])
+    return [Paragraph(_upper("Every chart at a glance"), LABEL), _table(rows, [20 * mm] + [w * mm] * len(order), size=7.8, pad=2.4),
+            Paragraph(key, SMALL),
+            KeepTogether([Paragraph(_upper("How firmly each Lagna rests on the birth time"), LABEL), _table(limits, [50 * mm, 34 * mm, 54 * mm, 40 * mm], size=8.2, pad=2.4),
+                          Paragraph("The arc from the Lagna to each boundary is exact. The clock figures convert that arc at the average of one degree every 4 minutes. "
+                                    "The true rate varies with the sign rising and the latitude, so read them as a guide to scale. "
+                                    "The Hora Lagna is steady for longer because it changes only twice in every two signs.", SMALL)])]
+
+
+def _method(bundle: dict, now: datetime) -> list:
+    rec = bundle["record"]
+    return [Paragraph(
+        f"Sidereal zodiac, {rec['config']['ayanamsha'].capitalize()} ayanamsha {rec['ayanamsha_dms']}, {rec['config']['node_type']} node, whole sign houses, "
+        f"Swiss Ephemeris {rec['ephemeris']['library_version']}. Divisional charts follow the commonly taught Parashari assignments. "
+        f"Fingerprint {rec['fingerprint'][:16]}. Prepared {now.strftime('%B')} {now.day}, {now.year}.", SMALL),
+        Paragraph("Jyotisha is a traditional interpretive practice. The readings apply commonly taught Parashari principles by fixed rules and have not been reviewed by a practicing astrologer. "
+                  "They describe tendencies and periods of emphasis, never a guaranteed event, and are not medical, financial or legal advice.", SMALL)]
+
+
+class _Doc(SimpleDocTemplate):
+    """Feeds headings to the table of contents and the PDF outline, and draws the running header and footer."""
+
+    def __init__(self, buf, header_left: str, header_right: str, **kw):
+        super().__init__(buf, **kw)
+        self.header_left, self.header_right, self._n = header_left, header_right, 0
+
+    def beforeDocument(self):
+        self._n = 0            # each layout pass must number its headings the same way
+
+    def afterFlowable(self, flowable):
+        toc = getattr(flowable, "toc", None)
+        if toc:
+            self._n += 1
+            key = f"s{self._n}"
+            self.canv.bookmarkPage(key)
+            self.canv.addOutlineEntry(toc[1], key, level=toc[0], closed=False)
+            self.notify("TOCEntry", (toc[0], toc[1], self.page, key))
+
+    def decorate(self, canvas, _doc):
         canvas.saveState()
-        canvas.setFont("Helvetica", 7.5)
-        canvas.setFillColor(colors.HexColor("#6b6f85"))
-        canvas.drawCentredString(A4[0] / 2, 8 * mm, f"My Janma Patrika  |  Educational Jyotisha application  |  Developed by Supriya Rajeev  |  Page {doc_.page}")
+        canvas.setFillColor(SLATE)
+        canvas.setFont(SERIF, 7.5)
+        canvas.drawString(16 * mm, 9 * mm, "My Janma Patrika  ·  Developed by Supriya Rajeev")
+        canvas.drawRightString(A4[0] - 16 * mm, 9 * mm, f"Page {canvas.getPageNumber()}")
+        if canvas.getPageNumber() > 1:
+            canvas.drawString(16 * mm, A4[1] - 11 * mm, self.header_left)
+            canvas.drawRightString(A4[0] - 16 * mm, A4[1] - 11 * mm, self.header_right)
+            canvas.setStrokeColor(LINE)
+            canvas.setLineWidth(0.5)
+            canvas.line(16 * mm, A4[1] - 13 * mm, A4[0] - 16 * mm, A4[1] - 13 * mm)
         canvas.restoreState()
 
-    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+
+def _pair(bundle: dict) -> list:
+    charts = Table([[_chart(bundle, "1", "Rāśi"), _chart(bundle, "9", "Navamsa")]], colWidths=[89 * mm, 89 * mm])
+    charts.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER"), ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
+    return [charts, Paragraph("The tinted box with the corner mark is the Lagna. The small number in each box is its house. Signs stay fixed, with Meena at the top left and the rest "
+                              "running clockwise. (R) marks a retrograde planet. The Navamsa is a division of the birth chart and is never read in its place.", SMALL)]
+
+
+def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: int | None = None) -> bytes:
+    """The report as PDF bytes. kind is essential or comprehensive. varga, when given, returns that one chart alone."""
+    if kind not in KINDS:
+        raise ValueError(f"Unknown report kind {kind}")
+    if varga is not None and varga not in VARGAS:
+        raise ValueError(f"Unsupported varga D{varga}")
+    rec = bundle["record"]
+    order = sorted(VARGAS)
+
+    if varga is not None:
+        label = f"D{varga} {VARGAS[varga][0]}"
+        story = [Paragraph(_upper("My Janma Patrika"), KICKER), Paragraph(f"{VARGAS[varga][0]} chart", H1), Paragraph(_birth_line(rec), SUB)]
+        story += _varga_section(bundle, varga, level=0, size=212)
+        story += [Paragraph(_upper("Birth identity"), LABEL), _identity(bundle), Spacer(1, 10)] + _method(bundle, now)
+    elif kind == "essential":
+        label = KINDS[kind]
+        story = [Paragraph(_upper(label), KICKER), Paragraph("My Janma Patrika", H1),
+                 Paragraph("Your Vedic birth chart. Parashari Jyotisha, sidereal zodiac, Lahiri ayanamsha.", SUB),
+                 _heading("Birth identity"), _identity(bundle), Spacer(1, 8), _heading("Rāśi and Navamsa charts")] + _pair(bundle) + [Spacer(1, 10)] + _method(bundle, now)
+        story += [PageBreak(), _heading("Planetary positions")] + _positions(bundle)
+        story += [Spacer(1, 6), _heading("Vimshottari Dasha")] + _dasha(bundle)
+    else:
+        label = KINDS[kind]
+        toc = TableOfContents()
+        toc.levelStyles = [TOC1, TOC2]
+        toc.dotsMinLevel = 0
+        story = [Paragraph(_upper(label), KICKER), Paragraph("My Janma Patrika", H1),
+                 Paragraph("Your Vedic birth chart in full. Parashari Jyotisha, sidereal zodiac, Lahiri ayanamsha.", SUB),
+                 _heading("Birth identity"), _identity(bundle), Spacer(1, 8), Paragraph("Contents", H2), toc,
+                 PageBreak(), _heading("Rāśi and Navamsa charts")] + _pair(bundle)
+        story += [Spacer(1, 4), _heading("Planetary positions")] + _positions(bundle)
+        story += [PageBreak(), _heading("Vimshottari Dasha")] + _dasha(bundle)
+        story += [PageBreak(), _heading("Divisional charts"),
+                  Paragraph(f"A divisional chart, or Varga, divides every sign into equal or ruled parts and maps each part to a sign. It gives a closer view of one area of life. "
+                            f"This report includes all {len(order)} charts the calculation engine implements, each produced by its own explicit rule and checked against "
+                            "hand worked cases and an independent library. A divisional chart refines the birth chart. It never replaces it.", BODY)]
+        story += _varga_summary(bundle) + [PageBreak()]
+        for n in order:
+            story += _varga_section(bundle, n) + [CondPageBreak(95 * mm)]
+        story += [Paragraph("D27, D40 and D45 are not implemented in the engine, so they are not shown. No chart is included here without a tested rule.", SMALL), PageBreak()]
+        reading = _overview_answer(bundle, now)
+        story += [_heading("Sixteen areas of life"), Paragraph(reading["direct_answer"], BODY)]
+        for blk in reading["plain_answer"]:
+            story.append(KeepTogether([Paragraph(_upper(blk["heading"]), LABEL), _bullets(blk["points"])]))
+        story += [Spacer(1, 10), _heading("Method and limits")] + _method(bundle, now)
+
+    buf = BytesIO()
+    doc = _Doc(buf, f"My Janma Patrika  ·  {label}", _birth_line(rec), pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm,
+               topMargin=17 * mm, bottomMargin=16 * mm, title=f"My Janma Patrika. {label}", author="My Janma Patrika", subject="Vedic birth chart report")
+    doc.multiBuild(story, onFirstPage=doc.decorate, onLaterPages=doc.decorate)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Janma Rashi Kundali. One landscape page, the primary download. A traditional reference sheet in royal blue and
+# white with the D1 chart as its main element. Every value is read from the same bundle the application shows.
+# ---------------------------------------------------------------------------------------------------------------
+
+PAPERS = {"letter": (792.0, 612.0), "a4": (841.89, 595.28)}
+ROYAL, ROYAL_SOFT, INK = colors.HexColor("#1B3A8C"), colors.HexColor("#C9DAF6"), colors.HexColor("#14213D")
+ROW_BLUE, ROW_PINK, ROW_GREEN = colors.HexColor("#EAF1FC"), colors.HexColor("#FCEBF0"), colors.HexColor("#E9F6EC")
+NOW_BLUE, NOW_PINK, NOW_GREEN = colors.HexColor("#C9DAF6"), colors.HexColor("#F6C9D6"), colors.HexColor("#C4E8CC")
+LAGNA_FILL, MUTED = colors.HexColor("#FFF1D6"), colors.HexColor("#5B6577")
+GRAHA_COLOUR = {"Lagna": "#0B6B6B", "Sun": "#B4411E", "Moon": "#3F5578", "Mars": "#B3262E", "Mercury": "#1E7A46", "Jupiter": "#9A6400",
+                "Venus": "#9C3587", "Saturn": "#1B3A8C", "Rahu": "#444B57", "Ketu": "#7A4B2A"}
+DASHA_YEARS = {"Ketu": 7, "Venus": 20, "Sun": 6, "Moon": 10, "Mars": 7, "Rahu": 18, "Jupiter": 16, "Saturn": 19, "Mercury": 17}
+
+
+def _ymd(months: float) -> str:
+    """A span given in months of 30 days, the way Vimshottari sub periods are traditionally stated."""
+    whole = int(months + 1e-9)
+    days = round((months - whole) * 30)
+    if days == 30:
+        whole, days = whole + 1, 0
+    y, m = divmod(whole, 12)
+    return " ".join(x for x in (f"{y}y" if y else "", f"{m}m" if m else "", f"{days}d" if days else "") if x) or "0d"
+
+
+def _remaining(end_iso: str, now: datetime) -> str:
+    days = max((datetime.fromisoformat(end_iso) - now).total_seconds() / 86400, 0)
+    return _ymd(days / 30.4375)
+
+
+def _short_deg(dms: str) -> str:
+    return dms.split("'")[0] + "′"
+
+
+def build_kundali(bundle: dict, now: datetime, paper: str = "letter") -> bytes:
+    """The one page Janma Rashi Kundali, landscape, on US Letter or A4."""
+    from reportlab.pdfgen import canvas as _canvas
+
+    if paper not in PAPERS:
+        raise ValueError(f"Unknown paper size {paper}")
+    W, H = PAPERS[paper]
+    rec, run, dasha = bundle["record"], bundle["running"], bundle["dasha"]
+    ident, rt, lg, moon = rec["birth_identity"], rec["resolved_time"], rec["lagna"], rec["grahas"]["Moon"]
+    place = bundle["vargas"]["1"]["placements"]
+    buf = BytesIO()
+    c = _canvas.Canvas(buf, pagesize=(W, H))
+    c.setTitle("Janma Rashi Kundali. My Janma Patrika")
+    c.setAuthor("My Janma Patrika")
+    c.setSubject("D1 Rāśi chart, planetary positions and Vimshottari Dasha")
+
+    def text(x, y, s, size=8, font=SERIF, fill=INK, align="l"):
+        c.setFont(font, size)
+        c.setFillColor(fill)
+        (c.drawString if align == "l" else c.drawRightString if align == "r" else c.drawCentredString)(x, y, s)
+
+    def fit(s, size, font, width):
+        while size > 5 and pdfmetrics.stringWidth(s, font, size) > width:
+            size -= 0.25
+        return size
+
+    M = 22
+    c.setStrokeColor(ROYAL)
+    c.setLineWidth(2.2)
+    c.rect(M - 8, M - 8, W - 2 * M + 16, H - 2 * M + 16)
+    c.setLineWidth(0.6)
+    c.rect(M - 4.5, M - 4.5, W - 2 * M + 9, H - 2 * M + 9)
+
+    # Header band and the line of birth details beneath it.
+    band = 40
+    top = H - M
+    c.setFillColor(ROYAL)
+    c.rect(M, top - band, W - 2 * M, band, stroke=0, fill=1)
+    text(W / 2, top - 19, "JANMA RASHI KUNDALI", 17, SERIF_BOLD, colors.white, "c")
+    text(W / 2, top - 33, "D1  ·  Rāśi Chart  ·  Sidereal Vedic Astrology", 9.5, SERIF, colors.white, "c")
+    place_name = rec["input"].get("place_name") or f"{rec['input']['latitude']:.4f}, {rec['input']['longitude']:.4f}"
+    detail = (f"Date of birth  {R.day(rec['input']['birth_date'])}     Time  {_clock(rec)} ({rt['zone_abbreviation']}, UTC{rt['utc_offset']})     "
+              f"Place  {place_name}     Ayanamsha  Lahiri (Chitrapaksha) {_short_deg(rec['ayanamsha_dms'])}")
+    c.setFillColor(ROW_BLUE)
+    c.rect(M, top - band - 17, W - 2 * M, 17, stroke=0, fill=1)
+    text(W / 2, top - band - 12, detail, fit(detail, 8.8, SERIF_BOLD, W - 2 * M - 16), SERIF_BOLD, ROYAL, "c")
+
+    foot = 26
+    y_top, y_bot = top - band - 17 - 8, M + foot + 4
+    gap = 10
+    left_w = (W - 2 * M - gap) * 0.55
+    right_x, right_w = M + left_w + gap, (W - 2 * M - gap) * 0.45
+
+    def bar(x, y, w, label, h=14):
+        c.setFillColor(ROYAL)
+        c.rect(x, y - h, w, h, stroke=0, fill=1)
+        text(x + w / 2, y - h + 4, label, 8.6, SERIF_BOLD, colors.white, "c")
+        return y - h
+
+    def grid(x, y, w, title, head, rows, widths, tint, now_tint, current=None, row_h=11.6, coloured=False):
+        """A titled table. Returns the y of its bottom edge."""
+        y = bar(x, y, w, title)
+        xs = [x]
+        for f in widths:
+            xs.append(xs[-1] + w * f)
+        c.setFillColor(ROYAL_SOFT)
+        c.rect(x, y - row_h, w, row_h, stroke=0, fill=1)
+        for i, hd in enumerate(head):
+            text(xs[i] + 4, y - row_h + 3.4, hd, 7.4, SERIF_BOLD, ROYAL)
+        y -= row_h
+        for r_i, row in enumerate(rows):
+            is_now = current is not None and r_i == current
+            c.setFillColor(now_tint if is_now else tint if r_i % 2 == 0 else colors.white)
+            c.rect(x, y - row_h, w, row_h, stroke=0, fill=1)
+            for i, cell in enumerate(row):
+                font = SERIF_BOLD if (i == 0 or is_now) else SERIF
+                fill = colors.HexColor(GRAHA_COLOUR.get(str(cell).split(" ")[0], "#14213D")) if (i == 0 and coloured) else INK
+                s = str(cell)
+                text(xs[i] + 4, y - row_h + 3.4, s, fit(s, 7.8, font, xs[i + 1] - xs[i] - 6), font, fill)
+            y -= row_h
+        c.setStrokeColor(ROYAL)
+        c.setLineWidth(0.8)
+        c.rect(x, y, w, (len(rows) + 1) * row_h + 14)
+        return y
+
+    # ---- right column. Positions, Mahadashas, Antardashas of the running Mahadasha.
+    pos = [["Lagna", lg["rashi"], _short_deg(lg["degrees_in_rashi_dms"]), f"{lg['nakshatra']} ({lg['pada']})"]]
+    for n, g in rec["grahas"].items():
+        retro = " (R)" if g.get("retrograde") and n not in ("Rahu", "Ketu") else ""
+        pos.append([n + retro, g["rashi"], _short_deg(g["degrees_in_rashi_dms"]), f"{g['nakshatra']} ({g['pada']})"])
+    mds = [m for m in dasha["mahadashas"] if m["end"] > dasha["birth"]][:9]
+    md_rows, md_now = [], None
+    for i, m in enumerate(mds):
+        first = m["start"] < dasha["birth"]
+        bal = dasha["balance_at_birth"]["as_years_months_days"]
+        dur = f"{bal[0]}y {bal[1]}m {bal[2]}d left" if first else f"{m['years']} years"
+        md_rows.append([m["lord"], R.day(max(m["start"], dasha["birth"])), R.day(m["end"]), dur])
+        if run and run["mahadasha"]["start"] == m["start"]:
+            md_now = i
+    ad_rows, ad_now, cur = [], None, None
+    if run:
+        cur = next(m for m in dasha["mahadashas"] if m["start"] == run["mahadasha"]["start"])
+        for i, a in enumerate(cur["antardashas"]):
+            ad_rows.append([a["lord"], R.day(a["start"]), R.day(a["end"]), _ymd(DASHA_YEARS[cur["lord"]] * DASHA_YEARS[a["lord"]] / 10)])
+            if a["start"] == run["antardasha"]["start"]:
+                ad_now = i
+    n_rows = len(pos) + len(md_rows) + len(ad_rows) + 3
+    row_h = min(12.4, (y_top - y_bot - 3 * 14 - 2 * 7) / n_rows)
+    y = grid(right_x, y_top, right_w, "PLANETARY POSITIONS", ["Graha", "Rāśi", "Degree", "Nakshatra (Pada)"], pos, [0.25, 0.22, 0.16, 0.37],
+             ROW_BLUE, NOW_BLUE, row_h=row_h, coloured=True)
+    y = grid(right_x, y - 7, right_w, "VIMSHOTTARI MAHADASHA", ["Mahadasha lord", "Start", "End", "Duration"], md_rows, [0.22, 0.29, 0.29, 0.20],
+             ROW_PINK, NOW_PINK, md_now, row_h=row_h, coloured=True)
+    if ad_rows:
+        grid(right_x, y - 7, right_w, f"ANTARDASHA IN {cur['lord'].upper()} MAHADASHA", ["Antardasha", "Start", "End", "Duration"], ad_rows,
+             [0.22, 0.29, 0.29, 0.20], ROW_GREEN, NOW_GREEN, ad_now, row_h=row_h, coloured=True)
+
+    # ---- left column. Chart, legend, current period boxes, Moon and Lagna details.
+    box_h, det_h = 44, 14 + 5 * 11.2
+    size = min(y_top - y_bot - box_h - det_h - 16, left_w - 96)
+    cx, cy, cell = M, y_top - size, size / 4
+    by_sign: dict[int, list] = {}
+    for name in POINTS:
+        g = lg if name == "Lagna" else rec["grahas"][name]
+        retro = "(R)" if g.get("retrograde") and name not in ("Rahu", "Ketu") else ""
+        by_sign.setdefault(place[name], []).append((name, f"{ABBR[name]}{retro} {_short_deg(g['degrees_in_rashi_dms'])}"))
+    for sign, (row, col) in CELLS.items():
+        x, yy = cx + (col - 1) * cell, cy + size - row * cell
+        is_lagna = place["Lagna"] == sign
+        c.setFillColor(LAGNA_FILL if is_lagna else colors.white)
+        c.setStrokeColor(ROYAL)
+        c.setLineWidth(0.8)
+        c.rect(x, yy, cell, cell, stroke=1, fill=1)
+        if is_lagna:
+            c.setFillColor(ROYAL)
+            p = c.beginPath()
+            p.moveTo(x, yy + cell); p.lineTo(x + 13, yy + cell); p.lineTo(x, yy + cell - 13); p.close()
+            c.drawPath(p, stroke=0, fill=1)
+        text(x + (15 if is_lagna else 4), yy + cell - 9.5, RASHIS[sign - 1][0].upper(), 6.4, SERIF_BOLD, ROYAL)
+        text(x + cell - 4, yy + cell - 10, str((sign - place["Lagna"]) % 12 + 1), 7.5, SERIF_BOLD, MUTED, "r")
+        tags = by_sign.get(sign, [])
+        fs = min(9.4, (cell - 16) / (max(len(tags), 1) * 1.22))
+        y0 = yy + (cell - 12) / 2 + (len(tags) - 1) * fs * 1.22 / 2 - fs * 0.3
+        for i, (name, label) in enumerate(tags):
+            text(x + cell / 2, y0 - i * fs * 1.22, label, fs, SERIF_BOLD, colors.HexColor(GRAHA_COLOUR[name]), "c")
+    c.setLineWidth(1.8)
+    c.setStrokeColor(ROYAL)
+    c.rect(cx, cy, size, size)
+    mid_x, mid_y = cx + size / 2, cy + size / 2
+    text(mid_x, mid_y + 40, "D1  ·  RĀŚI CHART", 7.4, SERIF_BOLD, ROYAL, "c")
+    text(mid_x, mid_y + 22, "Janma Kundali", 15, SERIF_BOLD, ROYAL, "c")
+    c.setStrokeColor(GOLD)
+    c.setLineWidth(0.8)
+    c.line(mid_x - 22, mid_y + 14, mid_x + 22, mid_y + 14)
+    centre = [R.day(rec["input"]["birth_date"]), f"{_clock(rec)}  {rt['zone_abbreviation']}", place_name,
+              f"Lagna {ident['lagna']} {_short_deg(ident['lagna_degrees'])}", f"Janma Rāśi {ident['janma_rashi']}",
+              f"{ident['janma_nakshatra']}, Pada {ident['nakshatra_pada']}"]
+    for i, line in enumerate(centre):
+        bold = i >= 3
+        text(mid_x, mid_y + 1 - i * 11.4, line, fit(line, 8.6, SERIF_BOLD if bold else SERIF, 2 * cell - 12), SERIF_BOLD if bold else SERIF, INK, "c")
+
+    lx, lw = cx + size + 8, left_w - size - 8
+    ly = bar(lx, y_top, lw, "LEGEND")
+    names = {"Lagna": "Lagna", "Sun": "Sūrya", "Moon": "Chandra", "Mars": "Maṅgala", "Mercury": "Budha", "Jupiter": "Guru", "Venus": "Śukra",
+             "Saturn": "Śani", "Rahu": "Rāhu", "Ketu": "Ketu"}
+    step = min(13.5, (size - 14 - 46) / 10)
+    for i, name in enumerate(POINTS):
+        yy = ly - 11 - i * step
+        text(lx + 4, yy, ABBR[name], 8, SERIF_BOLD, colors.HexColor(GRAHA_COLOUR[name]))
+        text(lx + 20, yy, name if name == "Lagna" else f"{name}", 7.6, SERIF, INK)
+        text(lx + lw - 3, yy, names[name] if name != "Lagna" else "", 6.8, SERIF, MUTED, "r")
+    yy = ly - 11 - 10 * step - 3
+    for i, line in enumerate(("(R) retrograde", "Shaded box is the Lagna", "Number is the house", "Signs run clockwise")):
+        text(lx + 4, yy - i * 9.4, line, 6.6, SERIF, MUTED)
+    c.setStrokeColor(ROYAL)
+    c.setLineWidth(0.8)
+    c.rect(lx, cy, lw, size)
+
+    by = cy - 8
+    half = (left_w - 8) / 2
+    if run:
+        for i, (label, key, tint) in enumerate((("CURRENT MAHADASHA", "mahadasha", NOW_PINK), ("CURRENT ANTARDASHA", "antardasha", NOW_GREEN))):
+            x = M + i * (half + 8)
+            yb = bar(x, by, half, label, 13)
+            c.setFillColor(tint)
+            c.rect(x, by - box_h, half, box_h - 13, stroke=0, fill=1)
+            p = run[key]
+            text(x + 6, yb - 13, p["lord"], 12, SERIF_BOLD, colors.HexColor(GRAHA_COLOUR[p["lord"]]))
+            text(x + half - 6, yb - 12, f"{_remaining(p['end'], now)} remaining", 8, SERIF_BOLD, INK, "r")
+            text(x + 6, yb - 25, f"{R.day(max(p['start'], dasha['birth']))}  to  {R.day(p['end'])}", 8, SERIF, INK)
+            c.setStrokeColor(ROYAL)
+            c.rect(x, by - box_h, half, box_h)
+    dy = by - box_h - 8
+    moon_rows = [["Rāśi", f"{moon['rashi']} ({moon['rashi_english']})"], ["Nakshatra", moon["nakshatra"]], ["Pada", str(moon["pada"])],
+                 ["Degree", _short_deg(moon["degrees_in_rashi_dms"])], ["Nakshatra lord", moon["nakshatra_lord"]]]
+    lagna_rows = [["Rāśi", f"{lg['rashi']} ({lg['rashi_english']})"], ["Degree", _short_deg(lg["degrees_in_rashi_dms"])], ["Nakshatra", lg["nakshatra"]],
+                  ["Pada", str(lg["pada"])], ["Nakshatra lord", lg["nakshatra_lord"]]]
+    for i, (title, rows, tint) in enumerate((("MOON DETAILS", moon_rows, ROW_BLUE), ("LAGNA DETAILS", lagna_rows, ROW_GREEN))):
+        x = M + i * (half + 8)
+        yb = bar(x, dy, half, title)
+        rh = (dy - 14 - y_bot) / 5
+        for r_i, (k, v) in enumerate(rows):
+            c.setFillColor(tint if r_i % 2 == 0 else colors.white)
+            c.rect(x, yb - (r_i + 1) * rh, half, rh, stroke=0, fill=1)
+            text(x + 6, yb - (r_i + 1) * rh + rh / 2 - 2.6, k, 7.8, SERIF, MUTED)
+            text(x + half * 0.42, yb - (r_i + 1) * rh + rh / 2 - 2.6, v, 8, SERIF_BOLD, INK)
+        c.setStrokeColor(ROYAL)
+        c.rect(x, y_bot, half, dy - y_bot)
+
+    # Footer. Convention, date prepared, a short note and the credit.
+    c.setStrokeColor(ROYAL)
+    c.setLineWidth(0.6)
+    c.line(M, M + foot, W - M, M + foot)
+    conv = (f"Sidereal zodiac  ·  Lahiri (Chitrapaksha) ayanamsha {rec['ayanamsha_dms']}  ·  {rec['config']['node_type'].capitalize()} Rahu and Ketu  ·  Whole sign houses  ·  "
+            f"Swiss Ephemeris {rec['ephemeris']['library_version']}  ·  Vimshottari year {dasha['year_days']} days")
+    text(M, M + foot - 10, conv, fit(conv, 7.2, SERIF, W - 2 * M), SERIF, INK)
+    text(M, M + 5, f"Prepared {now.strftime('%B')} {now.day}, {now.year} (UTC).  A traditional Jyotisha reference sheet. Dasha dates are period boundaries, not dates of events.", 7, SERIF, MUTED)
+    text(W - M, M + 5, "My Janma Patrika  ·  Developed by Supriya Rajeev", 7, SERIF, MUTED, "r")
+    c.showPage()
+    c.save()
     return buf.getvalue()

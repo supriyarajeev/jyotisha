@@ -162,9 +162,9 @@ def period_block(bundle: dict, now: Optional[datetime] = None) -> Optional[dict]
     md, ad = run["mahadasha"], run["antardasha"]
     em, ea = c["planets"][md["lord"]], c["planets"][ad["lord"]]
     pts = [
-        f"You are in the main period of {md['lord']}, which runs until {day(md['end'])}, when you will be about {age_at(bundle, md['end']):g}.",
+        f"You are in the Mahadasha of {md['lord']}, which runs until {day(md['end'])}, when you will be about {age_at(bundle, md['end']):g}.",
         f"{md['lord']} stands for {STANDS_FOR[md['lord']]}. In your chart it brings forward {themes(c, md['lord'])}. {TONE_TEXT[tone(em)]}",
-        f"Inside it, the current sub period is {ad['lord']}, until {day(ad['end'])}. It brings forward {themes(c, ad['lord'])}. {TONE_TEXT[tone(ea)]}",
+        f"Inside it, the current Antardasha is {ad['lord']}, until {day(ad['end'])}. It brings forward {themes(c, ad['lord'])}. {TONE_TEXT[tone(ea)]}",
     ]
     return {"heading": "Where you are now", "points": pts}
 
@@ -176,7 +176,7 @@ def outlook_blocks(bundle: dict, now: Optional[datetime], years: float) -> list[
     for u in rows:
         e = c["planets"][u["antardasha"]]
         when = ("Now until " if u["is_current"] else f"{day(u['start'])} to ") + day(u["end"])
-        pts.append(f"{when} (age {age_at(bundle, u['start']):g} to {age_at(bundle, u['end']):g}). {u['mahadasha']} main period, {u['antardasha']} sub period. "
+        pts.append(f"{when} (age {age_at(bundle, u['start']):g} to {age_at(bundle, u['end']):g}). {u['mahadasha']} Mahadasha, {u['antardasha']} Antardasha. "
                    f"The focus turns to {themes(c, u['antardasha'])}. {TONE_TEXT[tone(e)]}")
     blocks = [{"heading": f"The next {years:g} years, period by period", "points": pts}]
     if t:

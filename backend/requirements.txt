@@ -10,3 +10,4 @@ reportlab>=4.2
 pytest>=8
 httpx>=0.27
 pymeeus==0.5.12
+pypdf>=4

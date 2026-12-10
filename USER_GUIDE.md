@@ -7,7 +7,7 @@
 3. Type the city of birth and pick it from the list. If the town is missing, click the link under the box and enter its latitude and longitude.
 4. Enter the time of birth as shown on the birth record, in local time.
 5. Click Calculate my chart.
-6. Check the Rashi, Nakshatra and Lagna on the confirmation screen, then click Confirm and generate my Kundli.
+6. Check the Rashi, Nakshatra and Lagna on the confirmation screen, then click These are correct. Open my chart.
 
 If the time fell in an hour that repeated when clocks were set back, the application asks which one applies.
 
@@ -16,10 +16,10 @@ If the time fell in an hour that repeated when clocks were set back, the applica
 | Screen | What it shows |
 |---|---|
 | Dashboard | Your birth identity, the chart, your current Dasha period and a Download Kundli button |
-| My Kundli | The South Indian chart. Buttons switch between 13 divisional charts. Click a planet for its details |
+| Birth Chart | The Rāśi chart in the fixed sign layout. Buttons switch between 13 divisional charts. Click a planet for its details |
 | Planetary Positions | Sign, degree, Nakshatra, house, strength and notes for every planet, with a glossary |
 | Dasha | Your current period, the next five years, the full 120 year timeline and today's transits |
-| Ask My Astrologer | Type a question and get a plain English answer from your chart |
+| Ask Jyotisha | Type a question and get a plain English answer from your chart |
 | Learn Jyotisha | 11 short lessons using your own chart as the example |
 | Settings | Change ayanamsha or node type, edit or delete your birth details |
 
@@ -41,7 +41,7 @@ The application declines to predict death, diagnose illness, give investment adv
 
 ## Download your Kundli
 
-Click Download Kundli (PDF) on the Dashboard or on My Kundli. The file `my-janma-patrika.pdf` is saved to your browser's Downloads folder. It contains both charts, the planet table, your Dasha periods and your full reading.
+Four downloads are offered on the Birth Chart tab. Download Kundali (PDF) is the main one. It is a single landscape page, on US Letter or A4, with the Rāśi chart, planetary positions, Moon and Lagna details, the current Mahadasha and Antardasha, and the full Vimshottari tables. Full report, all charts (PDF) holds all 13 divisional charts with the purpose and birth time limits of each, the Dasha periods and the sixteen life areas. Rāśi and Navamsa, two pages (PDF) is a short portrait report. This chart only (PDF) gives the divisional chart on screen as one page. Each file is built on request and saved to your Downloads folder. Nothing is stored on the server.
 
 ## Reading the answers
 
@@ -56,13 +56,25 @@ Answers describe what the tradition expects. Timing windows are periods when a s
 | The page says too many requests | Wait one minute |
 | The first page load is slow | On a free hosting plan the service sleeps when idle and takes a while to wake |
 
+## What changed in version 0.6.0
+
+| Area | Change |
+|---|---|
+| Look | New palette of midnight indigo, cool ivory, muted jade and antique gold. Source Serif 4 headings with Sanskrit diacritics |
+| Names | Tabs are Overview, Birth Chart, Planets, Dasha, Life Areas, Ask Jyotisha, Learn, Settings |
+| Birth Chart | House numbers, degrees, a planet panel with every detail, and an Enlarge chart button on phones and tablets |
+| Dasha | A timeline of all Mahadashas. Select any Mahadasha or Antardasha for an explanation from your chart |
+| Life Areas | Sixteen readings, each citing its houses, lords, supports, strains, divisional chart, timing and limits |
+| Downloads | One page landscape Kundali, a full report with every divisional chart, a two page report, and single charts |
+| Phones | Every screen is built for 320 pixels and up, with 44 pixel touch targets and no sideways scrolling |
+
 ## What changed in version 0.5.0
 
 | Where | Change |
 |---|---|
 | First page | Shows the three steps, a sample chart and what you will get |
 | Dashboard | "Explore your reading" opens a reading for an area of life in one tap |
-| Ask My Astrologer | "What argues against this?" and "Which rules support this?" now give their own answers |
+| Ask Jyotisha | "What argues against this?" and "Which rules support this?" now give their own answers |
 | Yogas | A table shows what each combination needs and what your chart has |
 | Slow start | If the site has been idle, a notice explains the wait and the request is retried for you |
 | Dates | A birth date in the future is refused. Years 1201 to 2399 are supported |

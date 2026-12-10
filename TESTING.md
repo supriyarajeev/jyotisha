@@ -9,7 +9,11 @@ cd backend
 python -m pytest -q
 ```
 
-## 2. Current result (version 0.5.0)
+## 2. Current result (version 0.6.0)
+
+870 passed, 0 failed, 1 skipped on the branch `refinement`. The generated list is in `docs/END_TO_END_TEST_REPORT.md`. The paragraphs below describe the suites that existed before 0.6.0. `tests/test_refinement.py` and the rewritten `tests/test_regression_browser.py` are described in `docs/REFINEMENT_REPORT.md`.
+
+### Earlier result
 
 | Suite | Tests | Passed | Skipped |
 |---|---|---|---|
@@ -117,5 +121,5 @@ These are engineering targets. They do not show that astrological predictions ar
 The original gate said later phases wait for 50 golden charts. The owner chose to build the remaining features before that gate was met. In its place.
 
 1. The PyJHora comparison now covers the calculation layer automatically on every run.
-2. The interface states that the beta has not been reviewed by astrologers.
+2. The Methodology page states that the readings have not been reviewed by a practicing astrologer.
 3. The gate still applies to one thing. The product must not be described as validated against reference software or as expert level until section 5 holds 50 passing rows and an expert review has taken place.

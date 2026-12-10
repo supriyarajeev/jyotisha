@@ -1,610 +1,937 @@
 {
-  "openapi": "3.1.0",
-  "info": {
-    "title": "My Janma Patrika Calculation API",
-    "description": "Deterministic South Indian Parashari birth calculations. No interpretation.",
-    "version": "0.5.0"
-  },
-  "paths": {
-    "/v1/health": {
-      "get": {
-        "summary": "Health",
-        "operationId": "health_v1_health_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Health V1 Health Get"
-                }
-              }
-            }
-          }
+ "openapi": "3.1.0",
+ "info": {
+  "title": "My Janma Patrika Calculation API",
+  "description": "Deterministic Parashari Jyotisha calculations and rule based readings.",
+  "version": "0.6.0"
+ },
+ "paths": {
+  "/v1/health": {
+   "get": {
+    "summary": "Health",
+    "operationId": "health_v1_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Health V1 Health Get"
         }
+       }
       }
-    },
-    "/v1/conventions": {
-      "get": {
-        "summary": "Conventions",
-        "operationId": "conventions_v1_conventions_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Conventions V1 Conventions Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/locations/search": {
-      "get": {
-        "summary": "Search Locations",
-        "operationId": "search_locations_v1_locations_search_get",
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Q"
-            }
-          },
-          {
-            "name": "country",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Country"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 10,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "prefix",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Prefix"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Search Locations V1 Locations Search Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/birth-identity": {
-      "post": {
-        "summary": "Birth Identity",
-        "operationId": "birth_identity_v1_birth_identity_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BirthIdentityRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Birth Identity V1 Birth Identity Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/chart": {
-      "post": {
-        "summary": "Chart",
-        "description": "Everything calculated for a birth. Record, chart facts, divisional charts, Dasha, yogas and transits.",
-        "operationId": "chart_v1_chart_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BirthIdentityRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Chart V1 Chart Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/ask": {
-      "post": {
-        "summary": "Ask Question",
-        "description": "Answer a question from chart evidence. Deterministic. No AI model and no outside service.",
-        "operationId": "ask_question_v1_ask_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AskRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Ask Question V1 Ask Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/learn": {
-      "post": {
-        "summary": "Learn",
-        "operationId": "learn_v1_learn_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BirthIdentityRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Learn V1 Learn Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/report.pdf": {
-      "post": {
-        "summary": "Report Pdf",
-        "description": "Kundli and plain English reading as a PDF. Built in memory and returned. Nothing is stored.",
-        "operationId": "report_pdf_v1_report_pdf_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BirthIdentityRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/sample": {
-      "get": {
-        "summary": "Sample",
-        "description": "The landing page preview. Real engine output for an invented birth, so the preview is never a mock up.",
-        "operationId": "sample_v1_sample_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Sample V1 Sample Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/topics": {
-      "get": {
-        "summary": "Topics",
-        "operationId": "topics_v1_topics_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Topics V1 Topics Get"
-                }
-              }
-            }
-          }
-        }
-      }
+     }
     }
+   }
   },
-  "components": {
-    "schemas": {
-      "AskRequest": {
-        "properties": {
-          "birth_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Birth Date"
-          },
-          "birth_time": {
-            "type": "string",
-            "format": "time",
-            "title": "Birth Time"
-          },
-          "latitude": {
-            "type": "number",
-            "exclusiveMaximum": 90.0,
-            "exclusiveMinimum": -90.0,
-            "title": "Latitude"
-          },
-          "longitude": {
-            "type": "number",
-            "maximum": 180.0,
-            "minimum": -180.0,
-            "title": "Longitude"
-          },
-          "place_name": {
-            "type": "string",
-            "maxLength": 120,
-            "title": "Place Name",
-            "default": ""
-          },
-          "timezone_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Timezone Id"
-          },
-          "fold": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 1.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fold"
-          },
-          "config": {
-            "$ref": "#/components/schemas/ConfigIn",
-            "default": {
-              "ayanamsha": "lahiri",
-              "node_type": "mean"
-            }
-          },
-          "question": {
-            "type": "string",
-            "maxLength": 400,
-            "minLength": 1,
-            "title": "Question"
-          },
-          "depth": {
-            "type": "string",
-            "pattern": "^(simple|detailed|expert|teach|technical)$",
-            "title": "Depth",
-            "description": "simple, detailed, expert or teach",
-            "default": "detailed"
-          },
-          "context_topic": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 40
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Context Topic"
-          }
-        },
-        "type": "object",
-        "required": [
-          "birth_date",
-          "birth_time",
-          "latitude",
-          "longitude",
-          "question"
-        ],
-        "title": "AskRequest"
-      },
-      "BirthIdentityRequest": {
-        "properties": {
-          "birth_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Birth Date"
-          },
-          "birth_time": {
-            "type": "string",
-            "format": "time",
-            "title": "Birth Time"
-          },
-          "latitude": {
-            "type": "number",
-            "exclusiveMaximum": 90.0,
-            "exclusiveMinimum": -90.0,
-            "title": "Latitude"
-          },
-          "longitude": {
-            "type": "number",
-            "maximum": 180.0,
-            "minimum": -180.0,
-            "title": "Longitude"
-          },
-          "place_name": {
-            "type": "string",
-            "maxLength": 120,
-            "title": "Place Name",
-            "default": ""
-          },
-          "timezone_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Timezone Id"
-          },
-          "fold": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 1.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fold"
-          },
-          "config": {
-            "$ref": "#/components/schemas/ConfigIn",
-            "default": {
-              "ayanamsha": "lahiri",
-              "node_type": "mean"
-            }
-          }
-        },
-        "type": "object",
-        "required": [
-          "birth_date",
-          "birth_time",
-          "latitude",
-          "longitude"
-        ],
-        "title": "BirthIdentityRequest"
-      },
-      "ConfigIn": {
-        "properties": {
-          "ayanamsha": {
-            "type": "string",
-            "title": "Ayanamsha",
-            "description": "One of ('lahiri', 'krishnamurti', 'raman')",
-            "default": "lahiri"
-          },
-          "node_type": {
-            "type": "string",
-            "title": "Node Type",
-            "description": "One of ('mean', 'true')",
-            "default": "mean"
-          }
-        },
-        "type": "object",
-        "title": "ConfigIn"
-      },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "type": "array",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "title": "HTTPValidationError"
-      },
-      "ValidationError": {
-        "properties": {
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Location"
-          },
-          "msg": {
-            "type": "string",
-            "title": "Message"
-          },
-          "type": {
-            "type": "string",
-            "title": "Error Type"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "ctx": {
-            "type": "object",
-            "title": "Context"
-          }
-        },
-        "type": "object",
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError"
+  "/v1/conventions": {
+   "get": {
+    "summary": "Conventions",
+    "operationId": "conventions_v1_conventions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Conventions V1 Conventions Get"
+        }
+       }
       }
+     }
     }
+   }
+  },
+  "/v1/locations/search": {
+   "get": {
+    "summary": "Search Locations",
+    "operationId": "search_locations_v1_locations_search_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Q"
+      }
+     },
+     {
+      "name": "country",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Country"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 10,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "prefix",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Prefix"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Search Locations V1 Locations Search Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/birth-identity": {
+   "post": {
+    "summary": "Birth Identity",
+    "operationId": "birth_identity_v1_birth_identity_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BirthIdentityRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Birth Identity V1 Birth Identity Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/chart": {
+   "post": {
+    "summary": "Chart",
+    "description": "Everything calculated for a birth. Record, chart facts, divisional charts, Dasha, yogas, transits,\na profile of each graha, and what would change if the birth time were a few minutes off.",
+    "operationId": "chart_v1_chart_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BirthIdentityRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Chart V1 Chart Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/area": {
+   "post": {
+    "summary": "Area",
+    "description": "The full reading for one of the 16 life areas, with houses, lords, evidence for and against, divisional\nchart evidence, Dasha timing and what cannot be concluded.",
+    "operationId": "area_v1_area_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AreaRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Area V1 Area Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/areas": {
+   "post": {
+    "summary": "Areas",
+    "description": "All 16 life areas at a glance. The rating of each and the counts behind it.",
+    "operationId": "areas_v1_areas_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BirthIdentityRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Areas V1 Areas Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/period": {
+   "post": {
+    "summary": "Period",
+    "description": "Why a Dasha period is read the way it is, from the period lords' place in the birth chart.",
+    "operationId": "period_v1_period_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PeriodRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Period V1 Period Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/ask": {
+   "post": {
+    "summary": "Ask Question",
+    "description": "Answer a question from chart evidence. Deterministic rules. No outside service.",
+    "operationId": "ask_question_v1_ask_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AskRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Ask Question V1 Ask Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/learn": {
+   "post": {
+    "summary": "Learn",
+    "operationId": "learn_v1_learn_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BirthIdentityRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Learn V1 Learn Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/report.pdf": {
+   "post": {
+    "summary": "Report Pdf",
+    "description": "A birth chart PDF. Built in memory and returned. Nothing is stored.\n\nkind      kundali, the one page landscape Janma Rashi Kundali (the default). comprehensive, every divisional chart\n          and the life area readings. essential, two pages with D1, D9, positions and the Dasha summary.\npaper     letter or a4, for the one page Kundali.\nvarga     when given, returns that one divisional chart alone.",
+    "operationId": "report_pdf_v1_report_pdf_post",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "kundali",
+       "title": "Kind"
+      }
+     },
+     {
+      "name": "varga",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Varga"
+      }
+     },
+     {
+      "name": "paper",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "letter",
+       "title": "Paper"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BirthIdentityRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/sample": {
+   "get": {
+    "summary": "Sample",
+    "description": "The landing page preview. Real engine output for an invented birth, so the preview is never a mock up.",
+    "operationId": "sample_v1_sample_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Sample V1 Sample Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/topics": {
+   "get": {
+    "summary": "Topics",
+    "operationId": "topics_v1_topics_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Topics V1 Topics Get"
+        }
+       }
+      }
+     }
+    }
+   }
   }
+ },
+ "components": {
+  "schemas": {
+   "AreaRequest": {
+    "properties": {
+     "birth_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Birth Date"
+     },
+     "birth_time": {
+      "type": "string",
+      "format": "time",
+      "title": "Birth Time"
+     },
+     "latitude": {
+      "type": "number",
+      "exclusiveMaximum": 90.0,
+      "exclusiveMinimum": -90.0,
+      "title": "Latitude"
+     },
+     "longitude": {
+      "type": "number",
+      "maximum": 180.0,
+      "minimum": -180.0,
+      "title": "Longitude"
+     },
+     "place_name": {
+      "type": "string",
+      "maxLength": 120,
+      "title": "Place Name",
+      "default": ""
+     },
+     "timezone_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timezone Id"
+     },
+     "fold": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fold"
+     },
+     "config": {
+      "$ref": "#/components/schemas/ConfigIn",
+      "default": {
+       "ayanamsha": "lahiri",
+       "node_type": "mean"
+      }
+     },
+     "area": {
+      "type": "string",
+      "maxLength": 40,
+      "title": "Area"
+     }
+    },
+    "type": "object",
+    "required": [
+     "birth_date",
+     "birth_time",
+     "latitude",
+     "longitude",
+     "area"
+    ],
+    "title": "AreaRequest"
+   },
+   "AskRequest": {
+    "properties": {
+     "birth_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Birth Date"
+     },
+     "birth_time": {
+      "type": "string",
+      "format": "time",
+      "title": "Birth Time"
+     },
+     "latitude": {
+      "type": "number",
+      "exclusiveMaximum": 90.0,
+      "exclusiveMinimum": -90.0,
+      "title": "Latitude"
+     },
+     "longitude": {
+      "type": "number",
+      "maximum": 180.0,
+      "minimum": -180.0,
+      "title": "Longitude"
+     },
+     "place_name": {
+      "type": "string",
+      "maxLength": 120,
+      "title": "Place Name",
+      "default": ""
+     },
+     "timezone_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timezone Id"
+     },
+     "fold": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fold"
+     },
+     "config": {
+      "$ref": "#/components/schemas/ConfigIn",
+      "default": {
+       "ayanamsha": "lahiri",
+       "node_type": "mean"
+      }
+     },
+     "question": {
+      "type": "string",
+      "maxLength": 400,
+      "minLength": 1,
+      "title": "Question"
+     },
+     "depth": {
+      "type": "string",
+      "pattern": "^(simple|detailed|expert|teach|technical)$",
+      "title": "Depth",
+      "description": "simple, detailed, expert or teach",
+      "default": "detailed"
+     },
+     "context_topic": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Context Topic"
+     }
+    },
+    "type": "object",
+    "required": [
+     "birth_date",
+     "birth_time",
+     "latitude",
+     "longitude",
+     "question"
+    ],
+    "title": "AskRequest"
+   },
+   "BirthIdentityRequest": {
+    "properties": {
+     "birth_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Birth Date"
+     },
+     "birth_time": {
+      "type": "string",
+      "format": "time",
+      "title": "Birth Time"
+     },
+     "latitude": {
+      "type": "number",
+      "exclusiveMaximum": 90.0,
+      "exclusiveMinimum": -90.0,
+      "title": "Latitude"
+     },
+     "longitude": {
+      "type": "number",
+      "maximum": 180.0,
+      "minimum": -180.0,
+      "title": "Longitude"
+     },
+     "place_name": {
+      "type": "string",
+      "maxLength": 120,
+      "title": "Place Name",
+      "default": ""
+     },
+     "timezone_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timezone Id"
+     },
+     "fold": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fold"
+     },
+     "config": {
+      "$ref": "#/components/schemas/ConfigIn",
+      "default": {
+       "ayanamsha": "lahiri",
+       "node_type": "mean"
+      }
+     }
+    },
+    "type": "object",
+    "required": [
+     "birth_date",
+     "birth_time",
+     "latitude",
+     "longitude"
+    ],
+    "title": "BirthIdentityRequest"
+   },
+   "ConfigIn": {
+    "properties": {
+     "ayanamsha": {
+      "type": "string",
+      "title": "Ayanamsha",
+      "description": "One of ('lahiri', 'krishnamurti', 'raman')",
+      "default": "lahiri"
+     },
+     "node_type": {
+      "type": "string",
+      "title": "Node Type",
+      "description": "One of ('mean', 'true')",
+      "default": "mean"
+     }
+    },
+    "type": "object",
+    "title": "ConfigIn"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "PeriodRequest": {
+    "properties": {
+     "birth_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Birth Date"
+     },
+     "birth_time": {
+      "type": "string",
+      "format": "time",
+      "title": "Birth Time"
+     },
+     "latitude": {
+      "type": "number",
+      "exclusiveMaximum": 90.0,
+      "exclusiveMinimum": -90.0,
+      "title": "Latitude"
+     },
+     "longitude": {
+      "type": "number",
+      "maximum": 180.0,
+      "minimum": -180.0,
+      "title": "Longitude"
+     },
+     "place_name": {
+      "type": "string",
+      "maxLength": 120,
+      "title": "Place Name",
+      "default": ""
+     },
+     "timezone_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timezone Id"
+     },
+     "fold": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fold"
+     },
+     "config": {
+      "$ref": "#/components/schemas/ConfigIn",
+      "default": {
+       "ayanamsha": "lahiri",
+       "node_type": "mean"
+      }
+     },
+     "mahadasha": {
+      "type": "string",
+      "maxLength": 10,
+      "title": "Mahadasha"
+     },
+     "antardasha": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 10
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Antardasha"
+     }
+    },
+    "type": "object",
+    "required": [
+     "birth_date",
+     "birth_time",
+     "latitude",
+     "longitude",
+     "mahadasha"
+    ],
+    "title": "PeriodRequest"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   }
+  }
+ }
 }

@@ -29,7 +29,7 @@ Fixed fallback sentence. "I do not have sufficient verified chart evidence or cl
 4. Classification never uses rounded values (tested at every boundary).
 5. Every record carries its conventions and a fingerprint (tested).
 6. A reported mismatch never alters a chart. A recalculation creates a new record.
-7. **No language model is used anywhere.** Ask My Astrologer is a deterministic rule engine. It routes a question by keywords, assembles evidence from calculated facts and writes the answer from templates. It cannot state a position, yoga or date that the engine did not compute. A test fails if any AI provider or network library appears in the backend.
+7. **No language model is used anywhere.** Ask Jyotisha is a deterministic rule engine. It routes a question by keywords, assembles evidence from calculated facts and writes the answer from templates. It cannot state a position, yoga or date that the engine did not compute. A test fails if any AI provider or network library appears in the backend.
 8. **A verifier test checks the answers.** For 25 random charts, every area, every depth and 7 other question types, each statement of the form "planet is in sign in house" and each date is checked against the calculation record. Over 3000 statements are checked on every test run, with 0 mismatches allowed.
 9. A yoga fires only when every required condition holds. Each has a negative test.
 10. Unsupported topics are declined with the fixed sentence. Lucky numbers and colours, gemstones, remedies, mantras, chart matching and anything unrecognised.
