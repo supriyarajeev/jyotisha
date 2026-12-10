@@ -1502,3 +1502,84 @@ def test_IDENT_002_long_values_wrap_without_moving_the_other_columns(live_server
     card = page.locator("#identity-card").bounding_box()
     assert pop["x"] >= card["x"] - 1 and pop["x"] + pop["width"] <= card["x"] + card["width"] + 1 and page.evaluate(NO_SIDEWAYS)
     ctx.close()
+
+
+# ---------- Step 2. The confirmation screen uses the same identity summary as the Overview (version 0.9.1) ----------
+
+def _tiles(page, scope):
+    return page.evaluate(IDENTITY_PROBE.replace("#identity-card", scope))
+
+
+def _words(page, scope):
+    return page.evaluate("""(s) => [...document.querySelectorAll(s + ' .identity .tile')].map(t => [t.querySelector('.k span').innerText, t.querySelector('.v').innerText,
+        t.querySelector('.s').innerText, t.querySelector('.term-help') ? t.querySelector('.term-help').getAttribute('data-term') : null])""", scope)
+
+
+@pytest.mark.parametrize("size,cols", [("w320", 1), ("w390", 1), ("w430", 1), ("w768", 3), ("tablet", 3), ("w1024", 3), ("desktop", 5)])
+@pytest.mark.parametrize("birth", [("1990-01-15", "06:30", "Bengal", "Bengaluru"), ("1975-06-15", "12:00", "Chennai", "Chennai"), ("1985-03-02", "09:15", "new york", "New York"),
+                                   ("1996-02-29", "23:58", "london", "London")])
+def test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview(live_server, browser, size, cols, birth):
+    ctx, page = _page(browser, size)
+    page.goto(live_server)
+    _fill(page, date=birth[0], hhmm=birth[1], typed=birth[2], pick=birth[3])
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    tiles = _tiles(page, "#confirm-identity")
+    said = _words(page, "#confirm-identity")
+    assert [w[0].upper() for w in said] == ["JANMA RASHI", "JANMA NAKSHATRA", "PADA", "NAKSHATRA LORD", "LAGNA"]
+    assert all(not t["clipped"] for t in tiles)                                            # every label in full
+    assert page.evaluate("[...document.querySelectorAll('#confirm-identity .k span')].every(s => getComputedStyle(s).textOverflow !== 'ellipsis')")
+    rows = {}
+    for t in tiles:
+        rows.setdefault(round(t["tile"][1]), []).append(t)
+    assert [len(r) for _, r in sorted(rows.items())] == {5: [5], 3: [3, 2], 2: [2, 2, 1], 1: [1] * 5}[cols]
+    for _, row in sorted(rows.items()):
+        assert max(t["value"][1] for t in row) - min(t["value"][1] for t in row) <= 1.5 and max(t["desc"][1] for t in row) - min(t["desc"][1] for t in row) <= 1.5
+        widths = [t["tile"][2] - t["tile"][0] for t in row]
+        assert max(widths) - min(widths) <= 1.5
+    for t in tiles:
+        if t["help"]:
+            assert abs((t["help"][1] + t["help"][3]) / 2 - (t["label"][1] + t["label"][3]) / 2) <= 2 and 0 <= t["help"][0] - t["label"][2] <= 14
+    card = page.locator("#confirm-identity").bounding_box()
+    details = page.locator("#confirm-details").bounding_box()
+    assert abs(card["width"] - details["width"]) <= 1 and abs(card["x"] - details["x"]) <= 1
+    if size == "desktop":
+        assert 1000 <= card["width"] <= 1060
+    # The order of the step is unchanged, and the warnings keep their place.
+    order = page.evaluate("""() => { const w = document.querySelector('.confirm-wide'); return [...w.children].map(c => c.id || (c.querySelector('h2,h3') ? c.querySelector('h2,h3').innerText : c.className)); }""")
+    assert order[0] == "Verify your birth identity" and order[1] == "confirm-identity" and order[2] == "confirm-details"
+    warned = page.evaluate("JSON.parse(localStorage.getItem('jyotisha.profile.v1') || '{}')") is not None and page.locator(".notice.warn").count()
+    if warned:
+        assert order[3] == "Worth double checking" and page.locator(".notice.warn").is_visible() and page.locator(".notice.warn li").count() >= 1
+    assert page.evaluate(NO_SIDEWAYS)
+    page.get_by_role("button", name="These are correct. Open my chart").click()
+    page.locator("#identity-card .identity .tile").first.wait_for()
+    assert _words(page, "#identity-card") == said                                          # the same five values, words and help on both screens
+    over = _tiles(page, "#identity-card")
+    if size == "desktop":
+        assert abs((over[0]["tile"][2] - over[0]["tile"][0]) - (tiles[0]["tile"][2] - tiles[0]["tile"][0])) <= 2   # and the same column width
+    assert page.errors == []
+    ctx.close()
+
+
+def test_CONF_002_a_birth_near_a_boundary_keeps_its_warning_and_the_chart_is_not_changed(live_server, browser):
+    ctx, page = _page(browser)
+    posts = []
+    page.on("request", lambda r: posts.append(r.post_data_json) if r.method == "POST" and r.url.endswith("/v1/chart") else None)
+    page.goto(live_server)
+    _fill(page)
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    want = client.post("/v1/chart", json=BODY).json()["record"]
+    b = want["birth_identity"]
+    said = {w[0].upper(): w[1] for w in _words(page, "#confirm-identity")}
+    assert said == {"JANMA RASHI": b["janma_rashi"], "JANMA NAKSHATRA": b["janma_nakshatra"], "PADA": str(b["nakshatra_pada"]), "NAKSHATRA LORD": b["nakshatra_lord"], "LAGNA": b["lagna"]}
+    if want.get("warnings"):
+        box = page.locator(".notice.warn")
+        assert box.is_visible() and [t.strip() for t in box.locator("li").all_inner_texts()] == want["warnings"]
+    assert len(posts) == 1 and posts[0]["birth_time"].startswith("06:30") and posts[0]["birth_date"] == "1990-01-15"   # the layout change sends nothing new
+    page.locator('#confirm-identity .term-help').first.click()
+    assert page.locator("#confirm-identity .term-pop").is_visible()
+    page.get_by_role("button", name="Something is incorrect. Edit my birth details").click()
+    assert page.input_value("#bdate") == "1990-01-15" and page.input_value("#btime") == "06:30"
+    ctx.close()

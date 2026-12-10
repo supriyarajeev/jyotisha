@@ -807,13 +807,14 @@
     function tile(k, v, s, term) {
       return el("div", { class: "tile" }, el("div", { class: "k" }, el("span", { text: k }), term ? termHelp(term) : null), el("div", { class: "v", text: v }), s ? el("div", { class: "s", text: s }) : null);
     }
-    return el("div", { class: "identity" },
+    // The one birth identity summary. The confirmation step and the Overview both call this, so they cannot drift apart.
+    return el("div", { class: "identity-wrap" }, el("div", { class: "identity" },
       tile("Janma Rashi", b.janma_rashi, b.janma_rashi_english + " · Moon sign", "Rashi"),
       tile("Janma Nakshatra", b.janma_nakshatra, "Birth star", "Nakshatra"),
       tile("Pada", String(b.nakshatra_pada), "Quarter of the Nakshatra", "Pada"),
       tile("Nakshatra lord", b.nakshatra_lord, "Lord of the birth star"),
       tile("Lagna", b.lagna, b.lagna_english + " · " + b.lagna_degrees.split("'")[0] + "′", "Lagna")
-    );
+    ));
   }
   function simpleCards(cards) {
     return el("div", { class: "simple-cards" }, (cards || []).map(function (c) {
@@ -912,13 +913,13 @@
   function viewConfirm() {
     var rec = state.record;
     if (!rec) return viewForm();
-    return el("div", { class: "narrow stack" },
+    return el("div", { class: "confirm-wide stack" },
       el("div", null,
         el("div", { class: "eyebrow", text: "Step 2 of 3" }),
         el("h2", { text: "Verify your birth identity" }),
         el("p", { class: "muted", text: "These values were calculated from the details you entered. Compare them with what your family records say before you continue." })),
-      el("div", { class: "card" }, identityTiles(rec)),
-      el("div", { class: "card" }, el("h3", { text: "Birth details as understood" }), birthSummary(rec)),
+      el("div", { class: "card", id: "confirm-identity" }, identityTiles(rec)),
+      el("div", { class: "card", id: "confirm-details" }, el("h3", { text: "Birth details as understood" }), birthSummary(rec)),
       warningsBox(rec),
       el("div", { class: "card" }, el("h3", { text: "Calculation settings" }), conventions(rec)),
       sensitivityCard(),

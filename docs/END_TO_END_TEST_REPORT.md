@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 17.29 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 18.27 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 1124 |
-| Passed | 1123 |
+| Automated tests collected | 1153 |
+| Passed | 1152 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 334 seconds |
+| Run time | 347 seconds |
 
 ## 2. Result by suite
 
@@ -30,12 +30,12 @@ Generated 10 December 2026, 17.29 UTC from a real run of the complete suite on t
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 120 | 120 | 0 | 0 |
+| `test_regression_browser.py` | 149 | 149 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 1124 | 1123 | 0 | 1 |
+| Total | 1153 | 1152 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -559,6 +559,40 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | IDENT 002 | Long values wrap without moving the other columns (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_002_long_values_wrap_without_moving_the_other_columns[desktop]` |
 | IDENT 002 | Long values wrap without moving the other columns (w320) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_002_long_values_wrap_without_moving_the_other_columns[w320]` |
 | IDENT 002 | Long values wrap without moving the other columns (w768) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_002_long_values_wrap_without_moving_the_other_columns[w768]` |
+
+### Confirmation step identity summary
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth0-desktop-5) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth0-desktop-5]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth0-tablet-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth0-tablet-3]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth0-w1024-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth0-w1024-3]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth0-w320-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth0-w320-1]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth0-w390-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth0-w390-1]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth0-w430-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth0-w430-1]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth0-w768-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth0-w768-3]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth1-desktop-5) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth1-desktop-5]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth1-tablet-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth1-tablet-3]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth1-w1024-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth1-w1024-3]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth1-w320-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth1-w320-1]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth1-w390-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth1-w390-1]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth1-w430-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth1-w430-1]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth1-w768-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth1-w768-3]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth2-desktop-5) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth2-desktop-5]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth2-tablet-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth2-tablet-3]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth2-w1024-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth2-w1024-3]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth2-w320-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth2-w320-1]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth2-w390-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth2-w390-1]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth2-w430-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth2-w430-1]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth2-w768-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth2-w768-3]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth3-desktop-5) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth3-desktop-5]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth3-tablet-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth3-tablet-3]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth3-w1024-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth3-w1024-3]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth3-w320-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth3-w320-1]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth3-w390-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth3-w390-1]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth3-w430-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth3-w430-1]` |
+| CONF 001 | Confirmation step shows the same identity card as the overview (birth3-w768-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth3-w768-3]` |
+| CONF 002 | A birth near a boundary keeps its warning and the chart is not changed | As expected | Pass | `tests/test_regression_browser.py::test_CONF_002_a_birth_near_a_boundary_keeps_its_warning_and_the_chart_is_not_changed` |
 
 ### Life areas. Three part reading and weighed label
 
