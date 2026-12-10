@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 02.41 UTC from a real run of the complete suite on the branch `refinement`. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 03.14 UTC from a real run of the complete suite on the branch `refinement`. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 871 |
-| Passed | 870 |
+| Automated tests collected | 872 |
+| Passed | 871 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 6 |
-| Run time | 90 seconds |
+| Run time | 97 seconds |
 
 ## 2. Result by suite
 
@@ -25,14 +25,14 @@ Generated 10 December 2026, 02.41 UTC from a real run of the complete suite on t
 | `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
 | `test_privacy.py` | 8 | 8 | 0 | 0 |
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
-| `test_refinement.py` | 61 | 61 | 0 | 0 |
+| `test_refinement.py` | 62 | 62 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
 | `test_regression_browser.py` | 24 | 24 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 871 | 870 | 0 | 1 |
+| Total | 872 | 871 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -283,6 +283,12 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | REG 062 | Shared transit scan matches a direct scan from the exact moment | As expected | Pass | `tests/test_regression_api.py::test_REG_062_shared_transit_scan_matches_a_direct_scan_from_the_exact_moment` |
 | REG 063 | Chart calculation stays fast | As expected | Pass | `tests/test_regression_api.py::test_REG_063_chart_calculation_stays_fast` |
 | REG 064 | Large responses are compressed and keep their security headers | As expected | Pass | `tests/test_regression_api.py::test_REG_064_large_responses_are_compressed_and_keep_their_security_headers` |
+
+### Release behaviour
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| REL 001 | Page files are revalidated so a new release shows at once | As expected | Pass | `tests/test_refinement.py::test_REL_001_page_files_are_revalidated_so_a_new_release_shows_at_once` |
 
 ### Astronomical validation, Chennai fixture
 

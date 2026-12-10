@@ -23,6 +23,7 @@ GROUP = OrderedDict([
     ("KUN", ("One page Kundali PDF", "tests/test_refinement.py")), ("PDF", ("Other PDF reports", "tests/test_refinement.py")),
     ("E2E", ("Browser journey, desktop", "tests/test_regression_browser.py")), ("MOB", ("Browser journey at nine viewports", "tests/test_regression_browser.py")),
     ("A11Y", ("Keyboard and contrast", "tests/test_regression_browser.py")), ("REG", ("API regression from the earlier audit", "tests/test_regression_api.py")),
+    ("REL", ("Release behaviour", "tests/test_refinement.py")),
     ("AST", ("Astronomical validation, Chennai fixture", "tests/test_fixture_chennai.py")),
 ])
 BLOCKED = [

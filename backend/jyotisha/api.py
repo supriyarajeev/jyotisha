@@ -108,6 +108,10 @@ async def guards(request: Request, call_next):
         response.headers.setdefault(k, v)
     if path.startswith("/v1/"):
         response.headers["Cache-Control"] = "no-store"        # chart data is personal. Never cache it
+    elif path.startswith("/static/fonts/"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"        # always ask the server, so a new release shows at once
     return response
 
 

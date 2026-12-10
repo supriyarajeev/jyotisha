@@ -367,3 +367,12 @@ def test_PDF_006_page_offers_all_three_downloads():
     for needed in ("Download Kundali (PDF)", "Full report, all charts (PDF)", "Rāśi and Navamsa, two pages (PDF)", "This chart only, D", '"?kind=comprehensive"',
                    '"?kind=essential"', '"?varga=" + n', '"?paper=" + paperSize()', "US Letter", "A4"):
         assert needed in js, needed
+
+
+def test_REL_001_page_files_are_revalidated_so_a_new_release_shows_at_once():
+    for path in ("/", "/static/app.js", "/static/styles.css"):
+        r = client.get(path)
+        assert r.headers["cache-control"] == "no-cache", path
+    js = client.get("/static/app.js")
+    assert client.get("/static/app.js", headers={"If-None-Match": js.headers["etag"]}).status_code == 304
+    assert "immutable" in client.get("/static/fonts/source-serif-4-latin-wght-normal.woff2").headers["cache-control"]
