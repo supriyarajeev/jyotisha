@@ -54,7 +54,7 @@ Audit date 9 December 2026. Branch `audit-improvements`. These items are open af
 | K 17 | Low | PDF | The Essential report is three pages for most charts and four for some, depending on the chart and not on the place name. Seen for an invented birth at 51.5 north, 3.2 west | One extra page with little on it | Review the page break rule in `report.py` in a PDF task. Left alone here because this fix was not to touch PDFs |
 | K 18 | Low | Places | 1,494 of 34,006 listed cities have no state or province name in the bundled data, and towns under 15,000 people are not listed | Those cities show as City, Country. Small towns need manual coordinates | Bundle the GeoNames first level table directly, and consider the 5,000 population list |
 | K 19 | Medium | Interpretation | From version 0.9.0 the life area label is reached by weighing the main factors, not by counting. On three review charts 23 of 45 labels changed | A user who saw an earlier version will see different labels on some areas | See `LIFE_AREAS_INTERPRETATION_REVIEW.md`. Review by a practising astrologer is still outstanding |
-| K 20 | Low | PDF | The Comprehensive report is now 35 to 36 pages and the Essential 5 to 6 (0.10.0) | Longer downloads | Review length once the wording has been read by users |
+| K 20 | Low | PDF | The Comprehensive report is 34 to 36 pages and the Essential 4 to 5 (0.11.0) | Longer downloads | Review length once the wording has been read by users |
 | K 21 | High | Sources | 0 of 22 interpretive rules are verified against a classical text. No edition has been selected | The product cannot be described as based on the classical texts | A reviewer with the texts follows section 8 of `REFERENCE_USAGE_AUDIT.md`, one rule at a time |
 | K 22 | Medium | Validation | No whole chart comparison with Jagannatha Hora or Parashara's Light | Agreement with those programs is not established | Enter one chart by hand from each program into the existing harness |
 | K 23 | Low | Validation | A constant difference of about 0.05 arcsecond from JPL Horizons is unexplained | None in practice | Compare precession and nutation models when time allows |
@@ -62,6 +62,9 @@ Audit date 9 December 2026. Branch `audit-improvements`. These items are open af
 | K 25 | Medium | Interpretation | "How it may show up in life" and "everyday life" lines have not been reviewed by a practising astrologer | They may read as more specific than the tradition supports | Review by an astrologer, one area and one yoga kind at a time |
 | K 26 | Low | Yogas | Neecha Bhanga is still not evaluated. A debilitated planet in a yoga is described as needing time | A cancelled debilitation is read as weaker than it should be | Add the cancellation rule once a source is chosen |
 | K 27 | Low | Timing | Yoga and area timing uses Vimshottari periods only. Transits are not used | Timing statements are coarse | Add transit checks for Saturn and Jupiter |
+| K 28 | Medium | Interpretation | Two different charts share about 29% of whole sentences in the Essential report | Readers comparing reports will see familiar sentences | Larger sentence tables, or an outside model with the privacy cost that brings |
+| K 29 | Low | Interpretation | Only D9 and D10 inform the default reading. D7 and D24 are left out because they shift with small errors in birth time | Children and education readings rest on the birth chart alone | Use them when the birth time is confirmed as exact |
+| K 30 | Low | Interpretation | Life stage is taken from age only | A married 22 year old and a single one read alike | Optional questions about circumstances, if the owner wants them |
 
 ## 2. Tests that could not be run
 

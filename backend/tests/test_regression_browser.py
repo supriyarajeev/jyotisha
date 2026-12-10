@@ -253,17 +253,20 @@ def test_E2E_008_sixteen_life_areas_open_chart_specific_readings(live_server, br
         want = client.post("/v1/area", json={**BODY, "area": key}).json()
         _until(page, lambda: want["main"]["takeaway"] in page.locator("#area-reading").inner_text())
         card = page.locator("#area-reading .card")
-        assert [h.strip() for h in card.locator("#area-main h3").all_inner_texts()] == ["What this area represents", "Personal interpretation", "Strengths and opportunities", "Challenges and their significance", "How this may show up in everyday life", "Timing and life phases", "Overall assessment"]
+        parts = [("What your chart says", "interpretation"), ("Your strengths here", "strengths"), ("What may take effort", "challenges"), ("In everyday life", "everyday"), ("Timing", "timing")]
+        assert [h.strip() for h in card.locator("#area-main h3").all_inner_texts()] == ["What this area represents"] + [h for h, k in parts if want["main"][k]] + ["Overall assessment"]
         assert page.locator("#area-represents").inner_text() == want["main"]["represents"]
         assert [p.strip() for p in page.locator("#area-interpretation p").all_inner_texts()] == want["main"]["interpretation"]
         for part in ("strengths", "challenges", "everyday", "timing"):
-            assert [p.strip() for p in page.locator(f"#area-{part} p").all_inner_texts()] == want["main"][part] and want["main"][part]
+            assert [p.strip() for p in page.locator(f"#area-{part} p").all_inner_texts()] == want["main"][part]
+        shown = page.locator("#area-main").inner_text()
+        assert not re.search(r"\d+(st|nd|rd|th) house", shown)                                # the default reading narrates no placements
         deep = page.locator("#area-reasoning")
         assert deep.get_attribute("open") is None and deep.locator("summary").inner_text().strip() == "Explore the traditional reasoning"   # optional, closed by default
         assert page.locator("#area-reading details").count() == 2 and page.locator("#area-reading table").count() == 0
         deep.locator("summary").click()
         heads = [h.strip() for h in deep.locator("h4").all_inner_texts()]
-        assert heads == [x["heading"] for x in want["reasoning"]] and heads[0] == "Houses and their lords"
+        assert heads == [x["heading"] for x in want["reasoning"]] and heads[:2] == ["How the chart is read here", "Houses and their lords"]
         behind = page.locator("#area-principles")
         assert behind.get_attribute("open") is None and behind.locator("summary").inner_text().strip() == "Traditional principles behind this reading"
         behind.locator("summary").click()
@@ -393,7 +396,7 @@ def test_E2E_014_downloads_tab_gives_all_three_reports_and_a_zip(live_server, br
         assert d.value.suggested_filename == name
         _until(page, lambda: "Downloaded today at" in card.locator(".dl-status").inner_text())
         _, pages = _pdf_pages(path)
-        assert (len(pages) == n if n == 1 else len(pages) in (5, 6) if n else len(pages) >= 14) and f"{len(pages)} page" in card.locator(".dl-status").inner_text()
+        assert (len(pages) == n if n == 1 else len(pages) in (4, 5) if n else len(pages) >= 14) and f"{len(pages)} page" in card.locator(".dl-status").inner_text()
         texts[kind] = " ".join(pages)
         assert card.locator(f'[data-action="view-{kind}"]').count() == 1
     # The same canonical values in all three files and on the screen.
@@ -403,8 +406,8 @@ def test_E2E_014_downloads_tab_gives_all_three_reports_and_a_zip(live_server, br
         assert fp in text, kind
         assert b["janma_nakshatra"] in text and b["lagna"] in text and "26°08" in text, kind
         for name, g in chart["record"]["grahas"].items():
-            assert g["degrees_in_rashi_dms"].split("'")[0] in text, (kind, name)
-    assert "Yogas in your chart" in texts["comprehensive"] and "Your horoscope at a glance" in texts["essential"] and "Words used in this report" in texts["comprehensive"] and "IN SIMPLE WORDS" in texts["essential"]
+            assert kind == "essential" or g["degrees_in_rashi_dms"].split("'")[0] in text, (kind, name)
+    assert "Yogas in your chart" in texts["comprehensive"] and "Understanding your horoscope" in texts["essential"] and "Words used in this report" in texts["comprehensive"] and "IN SIMPLE WORDS" in texts["essential"]
     with page.expect_download() as d:
         page.locator('[data-action="download-zip"]').click()
     z = tmp_path / d.value.suggested_filename
@@ -472,7 +475,7 @@ def test_E2E_016_glossary_term_help_and_three_levels_of_explanation(live_server,
     first = page.locator("#yoga-card details.yoga").first                                   # the leading yoga is open, the rest are closed
     assert first.get_attribute("open") is not None and first.get_attribute("data-yoga") == want_y["established"][0]["rule_id"]
     shown = first.inner_text()
-    for part in ("Traditional meaning", "What this means in your chart", "How it may show up in life", "When it may become relevant", "In your chart, overall"):
+    for part in ("Traditional meaning", "What it may mean for you", "Why it forms in your chart", "When it may become relevant", "In your chart, overall"):
         assert part.lower() in shown.lower(), part
     assert want_y["established"][0]["conclusion"] in shown and "Met." not in shown           # the rule and its conditions are one level down
     first.locator("details.disclose > summary").click()
@@ -1641,10 +1644,25 @@ def test_INT_014_overview_shows_the_synthesis_and_leads_to_the_yoga_readings(liv
     chart = client.post("/v1/chart", json=BODY).json()
     card = page.locator("#overview-synthesis")
     card.wait_for()
-    assert card.locator("h3").inner_text().strip() == "Your horoscope at a glance"
+    assert card.locator("h3").inner_text().strip() == "Understanding your horoscope"
+    assert [h.strip() for h in card.locator("h4").all_inner_texts()] == [x["heading"] for x in chart["interpretation"]["overview"]["sections"]]
     assert [p.strip() for p in card.locator("p").all_inner_texts()] == chart["interpretation"]["overview"]["points"]
+    assert not re.search(r"\d+(st|nd|rd|th) house|°", card.inner_text())
     box, ident = card.bounding_box(), page.locator("#identity-card").bounding_box()
     assert box["y"] >= ident["y"] + ident["height"] and abs(box["x"] - ident["x"]) < 2 and abs(box["width"] - ident["width"]) < 2     # sits under the identity card, same width
+    _tab(page, "dasha")
+    chapter = page.locator("#life-chapter")
+    assert [h.strip() for h in chapter.locator("h4").all_inner_texts()] == [x["heading"] for x in chart["interpretation"]["periods"]["sections"] if x["points"]]
+    assert [p.strip() for p in chapter.locator("p").all_inner_texts()] == [p for x in chart["interpretation"]["periods"]["sections"] for p in x["points"]]
+    assert chapter.bounding_box()["y"] < page.locator("#now-card").bounding_box()["y"]        # the meaning comes before the date tables
+    _tab(page, "planets")
+    first = page.locator('#planet-cards .planet-card[data-planet="Saturn"]')
+    if first.is_visible():
+        first.locator("> summary").click()
+        assert first.locator(".simple-card h4").first.inner_text().strip().lower() == "what this means in your life"
+        assert first.locator(".simple-card p").first.inner_text().strip() == chart["interpretation"]["planets"]["Saturn"]
+    _tab(page, "dashboard")
+    card = page.locator("#overview-synthesis")
     card.locator('[data-action="see-yogas"]').click()
     page.locator("#yoga-card").wait_for()
     names = [s.strip() for s in page.locator("#yoga-card details.yoga > summary strong").all_inner_texts()]

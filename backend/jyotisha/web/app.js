@@ -839,7 +839,7 @@
   }
   /* Every yoga is read for this chart. What it traditionally means, what it means here, how it may show, what helps or limits it, and when.
      The rule and its conditions sit one level down, for the reader who wants them. All of it comes from the one interpretation of the chart. */
-  var YOGA_PARTS = [["What this means in your chart", "in_chart"], ["How it may show up in life", "in_life"], ["What strengthens it", "strengthens"],
+  var YOGA_PARTS = [["What it may mean for you", "in_life"], ["Why it forms in your chart", "in_chart"], ["What strengthens it", "strengthens"],
     ["What limits it", "limits"], ["When it may become relevant", "timing"]];
   function yogaCard() {
     var y = (state.bundle && state.bundle.interpretation && state.bundle.interpretation.yogas) || { established: [], partial: [], not_evaluated: [], not_established: [], synthesis: [] };
@@ -871,14 +871,25 @@
   }
 
   /* The whole horoscope in a few sentences, from the same interpretation every other page reads. */
+  function sectionsNode(sections) {
+    return (sections || []).filter(function (x) { return x.points && x.points.length; }).map(function (x) {
+      return el("div", { class: "read-section" }, el("h4", { text: x.heading }), x.points.map(function (t) { return el("p", { text: t }); }));
+    });
+  }
   function overviewCard() {
     var o = state.bundle && state.bundle.interpretation && state.bundle.interpretation.overview;
     if (!o) return null;
     return el("div", { class: "card", id: "overview-synthesis", style: "margin-top:1.25rem" }, el("h3", { text: o.title }),
-      o.points.map(function (t) { return el("p", { text: t }); }),
+      sectionsNode(o.sections),
       el("div", { class: "actions no-print" },
         el("button", { class: "btn quiet", type: "button", text: "See the life areas", onclick: function () { go("app", "areas"); } }),
         el("button", { class: "btn quiet", type: "button", text: "See your yogas", "data-action": "see-yogas", onclick: function () { go("app", "areas"); setTimeout(function () { var y = document.getElementById("yoga-card"); if (y) y.scrollIntoView(); }, 0); } })));
+  }
+  /* The running periods as a chapter of life, from the same interpretation. The date tables stay below for reference. */
+  function chapterCard() {
+    var p = state.bundle && state.bundle.interpretation && state.bundle.interpretation.periods;
+    if (!p || !p.sections || !p.sections.length) return null;
+    return el("div", { class: "card", id: "life-chapter", style: "margin-bottom:1.25rem" }, el("h3", { text: p.title }), sectionsNode(p.sections));
   }
 
   function birthSummary(rec) {
@@ -1346,6 +1357,7 @@
     return [
       el("div", { class: "section-title" }, el("h2", { text: "Vimshottari Dasha" }),
         el("span", { class: "muted small", text: "Year of " + d.year_days + " days. Dates are calculated boundaries, not events." })),
+      chapterCard(),
       (state.bundle.dasha_simple ? el("div", { class: "card", id: "dasha-simple", style: "margin-bottom:1.25rem" },
         disclose("Explain this simply", true, simpleCards(state.bundle.dasha_simple.cards.map(function (c) { return { heading: c.heading, text: c.text }; })), "dasha-explain")) : null),
       r ? el("div", { class: "card", id: "now-card" }, el("div", { class: "kind-label", text: "Running now" }),
@@ -1428,8 +1440,8 @@
       ], "area-principles");
   }
 
-  var AREA_PARTS = [["Personal interpretation", "interpretation"], ["Strengths and opportunities", "strengths"], ["Challenges and their significance", "challenges"],
-    ["How this may show up in everyday life", "everyday"], ["Timing and life phases", "timing"]];
+  var AREA_PARTS = [["What your chart says", "interpretation"], ["Your strengths here", "strengths"], ["What may take effort", "challenges"],
+    ["In everyday life", "everyday"], ["Timing", "timing"]];
   function tabAreas() {
     loadAreas();
     var slot = el("div", { id: "area-reading", "aria-live": "polite" });
@@ -1450,6 +1462,7 @@
           el("h3", { text: "What this area represents" }), el("p", { id: "area-represents", text: m.represents || "" }),
           AREA_PARTS.map(function (p) {
             var items = m[p[1]] || [];
+            if (!items.length) return null;                 /* a part with nothing to say is left out, never padded */
             return [el("h3", { text: p[0] }), el("div", { id: "area-" + p[1], class: "area-part" }, items.map(function (t) { return el("p", { text: t }); }))];
           }),
           el("h3", { text: "Overall assessment" }), el("p", { class: "takeaway direct", id: "area-takeaway", text: m.takeaway || "" })),
@@ -1468,7 +1481,7 @@
           .catch(function (err) { slot.textContent = ""; slot.appendChild(el("div", { class: "notice error", text: err.message })); });
       }
     } else {
-      slot.appendChild(el("div", { class: "card" }, el("p", { class: "muted", style: "margin:0", text: "Select an area to open its reading. Each one says what the area covers, what it means in your chart, its strengths and challenges, how it may show in daily life, its timing and an overall assessment. The reasoning is available underneath." })));
+      slot.appendChild(el("div", { class: "card" }, el("p", { class: "muted", style: "margin:0", text: "Select an area to open its reading. Each one says what the area covers, what your chart says about it for you, and what to take from it. The astrological reasoning is available underneath for anyone who wants it." })));
     }
     return [
       el("div", { class: "section-title" }, el("h2", { text: "Life Areas" }),

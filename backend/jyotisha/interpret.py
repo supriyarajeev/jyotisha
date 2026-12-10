@@ -16,13 +16,13 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Optional
 
-from . import guide, reading as R, synthesis
+from . import guide, personal, reading as R, synthesis
 from .consult import AREAS, GENERAL_NOTE, PARTNER_BY_PLANET, RATING, SIGN_TRAITS, WORK_BY_PLANET, _date, _why_relevant, area_main, area_reading, meaning
 from .dasha import running, upcoming
 from .synthesis import FOCUS, GOOD, HARD, NOUN, _join, _n, _o
 from .zodiac import RASHIS
 
-VERSION = "5"                     # interpretation version. Shown in reports, so a reading can be tied to the rules that produced it
+VERSION = "6"                     # interpretation version. Shown in reports, so a reading can be tied to the rules that produced it
 PLANETS7 = ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn")
 ENGLISH = {r[0]: r[1] for r in RASHIS}
 ORDER = ["Strong traditional support", "Moderate traditional support", "Mixed indications", "Limited traditional support"]
@@ -161,10 +161,9 @@ def _in_chart(c: dict, y: dict, states: list[dict]) -> list[str]:
         pts.append(f"The combination joins {what} through {link}. In your chart that means {_hp(owned)} are tied together, and the result is felt mainly where the planets sit, in matters of {_hp(seats)}.")
     elif rid == "YOGA_VIPARITA_RAJA":
         for form, (house, gift) in VIPARITA.items():
-            if form in y.get("chart_facts", "") or any(form in cnd["text"] and cnd["met"] for cnd in y["conditions"]):
-                p = y["planets"][0] if y["planets"] else ""
-                pts.append(f"Yours is the {form} form. The lord of the {house} house, {p}, sits in a house of difficulty, so one difficult factor is contained by another. It is associated with {gift}.")
-        pts.append(f"The planet involved sits in the {_o(states[0]['house'])} house, so this shows in matters of {R.HOUSE_PLAIN[states[0]['house']]}." if states else "")
+            p = c["houses"][house[:-2]]["lord"]
+            if c["planets"][p]["house"] in (6, 8, 12):
+                pts.append(f"{'Yours is' if not pts else 'You also have'} the {form} form. The lord of the {house} house, {p}, sits in the {_o(c['planets'][p]['house'])} house, itself a house of difficulty, so one difficult factor is contained by another. It is associated with {gift}.")
     elif rid in ("YOGA_RUCHAKA", "YOGA_BHADRA", "YOGA_HAMSA", "YOGA_MALAVYA", "YOGA_SHASHA"):
         s = states[0]
         pts.append(f"{_n(s['planet'], True)} is strong in {s['sign']} and stands in the {_o(s['house'])} house, one of the four pillars of the chart. Its qualities therefore colour {R.HOUSE_PLAIN[s['house']]} directly.")
@@ -249,8 +248,10 @@ def yogas(bundle: dict, now: datetime) -> dict:
                     other.setdefault(n, []).append(_n(p))
         also = [f"{_join(ps)} also {'takes' if len(ps) == 1 else 'take'} part in {n}" for n, ps in other.items()]
         e["why"] = why
+        e["expression"] = {"well supported": "prominent", "qualified": "moderate", "weakened": "limited"}[e["tier"]]
         e["conclusion"] = (f"{e['name']} is {place}, because {why}. What it contributes is {THEME.get(e['rule_id'], 'support')}"
                            + (f", most visibly in matters of {_hp(sorted({s['house'] for s in e['_states']}))}." if e["_states"] else ".")
+                           + f" Its expression in your life is likely to be {e['expression']}."
                            + (f" Note that {_join(also)}, so this is the same planetary strength seen from another side, not a separate helping of it." if also else ""))
         del e["_states"]
     partial = []
@@ -336,121 +337,37 @@ def _domain(bundle: dict, key: str, syn: dict) -> list[str]:
     return out
 
 
-def _area(bundle: dict, key: str, now: datetime) -> dict:
-    c = bundle["analysis"]
+def _area(bundle: dict, key: str, now: datetime, age: float, yoga_names: dict) -> dict:
+    """One life area. The personal reading comes first. The placements it rests on are kept as the first part of the optional reasoning."""
     r = area_reading(bundle, key, now)
     m = area_main(bundle, key, r, now)
     syn = r["synthesis"]
-    noun = NOUN[key]
-    yplain = {x["rule_id"]: x for x in r["rules"]}
-    strengths, challenges = [], []
-    for k in syn["lords"]:
-        P = _n(k["planet"], True)
-        if k["verdict"] == "firm":
-            strengths.append(f"{P}, which governs this area, is in sound condition. {_cap(noun)} therefore has a dependable foundation, and effort here tends to be met with results.")
-        elif k["verdict"] == "qualified" and k["place"] == "well":
-            strengths.append(f"{P} is well positioned in the {_o(k['house'])} house, which links {noun} constructively with {R.HOUSE_PLAIN[k['house']]}.")
-            challenges.append(f"{P} is itself {'combust' if k['combust'] else 'in its weakest sign' if k['debilitated'] else 'under strain'}. In practice results in {noun} can be slower to show, or need more deliberate effort, than its good position alone would suggest.")
-        elif k["verdict"] == "qualified":
-            strengths.append(f"{P} is a capable planet, so the capacity for {noun} is there.")
-            challenges.append(f"{P} works from the {_o(k['house'])} house, a demanding position. What {noun} gives tends to come by a longer road, often through matters of {R.HOUSE_PLAIN[k['house']]}.")
-        elif k["verdict"] == "weak":
-            challenges.append(f"{P}, which governs this area, is not well supported. This is the main reason {noun} can ask for patience. It describes effort required, and it does not rule anything out.")
-    strengths += syn["influence_for"]
-    challenges += syn["influence_against"]
-    for k in syn["karakas"]:
-        P = _n(k["planet"], True)
-        if k["verdict"] == "firm":
-            strengths.append(f"{P}, the natural significator, is strong. The underlying capacity for {noun} is good, whatever the circumstances around it.")
-        elif k["verdict"] == "weak":
-            challenges.append(f"{P}, the natural significator, is under strain, so the underlying ease in {noun} has to be built up over time.")
-    for rid in syn["yogas_for"]:
-        strengths.append(f"{yplain[rid]['name']} bears on this area and adds {THEME.get(rid, 'support')}.")
-    for rid in syn["yogas_against"]:
-        challenges.append(f"{yplain[rid]['name']} bears on this area. {R.YOGA_PLAIN.get(rid, '')}")
-    if not strengths:
-        strengths.append(f"No single factor stands out as a clear strength for {noun}. Support here is modest and comes from several small things, not one large one.")
-    if not challenges:
-        challenges.append(f"Nothing among the main factors presses hard on {noun}. Such difficulties as arise are more likely to come from the period you are in than from the chart itself.")
-
-    lord = syn["lords"][0]
-    everyday = [f"{_cap(noun)} tends to develop {WAY[lord['house']]}. With {_n(lord['planet'])} in charge, the approach that suits you here is {STYLE[lord['planet']]}."]
-    touched_hard = [p for p in ("Saturn", "Mars", "Rahu", "Ketu", "Sun", "Moon", "Mercury") if any(s.startswith((p, "The " + p)) for s in syn["influence_against"])]
-    touched_good = [p for p in ("Jupiter", "Venus", "Mercury", "Moon") if any(s.startswith((p, "The " + p)) for s in syn["influence_for"]) and p not in touched_hard]
-    for p in touched_hard[:2]:
-        everyday.append(f"Because of {_n(p)}, {ASKS[p]}.")
-    for p in touched_good[:1]:
-        everyday.append(f"Because of {_n(p)}, {GIVES[p]}.")
-    everyday.append("These are illustrations of how the pattern could show. They are not statements about what has happened or will happen.")
-
-    timing = []
-    run = running(bundle["dasha"], now)
-    if run:
-        live = [(lvl, run[lvl]["lord"]) for lvl in ("mahadasha", "antardasha", "pratyantardasha") if run[lvl]["lord"] in r["relevant_planets"]]
-        if live:
-            timing.append("This area is in focus now. " + " ".join(f"{p}, the {lvl.capitalize()} lord, {_why_relevant(c, key, p) or 'is tied to this area'}." for lvl, p in live[:2]))
-        else:
-            timing.append("The period you are in now does not single this area out. It runs on its natal promise for the time being.")
-    ahead = [u for u in upcoming(bundle["dasha"], now, 8.0) if not u["is_current"] and (u["antardasha"] in r["relevant_planets"])]
-    for u in ahead[:2]:
-        timing.append(f"It comes forward again in the {u["antardasha"]} Antardasha, {_date(u['start'])} to {_date(u['end'])}, because {u['antardasha']} {_why_relevant(c, key, u['antardasha']) or 'is tied to this area'}.")
-    if not ahead:
-        timing.append("No Antardasha in the next eight years belongs to a planet closely tied to this area.")
-
-    interpretation = syn["lord_parts"] + _domain(bundle, key, syn) + syn["karaka_parts"] + [syn["close"]]
-    overall = meaning(key, r["category"])
-    return {**m, "interpretation": interpretation, "strengths": strengths, "challenges": challenges, "everyday": everyday, "timing": timing, "overall": overall,
-            "suggests": interpretation, "takeaway": m["takeaway"], "version": VERSION}
+    p = personal.area(bundle, key, syn, r, yoga_names, THEME, now, age)
+    how = {"heading": "How the chart is read here", "points": syn["lord_parts"] + _domain(bundle, key, syn) + syn["karaka_parts"] + [syn["close"]]}
+    take = p["overall"]
+    if key == "health":
+        take += " This is not medical advice."
+    if key == "wealth":
+        take += " This is not financial advice."
+    return {**m, **p, "reasoning": [how] + list(m["reasoning"]), "suggests": p["interpretation"], "takeaway": take, "version": VERSION}
 
 
 # ---------------------------------------------------------------- overview and periods
 
-def _overview(bundle: dict, areas: dict, yg: dict, now: datetime) -> dict:
-    c = bundle["analysis"]
-    b = bundle["record"]["birth_identity"]
-    lagna = c["lagna"]["sign"]
-    ll = synthesis.condition(c, c["houses"]["1"]["lord"], 1)
-    pts = [f"You were born with {lagna} ({ENGLISH[lagna]}) rising, so {_n(ll['planet'])} is the planet that stands for you. It sits in your {_o(ll['house'])} house, which draws your energy {WAY[ll['house']]}"
-           + {"firm": ". It is in good condition, a sound base for the whole chart.", "moderate": ". Its condition is average, neither a special strength nor a weakness.",
-              "qualified": ". Its position and its own condition pull different ways, a theme that recurs through the chart.", "weak": ". It is under strain, so looking after your energy and direction matters more than usual."}[ll["verdict"]],
-           f"Your Moon is in {b['janma_rashi']} ({b['janma_rashi_english']}), in the star {b['janma_nakshatra']}, in your {_o(c['planets']['Moon']['house'])} house. The Moon shows the mind and what makes you feel settled, which for you is bound up with {R.HOUSE_PLAIN[c['planets']['Moon']['house']]}."]
-    ranked = sorted(areas.values(), key=lambda a: (ORDER.index(a["category"]), list(areas).index(a["key"])))
-    best = [a for a in ranked if a["category"] in ORDER[:2]][:3]
-    hard = [a for a in reversed(ranked) if a["category"] == ORDER[3]][:3] or [a for a in ranked if a["category"] == ORDER[2] and synthesis_weak(a)][:2]
-    if best:
-        pts.append(f"The better supported parts of your chart are {_join(a['label'] for a in best)}. " + best[0]["overall"])
-    if hard:
-        pts.append(f"The parts that ask more of you are {_join(a['label'] for a in hard)}. " + hard[0]["overall"])
-    if not best and not hard:
-        pts.append("No area stands far above or below the rest. The chart is even, with most subjects showing a mix of help and effort.")
-    if yg["established"]:
-        lead = yg["established"][0]
-        pts.append(f"Among the planetary combinations, {lead['name']} " + ("leads" if lead["tier"] != "weakened" else "comes first, though none is strongly placed") + f", because {lead['why']}. Its theme is {THEME.get(lead['rule_id'], 'support')}.")
-    run = running(bundle["dasha"], now)
-    if run:
-        md, ad = run["mahadasha"]["lord"], run["antardasha"]["lord"]
-        mh = c["planets"][md]["house"]
-        focus = [a["label"] for a in areas.values() if a["active_now"]][:3]
-        pts.append(f"You are in the {md} Mahadasha until {_date(run['mahadasha']['end'])}. {_n(md, True)} sits in your {_o(mh)} house, so these years turn on {R.HOUSE_PLAIN[mh]}"
-                   + (f". Within it, the {ad} Antardasha runs until {_date(run['antardasha']['end'])}." if ad != md else ". Its opening Antardasha belongs to the same planet, which sets the tone for the whole.")
-                   + (f" The areas most in focus now are {_join(focus)}." if focus else ""))
-    return {"title": "Your horoscope at a glance", "points": pts, "strongest": [a["key"] for a in best], "demanding": [a["key"] for a in hard]}
-
-
-def synthesis_weak(a: dict) -> bool:
-    return any("not well supported" in x for x in a["challenges"])
-
-
 def build(bundle: dict, now: Optional[datetime] = None) -> dict:
-    """The canonical interpretation of this chart. Built once for a given day and reused by every feature."""
+    """The canonical interpretation of this chart. Built once for a given day and engine version, and reused by every feature."""
     now = now or datetime.now(timezone.utc)
     stamp = now.date().isoformat()
     cached = bundle.get("_interpretation")
-    if cached and cached["as_of"] == stamp:
+    if cached and cached["as_of"] == stamp and cached["version"] == VERSION:
         return cached
-    areas = {k: _area(bundle, k, now) for k in AREAS}
+    age = personal.age_at(bundle, now)
     yg = yogas(bundle, now)
-    out = {"version": VERSION, "as_of": stamp, "fingerprint": bundle["record"]["fingerprint"][:16], "areas": areas, "yogas": yg,
-           "overview": _overview(bundle, areas, yg, now), "note": GENERAL_NOTE}
+    names = {e["rule_id"]: e["name"] for e in yg["established"]}
+    areas = {k: _area(bundle, k, now, age, names) for k in AREAS}
+    per = personal.periods(bundle, areas, yg, now, age)
+    out = {"version": VERSION, "as_of": stamp, "fingerprint": bundle["record"]["fingerprint"][:16], "age": int(age), "stage": personal.stage(age), "areas": areas, "yogas": yg,
+           "periods": per, "overview": personal.overview(bundle, areas, yg, per, ORDER),
+           "planets": {n: personal.planet(bundle, n, yg, now) for n in bundle["analysis"]["planets"]}, "note": GENERAL_NOTE}
     bundle["_interpretation"] = out
     return out

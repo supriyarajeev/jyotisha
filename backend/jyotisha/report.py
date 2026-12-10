@@ -420,21 +420,58 @@ def _yoga_section(bundle: dict, now: datetime) -> list:
     return out
 
 
-def _glance(bundle: dict, now: datetime, brief: bool = False) -> list:
-    """The whole horoscope in a few sentences, then its main strengths, its main challenges and the yogas that matter most."""
-    full = interpret.build(bundle, now)
-    out = [Paragraph(t, BODY) for t in full["overview"]["points"]]
-    ar = full["areas"]
-    good = [f"<b>{ar[k]['label']}.</b> {ar[k]['strengths'][0]}" for k in full["overview"]["strongest"]]
-    hard = [f"<b>{ar[k]['label']}.</b> {ar[k]['challenges'][0]}" for k in full["overview"]["demanding"]]
-    if good:
-        out.append(KeepTogether([Paragraph(_upper("Key strengths"), LABEL), _bullets(good)]))
-    if hard:
-        out.append(KeepTogether([Paragraph(_upper("Key challenges"), LABEL), _bullets(hard)]))
-    est = full["yogas"]["established"]
-    if est:
-        out.append(KeepTogether([Paragraph(_upper("Important yogas"), LABEL), _bullets([f"<b>{e['name']} ({e['status'].lower()}).</b> {e['conclusion'].split(' Note that')[0]}" for e in est[:3 if brief else 5]])]))
+AREA = ParagraphStyle("area", parent=BODY, fontSize=9.2, leading=12.5, spaceAfter=3.2)
+
+
+def _sections(sections: list) -> list:
+    out = []
+    for x in sections:
+        if x["points"]:
+            out.append(KeepTogether([Paragraph(_upper(x["heading"]), LABEL)] + [Paragraph(t, BODY) for t in x["points"][:1]]))
+            out += [Paragraph(t, BODY) for t in x["points"][1:]]
     return out
+
+
+def _glance(bundle: dict, now: datetime, brief: bool = False) -> list:
+    """Understanding your horoscope. The person's nature, strengths, what takes effort, what is distinctive and the chapter of life they are in."""
+    return _sections(interpret.build(bundle, now)["overview"]["sections"])
+
+
+def _areas_personal(bundle: dict, now: datetime) -> list:
+    """Each life area in two or three sentences about the person. An assessment, one observation and how it may show."""
+    full = interpret.build(bundle, now)
+    out = []
+    for a in full["areas"].values():
+        text = " ".join([a["assessment"]] + a["interpretation"][1:2] + a["everyday"][:1])
+        out.append(Paragraph(f"<b>{a['label']}.</b> {text}", AREA))
+    return out
+
+
+def _timeline(bundle: dict, now: datetime) -> list:
+    """The major period you are in as one bar, divided into its sub periods, with today marked."""
+    t = interpret.build(bundle, now)["periods"]["timeline"]
+    if not t or not t["parts"]:
+        return []
+    w, h, top = 178 * mm, 46, 30
+    d = Drawing(w, h)
+    t0, t1 = datetime.fromisoformat(t["start"]), datetime.fromisoformat(t["end"])
+    span = (t1 - t0).total_seconds()
+    x = 0.0
+    for part in t["parts"]:
+        a, b = datetime.fromisoformat(part["start"]), datetime.fromisoformat(part["end"])
+        pw = (b - a).total_seconds() / span * w
+        d.add(Rect(x, top - 12, pw, 12, fillColor=JADE if part["current"] else TINT, strokeColor=colors.white, strokeWidth=0.8))
+        if pw > 22:
+            d.add(String(x + pw / 2, top - 9, part["lord"], fontName=SERIF_BOLD if part["current"] else SERIF, fontSize=6.4, fillColor=colors.white if part["current"] else INDIGO, textAnchor="middle"))
+            d.add(String(x + 1.5, top - 21, str(a.year), fontName=SERIF, fontSize=6, fillColor=SLATE))
+        x += pw
+    nx = (now - t0).total_seconds() / span * w
+    d.add(Line(nx, top - 15, nx, top + 4, strokeColor=GOLD, strokeWidth=1.2))
+    d.add(String(min(max(nx, 10), w - 10), top + 6, "Today", fontName=SERIF_BOLD, fontSize=6.4, fillColor=INDIGO, textAnchor="middle"))
+    d.add(String(w, top - 21, str(t1.year), fontName=SERIF, fontSize=6, fillColor=SLATE, textAnchor="end"))
+    nxt = f" The {t['next']} period follows." if t["next"] else ""
+    return [Paragraph(_upper(f"Your {t['lord']} major period, {t0.year} to {t1.year}"), LABEL), d,
+            Paragraph(f"Each block is one sub period, named by its planet. The darker block is the one you are in.{nxt}", SMALL)]
 
 
 def _lord_line(c: dict, lord: str) -> str:
@@ -542,17 +579,6 @@ class _Doc(SimpleDocTemplate):
         canvas.restoreState()
 
 
-def _areas_brief(bundle: dict, now: datetime) -> list:
-    """One row for each life area. The label and the takeaway, from the same reading the website and the full report use."""
-    rows = [["Area of life", "Indication", "In brief"]]
-    for key in AREAS:
-        m = area_main(bundle, key, now=now)
-        rows.append([Paragraph(m["label"], TIGHT), Paragraph(m["rating"], TIGHT), Paragraph(m["takeaway"].split(" Your current planetary period")[0], TIGHT)])
-    t = _timing_answer(bundle, now)
-    rows.append([Paragraph(t["title"], TIGHT), Paragraph("Timing overview", TIGHT), Paragraph(t["direct_answer"], TIGHT)])
-    return [_table(rows, [50 * mm, 38 * mm, 90 * mm], size=8), Spacer(1, 3), Paragraph(GENERAL_NOTE, SMALL)]
-
-
 def _pair(bundle: dict, size: float = 230) -> list:
     charts = Table([[_chart(bundle, "1", "Rāśi", size), _chart(bundle, "9", "Navamsa", size)]], colWidths=[89 * mm, 89 * mm])
     charts.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER"), ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
@@ -579,11 +605,12 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
         story = [Paragraph(_upper(label), KICKER), Paragraph("My Janma Patrika", H1),
                  Paragraph("Your Vedic birth chart. Parashari Jyotisha, sidereal zodiac, Lahiri ayanamsha.", SUB),
                  _heading("Birth identity"), _identity(bundle)] + _plain_identity(bundle) + [Spacer(1, 4), _heading("Rāśi and Navamsa charts")] + _pair(bundle, 176) + [Spacer(1, 6)] + _method(bundle, now)
-        story += [PageBreak(), _heading("Your horoscope at a glance")] + _glance(bundle, now, brief=True)
-        story += [PageBreak(), _heading("Planetary positions")] + _positions(bundle)
-        story += [Spacer(1, 6), _heading("Your Current Planetary Periods")] + _current_periods(bundle, now)
-        story += [CondPageBreak(120 * mm), Spacer(1, 6), _heading("Sixteen areas of life, in brief")] + _areas_brief(bundle, now)
-        story += [Spacer(1, 8), _heading("Vimshottari Dasha, the full sequence")] + _dasha(bundle)
+        full = interpret.build(bundle, now)
+        story += [PageBreak(), _heading(full["overview"]["title"])] + _glance(bundle, now)
+        story += [PageBreak(), _heading("Your life areas")] + _areas_personal(bundle, now)
+        story += [PageBreak(), _heading(full["periods"]["title"])] + _sections(full["periods"]["sections"]) + [Spacer(1, 6)] + _timeline(bundle, now)
+        story += [Spacer(1, 8), Paragraph(GENERAL_NOTE, SMALL), Paragraph("The full table of planetary positions, every divisional chart and the complete list of period dates are in the Comprehensive Janma Patrika "
+                                          "and on the Birth Chart, Planets and Dasha pages of the website.", SMALL)]
     else:
         label = KINDS[kind]
         toc = TableOfContents()
@@ -592,9 +619,12 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
         story = [Paragraph(_upper(label), KICKER), Paragraph("My Janma Patrika", H1),
                  Paragraph("Your Vedic birth chart in full. Parashari Jyotisha, sidereal zodiac, Lahiri ayanamsha.", SUB),
                  _heading("Birth identity"), _identity(bundle), Spacer(1, 8), Paragraph("Contents", H2), toc,
-                 PageBreak(), _heading("Your horoscope at a glance")] + _glance(bundle, now) + [PageBreak(), _heading("Rāśi and Navamsa charts")] + _pair(bundle)
+                 PageBreak(), _heading("Understanding your horoscope")] + _glance(bundle, now) + [PageBreak(), _heading("Rāśi and Navamsa charts")] + _pair(bundle)
         story += [Spacer(1, 4), _heading("Planetary positions")] + _positions(bundle)
-        story += [PageBreak(), _heading("Vimshottari Dasha")] + _dasha(bundle)
+        per = interpret.build(bundle, now)["periods"]
+        story += [PageBreak(), _heading(per["title"])] + _sections(per["sections"]) + [Spacer(1, 6)] + _timeline(bundle, now)
+        story += [PageBreak(), _heading("Your Current Planetary Periods")] + _current_periods(bundle, now)
+        story += [PageBreak(), _heading("Vimshottari Dasha, the full sequence")] + _dasha(bundle)
         story += [PageBreak(), _heading("Divisional charts"),
                   Paragraph(f"A divisional chart, or Varga, divides every sign into equal or ruled parts and maps each part to a sign. It gives a closer view of one area of life. "
                             f"This report includes the {len(order)} charts the calculation engine implements. They are a selected subset of the classical sixteen. D27, D40 and D45 are not included. "
@@ -606,7 +636,7 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
         story += [Paragraph("D27, D40 and D45 are not implemented in the engine, so they are not shown. No chart is included here without a tested rule.", SMALL), PageBreak()]
         story += [_heading("Sixteen areas of life"),
                   Paragraph("In Jyotisha each area of life is read from particular houses, the twelve divisions of the chart counted from your rising sign. "
-                            "Each area below says what it covers, what it means in your chart, its strengths and challenges, how it may show in daily life, its timing and an overall assessment. The reasoning follows in smaller type for readers who want it. "
+                            "Each area below says what your chart suggests for you, and what to take from it. The astrological reasoning follows in smaller type for readers who want it. "
                             "A label such as Mixed indications sums up how the main factors stand together. It is not a score.", BODY),
                   Paragraph(GENERAL_NOTE, SMALL), Spacer(1, 4)]
         set_out: dict = {}
@@ -614,11 +644,12 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
         for key in AREAS:
             m = full_areas[key]
             story.append(KeepTogether([Paragraph(_upper(f"{m['label']}  ·  {m['rating']}"), LABEL), Paragraph(f"<i>{m['represents']}</i>", TIGHT),
-                                       Paragraph(f"<b>Personal interpretation.</b> {m['interpretation'][0]}", BODY)]))
+                                       Paragraph(m["interpretation"][0], BODY)]))
             for para in m["interpretation"][1:]:
                 story.append(Paragraph(para, BODY))
             for head, k in AREA_PARTS[1:]:
-                story.append(Paragraph(f"<b>{head}.</b> " + " ".join(m[k]), BODY))
+                if m[k]:
+                    story.append(Paragraph(f"<b>{head}.</b> " + " ".join(m[k]), BODY))
             story.append(Paragraph(f"<b>Overall assessment.</b> {m['takeaway']}", BODY))
             why = []
             for part in m["reasoning"]:

@@ -270,7 +270,10 @@ def chart(req: BirthIdentityRequest) -> dict:
     bundle["versions"] = taxonomy.versions()
     full = interpret.build(bundle)
     # One interpretation of the chart. The Overview, the yoga readings, Ask Jyotisha and both reports all read from it.
-    bundle["interpretation"] = {"version": full["version"], "as_of": full["as_of"], "overview": full["overview"], "yogas": full["yogas"], "note": full["note"]}
+    bundle["interpretation"] = {k: full[k] for k in ("version", "as_of", "age", "stage", "overview", "yogas", "periods", "planets", "note")}
+    for name, prof in bundle["profiles"].items():          # the personal meaning leads. Placement detail follows for those who want it
+        if full["planets"].get(name):
+            prof["simple"] = [{**prof["simple"][0], "heading": "What this means in your life", "text": full["planets"][name]}] + list(prof["simple"])
     return {k: v for k, v in bundle.items() if not k.startswith("_")}
 
 

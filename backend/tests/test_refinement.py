@@ -143,17 +143,20 @@ def test_AREA_001_sixteen_areas_with_the_ten_part_structure():
         r = client.post("/v1/area", json={**BODY, "area": a["key"]})
         assert r.status_code == 200, a["key"]
         j = r.json()
-        assert [b["heading"] for b in j["plain_answer"]] == ["What this area represents", "Personal interpretation", "Strengths and opportunities", "Challenges and their significance", "How this may show up in everyday life", "Timing and life phases", "Overall assessment"], a["key"]
+        heads = [b["heading"] for b in j["plain_answer"]]
+        assert heads[0] == "What this area represents" and heads[1] == "What your chart says" and heads[-1] == "Overall assessment", a["key"]
+        assert set(heads[1:-1]) <= {"What your chart says", "Your strengths here", "What may take effort", "In everyday life", "Timing"} and "In everyday life" in heads, a["key"]
         m = j["main"]
         assert m["represents"] and len(m["suggests"]) >= 2 and m["takeaway"] and m["takeaway"] not in m["suggests"]
         heads = [x["heading"] for x in j["reasoning"]]
-        assert heads == [h for h in allowed if h in heads] and heads[0] == "Houses and their lords"
+        assert heads[0] == "How the chart is read here" and heads[1:] == [h for h in allowed if h in heads] and heads[1] == "Houses and their lords"
         pb = j["principles_behind"]
         assert pb["principles"][0]["id"] == "P_LORD_FIRST" and pb["sources"] == [] and "P_WEIGHING" in [p["id"] for p in pb["principles"]]
         assert all(x["points"] for x in j["reasoning"]) and j["tables"] == []                    # nothing empty, and no fact printed a second time as a table
         assert j["rating"] == a["rating"] and j["limitations"] and "not certain outcomes" in j["note"]
-        first = m["suggests"][0]
+        first = j["reasoning"][0]["points"][0]                                               # the placement is one level down, never the lead
         assert re.search(r"\d+(st|nd|rd|th) house", first) and any(lord in first for lord in a["lords"]), a["key"]
+        assert not re.search(r"\d+(st|nd|rd|th) house", " ".join(m["suggests"])), a["key"]
         plain = " ".join(m["suggests"]) + m["takeaway"] + m["represents"]
         for word in ("kendra", "trikona", "dusthana", "upachaya", "Tradition expects", "tradition would"):
             assert word not in plain, (a["key"], word)
@@ -163,9 +166,10 @@ def test_AREA_002_career_reading_cites_this_chart():
     j = client.post("/v1/area", json={**BODY, "area": "career"}).json()
     assert j["rating"] == "Supporting indications" and j["area_id"] == "career_profession_purpose"
     text = " ".join(j["main"]["suggests"])
-    assert "Mercury, the planet governing your 10th house of career and public standing, is placed in the 1st house" in text
-    hard = " ".join(j["main"]["challenges"])
-    assert "Saturn also influences the 10th house" in hard and "delay and added responsibility" in hard
+    assert "commerce, writing, analysis, software and communication" in text and not re.search(r"\d+(st|nd|rd|th) house|Mercury|Saturn", text)      # the meaning, without the placements
+    assert j["reasoning"][0]["heading"] == "How the chart is read here"
+    assert "Mercury, the planet governing your 10th house of career and public standing, is placed in the 1st house" in " ".join(j["reasoning"][0]["points"])
+    assert j["main"]["challenges"] == ["In career, progress tends to come in steps, with responsibility arriving before reward."]
     deep = " ".join(p for x in j["reasoning"] for p in x["points"])
     assert "Kanya" in deep and "Dasamsa" in deep and "weighed" in j["principles_behind"]["derivation"]
 
@@ -331,7 +335,7 @@ def test_PDF_002_comprehensive_report_holds_every_chart_with_matching_placements
         sanskrit, english, examines, relation, _ = VARGA_GUIDE[n]
         assert sanskrit in text and english in text and examines in text, n
     for needed in ("Contents", "Birth identity", "Planetary positions", "Vimshottari Dasha", "Divisional charts", "Sixteen areas of life", "Method and limits",
-                   "Comprehensive Janma Patrika", "Yogas in your chart", "Your horoscope at a glance", "KEY STRENGTHS", "Words used in this report", "Details are under", "LIFE PHASES, TURNING POINTS & TIMING", "PyJHora", "selected subset of the classical sixteen", "Born January 15, 1990, 6.30 am, Bengaluru, India", "Developed by Supriya Rajeev", "Purva Phalguni, Pada 2, lord Venus",
+                   "Comprehensive Janma Patrika", "Yogas in your chart", "Understanding your horoscope", "YOUR NATURAL STRENGTHS", "Your current and upcoming life periods", "Words used in this report", "Details are under", "LIFE PHASES, TURNING POINTS & TIMING", "PyJHora", "selected subset of the classical sixteen", "Born January 15, 1990, 6.30 am, Bengaluru, India", "Developed by Supriya Rajeev", "Purva Phalguni, Pada 2, lord Venus",
                    "D27, D40 and D45 are not implemented", "Unless the birth time is exact to the minute", "What it examines.", "Relation to the birth chart.",
                    "How it is calculated.", "Birth time."):
         assert needed in text, needed
@@ -345,18 +349,21 @@ def test_PDF_002_comprehensive_report_holds_every_chart_with_matching_placements
     assert any("SourceSerif4-Regular" in f for f in fonts) and any("SourceSerif4-Semibold" in f for f in fonts)
 
 
-def test_PDF_003_essential_report_is_two_pages_with_the_five_required_parts():
+def test_PDF_003_essential_report_is_a_personal_reading_in_four_parts():
     pages = _pdf_text(client.post("/v1/report.pdf", params={"kind": "essential"}, json=BODY).content)
     text = " ".join(pages)
-    assert len(pages) in (5, 6)
-    for needed in ("Sixteen areas of life, in brief", "Essential Janma Patrika", "Your Current Planetary Periods", "MAHADASHA · MAJOR PERIOD", "ANTARDASHA · SUB PERIOD", "PRATYANTARDASHA · SUB SUB PERIOD",
-                   "Upcoming periods".upper(), "Vimshottari Dasha, the full sequence", "In simple words".upper(), "Birth identity", "Rāśi and Navamsa charts", "BIRTH CHART", "DIVISIONAL CHART", "Planetary positions",
-                   "Vimshottari Dasha", "Dhanu (Sagittarius) 26°08'20.61\"", "Simha (Leo)", "Purva Phalguni, Pada 2, lord Venus", "Rahu (now)"):
+    assert len(pages) in (4, 5)
+    for needed in ("Essential Janma Patrika", "Birth identity", "Rāśi and Navamsa charts", "BIRTH CHART", "In simple words".upper(), "Dhanu (Sagittarius) 26°08'20.61\"", "Simha (Leo)", "Purva Phalguni, Pada 2, lord Venus",
+                   "Understanding your horoscope", "YOUR OVERALL NATURE", "YOUR NATURAL STRENGTHS", "WHAT MAY REQUIRE GREATER EFFORT", "WHAT MAKES YOUR CHART DISTINCTIVE", "YOUR CURRENT LIFE CHAPTER",
+                   "Your life areas", "Your current and upcoming life periods", "YOUR CURRENT MAJOR PERIOD", "YOUR CURRENT SUB PERIOD", "WHAT THIS COMBINATION MEANS", "WHAT TO PAY ATTENTION TO", "UPCOMING TRANSITION", "Today"):
         assert needed in text, needed
-    assert "D60" not in text and "The traditional reasoning" not in text          # the brief table only. The full reasoning stays in the Comprehensive report
-    for label in ("Self, Health & Vitality", "Parents & Family", "Spirituality & Inner Growth", "Life Phases, Turning Points & Timing"):
+    for moved in ("Planetary positions", "Vimshottari Dasha, the full sequence", "D60", "The traditional reasoning", "MAHADASHA · MAJOR PERIOD", "Combust", "Retrograde"):
+        assert moved not in text, moved                                              # reference tables live in the Comprehensive report and on the website
+    for label in ("Self, Health & Vitality", "Parents & Family", "Spirituality & Inner Growth"):
         assert label in text, label
     assert text.count("These readings reflect traditional Jyotisha interpretations") == 1
+    body = " ".join(pages[1:])
+    assert len(re.findall(r"\b\d{1,2}(?:st|nd|rd|th) house\b", body)) == 0 and len(re.findall(r"\d+°", body)) == 0      # no placement narration after page 1
 
 
 @pytest.mark.parametrize("n", ORDER)
@@ -415,6 +422,11 @@ def test_PLN_001_glossary_has_every_term_in_plain_words_tied_to_this_chart(chart
 
 def test_PLN_002_every_planet_is_explained_simply_before_any_technical_detail(chart):
     for name, prof in chart["profiles"].items():
+        cards = prof["simple"]
+        if name != "Lagna":
+            assert cards[0]["heading"] == "What this means in your life" and cards[0]["text"] == chart["interpretation"]["planets"][name] and "house" not in cards[0]["text"], name
+            cards = cards[1:]
+        prof = {**prof, "simple": cards}
         heads = [c["heading"] for c in prof["simple"]]
         assert heads[0] == "In simple words" and heads[1] == "In your chart" and heads[-1] == "What else needs to be considered", name
         assert prof["simple"][1]["text"].count("house") >= 1, name
@@ -438,7 +450,8 @@ def test_PLN_003_each_life_area_opens_with_a_beginner_introduction_and_an_illust
     love = client.post("/v1/area", json={**BODY, "area": "love"}).json()["main"]
     marriage = client.post("/v1/area", json={**BODY, "area": "marriage"}).json()["main"]
     assert "Romance" in love["represents"] and "Marriage" in marriage["represents"]
-    assert "romance and how affection is given and returned" in " ".join(love["suggests"]) and "lasting, committed partnership" in " ".join(marriage["suggests"])
+    assert "romance and how affection is given and returned" in " ".join(love["reasoning"][0]["points"]) and "lasting, committed partnership" in " ".join(marriage["reasoning"][0]["points"])
+    assert love["suggests"] != marriage["suggests"]
 
 
 def test_PLN_004_dasha_levels_are_explained_without_calling_a_period_good_or_bad(chart):
@@ -532,7 +545,7 @@ def test_EXP_001_all_three_reports_and_the_zip_carry_one_fingerprint_and_one_set
         for text in (" ".join(pages), " ".join(_pdf_text(files.read(name)))):
             assert fp in text, kind
             for g in chart["record"]["grahas"].values():
-                assert g["degrees_in_rashi_dms"].split("'")[0] in text, kind
+                assert kind == "essential" or g["degrees_in_rashi_dms"].split("'")[0] in text, kind       # the Essential report no longer carries the positions table
             assert "Purva Phalguni" in text and "26°08" in text and "September 14, 2028" in text, kind
 
 
@@ -582,7 +595,7 @@ def test_TAX_001_one_canonical_list_in_the_same_order_everywhere(chart):
     assert [(a["id"], a["label"]) for a in client.post("/v1/areas", json=BODY).json()["areas"]] == CANON
     assert [(v["id"], v["label"]) for v in AREAS.values()] == CANON[:-1]                     # the engine derives its fifteen from the same list
     full = client.post("/v1/ask", json={**BODY, "question": "Give me my full reading"}).json()
-    heads = [b["heading"].rsplit(" (", 1)[0] for b in full["plain_answer"][1:16]]
+    heads = [b["heading"].rsplit(" (", 1)[0] for b in full["plain_answer"][5:20]]
     assert heads == [label for _, label in CANON[:-1]]
     text = " ".join(_pdf_text(client.post("/v1/report.pdf", params={"kind": "comprehensive"}, json=BODY).content))
     at = [text.index(label.upper()) for _, label in CANON]
@@ -627,13 +640,12 @@ def test_TIM_001_timing_area_is_integrative_and_names_three_levels(chart):
     assert "They mark emphasis, not events." in j["direct_answer"]
 
 
-def test_TIM_002_each_area_says_why_its_period_matters():
+def test_TIM_002_each_area_gives_dated_timing_only_where_the_periods_support_it():
     full = client.post("/v1/ask", json={**BODY, "question": "Give me my full reading"}).json()
-    lines = [p for b in full["plain_answer"][1:16] for p in b["points"] if p.startswith("Timing.")]
-    assert len(lines) == 15
-    with_reason = [p for p in lines if any(w in p for w in (" rules the ", " sits in the ", "natural significator", " aspects the ", "tied to this area"))]
-    assert len(with_reason) >= 14, [p for p in lines if p not in with_reason]
-    assert len({p.split(". ", 2)[-1] for p in with_reason}) >= 4                              # the reasons differ between areas
+    blocks = full["plain_answer"][5:20]
+    assert len(blocks) == 15
+    timed = [b["points"][1] for b in blocks if len(b["points"]) > 1]
+    assert len(timed) >= 10 and all(re.search(r"\b20\d\d\b", t) for t in timed)
 
 
 @pytest.mark.parametrize("question,topic", [
@@ -648,12 +660,12 @@ def test_ASK_006_ordinary_questions_reach_the_canonical_areas(question, topic):
 
 def test_DAS_002_first_period_is_shown_from_the_birth_date_and_levels_are_named():
     late = {**BODY, "birth_date": "1990-01-15", "birth_time": "21:10:00", "latitude": 40.7128, "longitude": -74.006, "place_name": "New York, United States", "timezone_id": "America/New_York"}
-    for kind in ("kundali", "essential", "comprehensive"):                                    # an evening birth west of Greenwich falls on the next day in UTC
+    for kind in ("kundali", "comprehensive"):                                    # an evening birth west of Greenwich falls on the next day in UTC
         text = " ".join(_pdf_text(client.post("/v1/report.pdf", params={"kind": kind}, json=late).content))
         assert "January 15, 1990" in text
         first = re.search(r"(Venus|Sun|Moon|Mars|Rahu|Jupiter|Saturn|Mercury|Ketu) (January \d+, 1990) ", text)
         assert first and first.group(2) == "January 15, 1990", (kind, first and first.group(0))
-    ess = " ".join(_pdf_text(client.post("/v1/report.pdf", params={"kind": "essential"}, json=BODY).content))
+    ess = " ".join(_pdf_text(client.post("/v1/report.pdf", params={"kind": "comprehensive"}, json=BODY).content))
     assert "Mahadasha, the major period" in ess and "Antardasha, the sub period" in ess and "Pratyantardasha, the sub sub period" in ess and "Current Dasha" not in ess
 
 
@@ -681,16 +693,16 @@ def _essential_at(when, body=None):
     y, m, d = map(int, b["birth_date"].split("-"))
     hh, mm = map(int, b["birth_time"].split(":")[:2])
     bundle = build_bundle(BirthInput(date(y, m, d), time(hh, mm), b["latitude"], b["longitude"], b["place_name"], b.get("timezone_id"), None), now=when)
-    return bundle, " ".join(_pdf_text(build_pdf(bundle, when, "essential")))
+    return bundle, " ".join(_pdf_text(build_pdf(bundle, when, "comprehensive")))      # the period tables moved to the Comprehensive report in 0.11.0
 
 
 def test_ESS_001_current_periods_section_matches_the_engine_and_the_other_reports(chart):
     from jyotisha import reading as R
-    ess = " ".join(_pdf_text(client.post("/v1/report.pdf", params={"kind": "essential"}, json=BODY).content))
+    ess = " ".join(_pdf_text(client.post("/v1/report.pdf", params={"kind": "comprehensive"}, json=BODY).content))
     full = " ".join(_pdf_text(client.post("/v1/report.pdf", params={"kind": "comprehensive"}, json=BODY).content))
     kun = " ".join(_pdf_text(client.post("/v1/report.pdf", json=BODY).content))
     run = chart["running"]
-    part = ess[ess.index("Your Current Planetary Periods"):ess.index("Vimshottari Dasha, the full sequence")]
+    part = ess[ess.rindex("Your Current Planetary Periods"):ess.rindex("Vimshottari Dasha, the full sequence")]
     for level in ("mahadasha", "antardasha", "pratyantardasha"):
         span = f"{R.day(run[level]['start'])} to {R.day(run[level]['end'])}"
         assert span in part, level                                                          # exact start and end of each level
@@ -704,7 +716,7 @@ def test_ESS_001_current_periods_section_matches_the_engine_and_the_other_report
     up = part[part.index("UPCOMING PERIODS"):]
     assert "Jupiter Antardasha September 14, 2028 February 8, 2031" in up and "Jupiter Mahadasha January 3, 2044 January 3, 2060" in up
     assert "Saturn Mahadasha" in up and "Mercury Mahadasha" in up and "Jupiter sits in Mithuna, an enemy's sign, in the 7th house" in up
-    assert ess.count("Planetary positions") == 1                                             # the positions table is not repeated
+    assert ess.count("Planetary positions") == 2                                             # once in the contents, once as the table. Never repeated
 
 
 @pytest.mark.parametrize("when,md,ad", [("2010-06-01", "Moon", None), ("2022-03-01", "Mars", None), ("2030-01-01", "Rahu", "Jupiter"), ("2050-07-01", "Jupiter", None)])
@@ -715,7 +727,7 @@ def test_ESS_002_the_highlighted_period_follows_the_generation_date(when, md, ad
     bundle, text = _essential_at(now)
     run = bundle["running"]
     assert run["mahadasha"]["lord"] == md and (ad is None or run["antardasha"]["lord"] == ad)
-    part = text[text.index("Your Current Planetary Periods"):text.index("Vimshottari Dasha, the full sequence")]
+    part = text[text.rindex("Your Current Planetary Periods"):text.rindex("Vimshottari Dasha, the full sequence")]
     assert f"MAHADASHA · MAJOR PERIOD {md} " in part and f"to {R.day(run['mahadasha']['end'])}" in part
     assert f"ANTARDASHA · SUB PERIOD {run['antardasha']['lord']} " in part and f"As of {now.strftime('%B')} {now.day}, {now.year}" in part
     assert run["mahadasha"]["start"] <= now.isoformat() < run["mahadasha"]["end"] and run["antardasha"]["start"] <= now.isoformat() < run["antardasha"]["end"]

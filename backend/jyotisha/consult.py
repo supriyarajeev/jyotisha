@@ -836,7 +836,9 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
         keep = [b for b in plain if b["heading"] not in ("In simple words", "In your chart", "What supports it", "What strains it", "Divisional chart evidence", "Taken together", "What the chart cannot tell you", "Timing")]
         # Blocks that answer the exact question (when, what kind) come first, as before. Then the three part reading.
         plain = keep + [{"heading": "What this area represents", "points": [main["represents"]]}] + area_blocks(main)
-        direct = PLAIN_CATEGORY[r["category"]].format(x=label.lower())
+        direct = main["assessment"] + " " + main["overall"]
+        if re.search(r" house|houses| lord |placement|planet", q):      # a question about the mechanics gets the mechanics, straight away
+            plain.append(dict(main["reasoning"][0]))
     limits = list(LIMITS)
     if key == "health":
         limits.insert(0, "This is not medical advice and no condition is being diagnosed. For any health concern, see a qualified medical professional.")
@@ -1099,10 +1101,12 @@ def _dasha_answer(bundle: dict, now) -> dict:
              {"heading": "How periods work", "points": [
                  f"Your life is divided into planetary periods that add up to 120 years. Your birth star, {d['birth_nakshatra']}, set the first one. Each Mahadasha has nine Antardashas.",
                  "A period brings forward what its planet stands for and the parts of life that planet is in charge of in your chart."]}]
-    plain = [plain[0], plain[2]]
-    return {"topic": "dasha", "title": "Your Dasha periods", "support_category": None, "plain_answer": plain,
+    from . import interpret
+    per = interpret.build(bundle, now)["periods"]
+    plain = [dict(x) for x in per["sections"] if x["points"]] + [plain[2]]
+    return {"topic": "dasha", "title": "Your current life chapter", "support_category": None, "plain_answer": plain,
             "tables": dasha_tables(bundle, now) + [outlook_table(bundle, now, 5.0)],
-            "direct_answer": f"You are in the {run['mahadasha']['lord']} Mahadasha and the {run['antardasha']['lord']} Antardasha. Here is what they bring forward.",
+            "direct_answer": per["sections"][0]["points"][0] + f" This is your {run['mahadasha']['lord']} Mahadasha, with the {run['antardasha']['lord']} Antardasha running inside it.",
             "sections": [{"title": "Running periods", "items": items}, {"title": "The period lords in this chart", "items": lords},
                          {"title": "Next Antardashas", "items": [f"{u['mahadasha']} Mahadasha, {u['antardasha']} Antardasha. {_date(u['start'])} to {_date(u['end'])}." for u in nxt[:6]]},
                          {"title": "Convention", "items": [f"Vimshottari Dasha with a year of {d['year_days']} days. Dates are exact calculated boundaries, not predicted events."]}],
@@ -1141,16 +1145,16 @@ def _outlook_answer(bundle: dict, now, years: float = 5.0) -> dict:
             "suggested_followups": ["Tell me about my career", "What is my current Dasha?", "What are my yogas?"]}
 
 
-AREA_PARTS = (("Personal interpretation", "interpretation"), ("Strengths and opportunities", "strengths"), ("Challenges and their significance", "challenges"),
-              ("How this may show up in everyday life", "everyday"), ("Timing and life phases", "timing"))
+AREA_PARTS = (("What your chart says", "interpretation"), ("Your strengths here", "strengths"), ("What may take effort", "challenges"),
+              ("In everyday life", "everyday"), ("Timing", "timing"))
 
 
 def area_blocks(main: dict) -> list[dict]:
     """The six parts of a life area reading, in the order every feature shows them."""
-    return [{"heading": h, "points": main[k]} for h, k in AREA_PARTS] + [{"heading": "Overall assessment", "points": [main["takeaway"]]}]
+    return [{"heading": h, "points": main[k]} for h, k in AREA_PARTS if main[k]] + [{"heading": "Overall assessment", "points": [main["takeaway"]]}]
 
 
-YOGA_PARTS = (("What this means in your chart", "in_chart"), ("How it may show up in life", "in_life"), ("What strengthens it", "strengthens"),
+YOGA_PARTS = (("What it may mean for you", "in_life"), ("Why it forms in your chart", "in_chart"), ("What strengthens it", "strengthens"),
               ("What limits it", "limits"), ("When it may become relevant", "timing"))
 
 
@@ -1280,11 +1284,12 @@ def _overview_answer(bundle: dict, now) -> dict:
         + ([f"You are in the {run['mahadasha']['lord']} Mahadasha until {_date(run['mahadasha']['end'])}, and in its {run['antardasha']['lord']} Antardasha until {_date(run['antardasha']['end'])}."] if run else [])}
     from . import interpret
     full = interpret.build(bundle, now)
-    glance = {"heading": full["overview"]["title"], "points": full["overview"]["points"]}
+    glance = None
     direct = full["overview"]["points"][0]
+    themes = [{"heading": h["heading"], "points": [full["areas"][k]["overall"]] + full["areas"][k]["timing"][:1]} for h, k in zip(themes, AREAS)]
     return {"topic": "overview", "title": "Your full reading", "support_category": None,
             "direct_answer": direct,
-            "plain_answer": [glance] + themes + [{"heading": "Yogas in your chart", "points": full["yogas"]["synthesis"]}],
+            "plain_answer": [dict(x) for x in full["overview"]["sections"]] + themes + [{"heading": "Yogas in your chart", "points": full["yogas"]["synthesis"]}],
             "tables": [positions_table(bundle)] + dasha_tables(bundle, now)[:2],
             "sections": [{"title": "Chart basics", "items": [f"Lagna is {c['lagna']['sign']} with lord {c['lagna']['lord']}. {_planet_line(c, c['lagna']['lord'])}. The Moon is in its {c['moon']['paksha']} phase."]},
                          {"title": "Factor counts behind each rating", "items": technical},

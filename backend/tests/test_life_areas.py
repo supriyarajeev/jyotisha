@@ -104,11 +104,12 @@ def test_LIFE_004_website_and_reports_say_the_same_thing(i):
     brief = squash(" ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(build_pdf(b, NOW, "essential"))).pages))
     summary = {a["key"]: a["rating"] for a in consult.areas_summary(b, NOW)}
     for key in consult.AREAS:
-        m = consult.area_main(b, key, now=NOW)
+        from jyotisha import interpret
+        m = interpret.build(b, NOW)["areas"][key]
         assert summary[key] == m["rating"]
         assert f"{m['label'].upper()} · {m['rating'].upper()}" in full, key
         assert squash(m["takeaway"])[:70] in full and squash(m["suggests"][0])[:120] in full, key
-        assert squash(m["takeaway"].split(" Your current planetary period")[0])[:80] in brief, key
+        assert squash(m["assessment"])[:80] in brief, key
     for text in (full, brief):
         assert not any(x in text for x in BANNED) and text.count("These readings reflect traditional Jyotisha interpretations") == 1
 

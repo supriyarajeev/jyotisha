@@ -54,15 +54,18 @@ def test_INT_001_one_interpretation_object_with_a_version_and_every_part(i):
     f = FULL[i]
     assert f["version"] == interpret.VERSION and f["as_of"] == "2026-12-10" and f["fingerprint"] == BUNDLES[i]["record"]["fingerprint"][:16]
     assert interpret.build(BUNDLES[i], NOW) is f                                   # built once, reused by every feature
-    assert set(f["areas"]) == set(consult.AREAS) and len(f["areas"]) == 15
+    assert set(f["areas"]) == set(consult.AREAS) and len(f["areas"]) == 15 and f["stage"] in ("young", "adult") and f["age"] >= 18
     for key, a in f["areas"].items():
-        for part in AREA_KEYS:
-            assert a[part] and all(isinstance(p, str) and p.strip() and p.strip()[-1] in ".?" for p in a[part]), (key, part)
-        assert a["overall"] == consult.meaning(key, a["category"]) and a["takeaway"].startswith(a["overall"])
-        assert a["category"] in interpret.ORDER
+        assert a["interpretation"][0] == a["assessment"] and len(a["interpretation"]) >= 2 and a["everyday"], key
+        for part in AREA_KEYS:                                                     # a part may be empty. It is never padded
+            assert all(isinstance(p, str) and p.strip() and p.strip()[-1] in ".?" for p in a[part]), (key, part)
+        assert a["takeaway"].startswith(a["overall"]) and a["category"] in interpret.ORDER
+        assert a["reasoning"][0]["heading"] == "How the chart is read here" and a["reasoning"][0]["points"]
     o = f["overview"]
-    assert o["title"] == "Your horoscope at a glance" and 4 <= len(o["points"]) <= 7
-    assert BUNDLES[i]["analysis"]["lagna"]["sign"] in o["points"][0] and BUNDLES[i]["record"]["birth_identity"]["janma_nakshatra"] in o["points"][1]
+    assert o["title"] == "Understanding your horoscope"
+    assert [x["heading"] for x in o["sections"]] == ["Your overall nature", "Your natural strengths", "What may require greater effort", "What makes your chart distinctive", "Your current life chapter"]
+    assert all(x["points"] for x in o["sections"]) and consult.SIGN_TRAITS[BUNDLES[i]["analysis"]["lagna"]["sign"]] in o["points"][0]
+    assert [x["heading"] for x in f["periods"]["sections"]] == ["Your current major period", "Your current sub period", "What this combination means", "What to pay attention to", "Upcoming transition"]
 
 
 @pytest.mark.parametrize("i", range(len(BIRTHS)))
@@ -166,18 +169,20 @@ def test_INT_007_life_areas_answer_their_own_question(i):
     b, f = BUNDLES[i], FULL[i]
     c = b["analysis"]
     career = " ".join(f["areas"]["career"]["interpretation"])
-    assert "The planet in charge of your work is" in career and consult.WORK_BY_PLANET[c["houses"]["10"]["lord"]] in career
+    assert consult.WORK_BY_PLANET[c["houses"]["10"]["lord"]] in career and "You do your best work by" in career
     wealth = " ".join(f["areas"]["wealth"]["interpretation"])
-    assert "What you keep, from the 2nd house" in wealth and "What you earn, from the 11th" in wealth and "What goes out, from the 12th" in wealth
+    assert ("arning" in wealth or "keeping money" in wealth) and "Income tends to reach you" in wealth and "Money tends to go out on" in wealth       # income, savings and outgoings apart
     marriage = " ".join(f["areas"]["marriage"]["interpretation"])
-    assert f"The 7th house falls in {c['houses']['7']['sign']}" in marriage and "In the Navamsa, the chart read for marriage" in marriage
+    assert f"The partner your chart describes is {consult.SIGN_TRAITS[c['houses']['7']['sign']]}" in marriage
     parents = " ".join(f["areas"]["parents"]["interpretation"])
-    assert "Mother and father are read apart" in parents and f"The Moon is in your {synthesis._o(c['planets']['Moon']['house'])} house" in parents
-    texts = [" ".join(sum((a[k] for k in AREA_KEYS), [])) for a in f["areas"].values()]
+    assert "Your relationship with your mother is" in parents and "Your relationship with your father is" in parents
+    assert "You are likely to learn best" in " ".join(f["areas"]["education"]["interpretation"]) and "medical advice" in f["areas"]["health"]["takeaway"]
+    texts = [" ".join(a["interpretation"] + a["everyday"] + [a["overall"]]) for a in f["areas"].values()]
     assert len(set(texts)) == 15                                                    # no two areas share a reading
+    firsts = [a["assessment"] for a in f["areas"].values()]
+    assert len(set(firsts)) == 15
     for a in f["areas"].values():
-        assert a["everyday"][-1].startswith("These are illustrations") and len(a["everyday"]) >= 2
-        assert any(re.search(r"\b(19|20)\d\d\b", t) for t in a["timing"]) or "No Antardasha in the next eight years" in " ".join(a["timing"])
+        assert all(re.search(r"\b(19|20)\d\d\b", t) for t in a["timing"])          # timing is given only with dates behind it
 
 
 def test_INT_008_different_charts_give_different_readings_of_the_same_area():
@@ -200,29 +205,35 @@ def test_INT_009_website_ask_and_both_reports_say_the_same_thing(i):
     assert chart["interpretation"]["version"] == interpret.VERSION and not [k for k in chart if k.startswith("_")]
     assert [e["rule_id"] for e in chart["interpretation"]["yogas"]["established"]] == [e["rule_id"] for e in f["yogas"]["established"]]
     assert [e["status"] for e in chart["interpretation"]["yogas"]["established"]] == [e["status"] for e in live["yogas"]["established"]]
+    assert chart["interpretation"]["overview"]["sections"] == live["overview"]["sections"] and chart["interpretation"]["periods"]["sections"] == live["periods"]["sections"]
     for key in ("career", "marriage", "wealth"):
         page = client.post("/v1/area", json={**_body(i), "area": key}).json()
         assert page["main"]["category"] == f["areas"][key]["category"] and page["main"]["interpretation"] == live["areas"][key]["interpretation"]
-        assert [x["heading"] for x in page["plain_answer"]] == ["What this area represents"] + [h for h, _ in consult.AREA_PARTS] + ["Overall assessment"]
+        heads = [x["heading"] for x in page["plain_answer"]]
+        assert heads[0] == "What this area represents" and heads[-1] == "Overall assessment" and set(heads[1:-1]) <= {h for h, _ in consult.AREA_PARTS}
     said = consult.ask(b, "Which yogas are most important in my chart?", now=NOW)
     flat = " ".join(p for blk in said["plain_answer"] for p in blk["points"])
     essential, full = _pdf(b, "essential"), _pdf(b, "comprehensive")
     for e in f["yogas"]["established"]:
-        first = _squash(e["conclusion"].split(". ")[0])
-        assert e["conclusion"] in flat and first in full, e["name"]
+        assert e["conclusion"] in flat and _squash(e["conclusion"].split(". ")[0]) in full, e["name"]
         assert f"{e['name']}. {e['status']}" in [blk["heading"] for blk in said["plain_answer"]]
         assert _squash(f"{e['name']} · {e['status']}").upper() in full.upper()
-    lead = f["yogas"]["established"][0]
-    assert said["direct_answer"].startswith(lead["name"] + " matters most") and _squash(lead["conclusion"].split(". ")[0]) in essential
-    for pt in f["overview"]["points"][:2]:
-        assert _squash(pt) in essential and _squash(pt) in full
+    assert said["direct_answer"].startswith(f["yogas"]["established"][0]["name"] + " matters most")
+    for pt in f["overview"]["points"]:                                              # one reading of the whole chart, in both reports
+        assert _squash(pt) in essential and _squash(pt) in full, pt
+    for sec in f["periods"]["sections"]:
+        for pt in sec["points"]:
+            assert _squash(pt) in essential and _squash(pt) in full, pt
     over = consult.ask(b, "Give me my full reading", now=NOW)
-    assert over["plain_answer"][0]["points"] == f["overview"]["points"] and over["plain_answer"][-1]["points"] == f["yogas"]["synthesis"]
+    assert over["plain_answer"][:5] == f["overview"]["sections"] and over["plain_answer"][-1]["points"] == f["yogas"]["synthesis"]
+    dasha = consult.ask(b, "What is my current dasha?", now=NOW)
+    assert dasha["plain_answer"][:5] == [x for x in f["periods"]["sections"] if x["points"]]
     for key, a in f["areas"].items():
-        assert _squash(a["overall"]) in full and _squash(a["overall"]) in essential, key
-        assert _squash(a["interpretation"][0][:90]) in full, key
+        assert _squash(a["assessment"]) in essential and _squash(a["assessment"]) in full, key
+        assert _squash(a["overall"]) in full and over["plain_answer"][5 + list(f["areas"]).index(key)]["points"][0] == a["overall"], key
     told = consult.ask(b, "Tell me about my career", now=NOW)
-    assert next(x for x in told["plain_answer"] if x["heading"] == "Strengths and opportunities")["points"] == f["areas"]["career"]["strengths"]
+    assert told["direct_answer"] == f["areas"]["career"]["assessment"] + " " + f["areas"]["career"]["overall"]
+    assert next(x for x in told["plain_answer"] if x["heading"] == "What your chart says")["points"] == f["areas"]["career"]["interpretation"]
 
 
 @pytest.mark.parametrize("i", range(3))
@@ -287,3 +298,125 @@ def test_INT_013_same_chart_same_interpretation_and_plain_careful_wording():
         assert not re.search(r"\b(a|the) (a|the)\b|\bis are\b|\band and\b|\bto to\b|, \.", text), re.search(r"\b(a|the) (a|the)\b|\bis are\b|\band and\b|\bto to\b|, \.", text)
         for s in re.split(r"(?<=[.?]) ", text):
             assert s[:1].isupper() or s[:1].isdigit(), s
+
+
+# ---------- Personal reading (version 0.11.0) ----------
+
+HOUSE_NO = re.compile(r"\b\d{1,2}(?:st|nd|rd|th) (?:house|lord)\b")
+SIGN = re.compile(r"\b(Mesha|Vrishabha|Mithuna|Karka|Simha|Kanya|Tula|Vrishchika|Dhanu|Makara|Kumbha|Meena)\b")
+PLANET = re.compile(r"\b(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)\b")
+GENERIC = ("can bring both", "ups and downs", "run in streaks", "both joy and", "wins and frustrations", "in equal measure", "good and bad")
+
+
+def _default_text(f):
+    """Everything a reader sees before opening any technical detail."""
+    parts = list(f["overview"]["points"]) + [p for s in f["periods"]["sections"] for p in s["points"]]
+    for a in f["areas"].values():
+        parts += a["interpretation"] + a["strengths"] + a["challenges"] + a["everyday"] + [a["overall"]]
+    return parts
+
+
+def test_PER_001_the_default_reading_gives_meaning_and_not_placements():
+    for b in BUNDLES + _random_bundles(40, seed=31):
+        f = interpret.build(b, NOW)
+        text = " ".join(_default_text(f))
+        assert not HOUSE_NO.search(text) and not SIGN.search(text) and "°" not in text, (HOUSE_NO.search(text) or SIGN.search(text))
+        areas = " ".join(p for a in f["areas"].values() for p in a["interpretation"] + a["strengths"] + a["challenges"] + a["everyday"] + [a["overall"]])
+        assert not PLANET.search(areas), PLANET.search(areas)                       # planets are named in the reasoning, in timing and in the period names only
+        for phrase in GENERIC:
+            assert phrase not in text.lower(), phrase
+        for a in f["areas"].values():                                              # the evidence is still there, one level down
+            why = " ".join(a["reasoning"][0]["points"])
+            assert HOUSE_NO.search(why) and PLANET.search(why), a["key"]
+        for name, said in f["planets"].items():
+            assert said and not HOUSE_NO.search(said) and not SIGN.search(said), name
+
+
+def _born(y, m=6, d=15):
+    return build_bundle(BirthInput(date(y, m, d), time(12, 0), 13.0827, 80.2707, "Test place", "Asia/Kolkata", None), now=NOW)
+
+
+def test_PER_002_the_reading_fits_the_persons_age_and_stage_of_life():
+    teen, adult, elder = (interpret.build(_born(y), NOW) for y in (2012, 1985, 1950))
+    assert (teen["age"], teen["stage"]) == (14, "teen") and adult["stage"] == "adult" and elder["stage"] == "elder"
+    t = teen["areas"]
+    assert t["career"]["assessment"].startswith("It is early to speak of a career.") and "For now this shows in the subjects and activities" in t["career"]["everyday"][0]
+    assert t["marriage"]["assessment"].startswith("This is a theme for later in life") and t["children"]["assessment"].startswith("This is a theme for much later in life")
+    assert t["marriage"]["timing"] == ["This belongs to later life, so no timing is given at this stage."] and t["marriage"]["overall"].startswith("Nothing here needs attention now")
+    assert t["wealth"]["assessment"].startswith("This describes how you may come to handle money as an adult.")
+    shown = " ".join(teen["overview"]["sections"][1]["points"] + teen["overview"]["sections"][2]["points"])
+    for label in ("Marriage & Partnership", "Children & Progeny", "Career, Profession & Purpose", "Wealth, Income"):
+        assert label not in shown, label                                           # a young person's strengths are not described through adult life
+    per = " ".join(p for s in teen["periods"]["sections"] for p in s["points"])
+    assert "At 14, it falls in your school years" in per and "Marriage" not in per and "Career" not in per
+    assert not adult["areas"]["career"]["assessment"].startswith("It is early") and "main working and family years" in " ".join(adult["periods"]["sections"][0]["points"])
+    assert "consolidating and passing things on" in " ".join(elder["periods"]["sections"][0]["points"])
+    assert teen["areas"]["education"]["assessment"] and len({x["areas"]["career"]["assessment"] for x in (teen, adult, elder)}) >= 2
+
+
+def test_PER_003_every_lordship_a_yoga_reading_states_is_the_charts_own():
+    lords = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"]
+    names = ["Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya", "Tula", "Vrishchika", "Dhanu", "Makara", "Kumbha", "Meena"]
+    seen, forms = set(), 0
+    for b in _random_bundles(300, seed=3):
+        c = b["analysis"]
+        lag = names.index(c["lagna"]["sign"])
+        for h in range(1, 13):
+            assert c["houses"][str(h)]["lord"] == lords[(lag + h - 1) % 12]          # worked out here independently of the engine
+        for e in interpret.build(b, NOW)["yogas"]["established"]:
+            text = " ".join(e["in_chart"])
+            for house, planet in re.findall(r"The lord of the (\d+)th house, (\w+),", text):
+                forms += 1
+                seen.add(c["lagna"]["sign"])
+                assert planet == lords[(lag + int(house) - 1) % 12], (c["lagna"]["sign"], house, planet)
+                assert c["planets"][planet]["house"] in (6, 8, 12)
+            if c["lagna"]["sign"] == "Meena":
+                assert "The lord of the 12th house, Sun" not in text and "The lord of the 8th house, Sun" not in text      # the reported error. For Meena the Sun rules the 6th
+    assert forms >= 100 and len(seen) == 12
+
+
+def test_PER_004_different_people_get_different_readings_and_nothing_is_said_twice():
+    for f in FULL:
+        firsts = [p for a in f["areas"].values() for p in a["interpretation"]]
+        assert len(firsts) == len(set(firsts))                                      # within one chart no observation is repeated across areas
+    for key in consult.AREAS:
+        assert len({" ".join(f["areas"][key]["interpretation"]) for f in FULL}) >= 4, key
+    a, b = (set(_default_text(f)) for f in FULL[:2])
+    assert len(a & b) / len(a) < 0.35                                               # two different charts share few whole sentences
+    assert len({" ".join(f["overview"]["sections"][0]["points"]) for f in FULL}) == len(FULL)
+    assert len({" ".join(p for s in f["periods"]["sections"] for p in s["points"]) for f in FULL}) == len(FULL)
+
+
+def test_PER_005_a_new_engine_version_is_never_served_from_an_old_copy(monkeypatch):
+    b = _bundle(0)
+    first = interpret.build(b, NOW)
+    assert interpret.build(b, NOW) is first
+    monkeypatch.setattr(interpret, "VERSION", "test")
+    second = interpret.build(b, NOW)
+    assert second is not first and second["version"] == "test" and all(a["version"] == "test" for a in second["areas"].values())
+    later = interpret.build(b, datetime(2027, 6, 1, tzinfo=timezone.utc))
+    assert later is not second and later["as_of"] == "2027-06-01"
+
+
+def test_PER_006_a_missing_divisional_chart_gives_no_claim_from_it():
+    from jyotisha import personal
+    b = _bundle(0)
+    with_d10 = " ".join(personal._career(b, b["analysis"], False)[1])
+    assert "finer chart used for career" in with_d10
+    bare = {**b, "vargas": {k: v for k, v in b["vargas"].items() if k != "10"}}
+    assert personal._varga_strength(bare, 10, "Mercury") == 0
+    without = " ".join(personal._career(bare, b["analysis"], False)[1])
+    assert "finer chart" not in without and with_d10.startswith(without)
+
+
+def test_PER_007_the_essential_report_is_mostly_personal_reading():
+    for i in range(3):
+        pages = [_squash(p.extract_text()) for p in pypdf.PdfReader(io.BytesIO(build_pdf(BUNDLES[i], NOW, "essential"))).pages]
+        assert len(pages) in (4, 5)
+        body = " ".join(pages[1:])
+        assert not HOUSE_NO.search(body) and "°" not in body and "Nakshatra" not in body
+        words = len(body.split())
+        personal = sum(len(_squash(p).split()) for p in _default_text(FULL[i]) if _squash(p) in body)
+        assert personal / words > 0.6, (personal, words)                             # most of what follows page 1 is interpretation of the person
+        for phrase in GENERIC:
+            assert phrase not in body.lower(), phrase

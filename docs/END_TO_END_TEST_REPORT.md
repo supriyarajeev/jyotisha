@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 20.39 UTC from a real run of the complete suite on the branch `main`, version 0.10.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 21.48 UTC from a real run of the complete suite on the branch `main`, version 0.11.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 1199 |
-| Passed | 1198 |
+| Automated tests collected | 1206 |
+| Passed | 1205 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 394 seconds |
+| Run time | 417 seconds |
 
 ## 2. Result by suite
 
@@ -23,7 +23,7 @@ Generated 10 December 2026, 20.39 UTC from a real run of the complete suite on t
 | `test_consult.py` | 47 | 47 | 0 | 0 |
 | `test_dasha.py` | 120 | 120 | 0 | 0 |
 | `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
-| `test_interpret.py` | 31 | 31 | 0 | 0 |
+| `test_interpret.py` | 38 | 38 | 0 | 0 |
 | `test_life_areas.py` | 53 | 53 | 0 | 0 |
 | `test_modes.py` | 44 | 44 | 0 | 0 |
 | `test_places.py` | 22 | 22 | 0 | 0 |
@@ -37,7 +37,7 @@ Generated 10 December 2026, 20.39 UTC from a real run of the complete suite on t
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 1199 | 1198 | 0 | 1 |
+| Total | 1206 | 1205 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -152,7 +152,7 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 |---|---|---|---|---|
 | PDF 001 | Four downloads and refusals | As expected | Pass | `tests/test_refinement.py::test_PDF_001_four_downloads_and_refusals` |
 | PDF 002 | Comprehensive report holds every chart with matching placements | As expected | Pass | `tests/test_refinement.py::test_PDF_002_comprehensive_report_holds_every_chart_with_matching_placements` |
-| PDF 003 | Essential report is two pages with the five required parts | As expected | Pass | `tests/test_refinement.py::test_PDF_003_essential_report_is_two_pages_with_the_five_required_parts` |
+| PDF 003 | Essential report is a personal reading in four parts | As expected | Pass | `tests/test_refinement.py::test_PDF_003_essential_report_is_a_personal_reading_in_four_parts` |
 | PDF 004 | Each chart can be downloaded alone (1) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[1]` |
 | PDF 004 | Each chart can be downloaded alone (10) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[10]` |
 | PDF 004 | Each chart can be downloaded alone (12) | As expected | Pass | `tests/test_refinement.py::test_PDF_004_each_chart_can_be_downloaded_alone[12]` |
@@ -339,7 +339,7 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | Test ID | Description and expected result | Actual result | Status | Evidence |
 |---|---|---|---|---|
 | TIM 001 | Timing area is integrative and names three levels | As expected | Pass | `tests/test_refinement.py::test_TIM_001_timing_area_is_integrative_and_names_three_levels` |
-| TIM 002 | Each area says why its period matters | As expected | Pass | `tests/test_refinement.py::test_TIM_002_each_area_says_why_its_period_matters` |
+| TIM 002 | Each area gives dated timing only where the periods support it | As expected | Pass | `tests/test_refinement.py::test_TIM_002_each_area_gives_dated_timing_only_where_the_periods_support_it` |
 
 ### Repetition in the full report
 
@@ -656,6 +656,18 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | INT 013 | Same chart same interpretation and plain careful wording | As expected | Pass | `tests/test_interpret.py::test_INT_013_same_chart_same_interpretation_and_plain_careful_wording` |
 | INT 014 | Overview shows the synthesis and leads to the yoga readings (desktop) | As expected | Pass | `tests/test_interpret.py::test_INT_014_overview_shows_the_synthesis_and_leads_to_the_yoga_readings[desktop]` |
 | INT 014 | Overview shows the synthesis and leads to the yoga readings (w390) | As expected | Pass | `tests/test_interpret.py::test_INT_014_overview_shows_the_synthesis_and_leads_to_the_yoga_readings[w390]` |
+
+### Personal reading, age and density
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| PER 001 | The default reading gives meaning and not placements | As expected | Pass | `tests/test_interpret.py::test_PER_001_the_default_reading_gives_meaning_and_not_placements` |
+| PER 002 | The reading fits the persons age and stage of life | As expected | Pass | `tests/test_interpret.py::test_PER_002_the_reading_fits_the_persons_age_and_stage_of_life` |
+| PER 003 | Every lordship a yoga reading states is the charts own | As expected | Pass | `tests/test_interpret.py::test_PER_003_every_lordship_a_yoga_reading_states_is_the_charts_own` |
+| PER 004 | Different people get different readings and nothing is said twice | As expected | Pass | `tests/test_interpret.py::test_PER_004_different_people_get_different_readings_and_nothing_is_said_twice` |
+| PER 005 | A new engine version is never served from an old copy | As expected | Pass | `tests/test_interpret.py::test_PER_005_a_new_engine_version_is_never_served_from_an_old_copy` |
+| PER 006 | A missing divisional chart gives no claim from it | As expected | Pass | `tests/test_interpret.py::test_PER_006_a_missing_divisional_chart_gives_no_claim_from_it` |
+| PER 007 | The essential report is mostly personal reading | As expected | Pass | `tests/test_interpret.py::test_PER_007_the_essential_report_is_mostly_personal_reading` |
 
 ### Life areas. Three part reading and weighed label
 
