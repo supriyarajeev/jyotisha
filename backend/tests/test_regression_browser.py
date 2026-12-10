@@ -1357,3 +1357,144 @@ def test_BADGE_002_only_the_wording_changed_and_the_longest_case_still_fits(live
     c, p = card.bounding_box(), card.locator(".pill.rating").bounding_box()
     assert p["x"] >= c["x"] and p["x"] + p["width"] <= c["x"] + c["width"] and page.evaluate(NO_SIDEWAYS)
     ctx.close()
+
+
+# ---------- Ask Jyotisha. Simple and technical views of one answer (version 0.8.6) ----------
+
+@pytest.mark.parametrize("size,question,topic", [("desktop", "Tell me about Rahu", "Rahu"), ("w390", "Why is Saturn important in my chart?", "Saturn"), ("desktop", "Tell me about my career", "Career")])
+def test_MODE_006_switching_views_inside_one_answer(live_server, browser, size, question, topic):
+    ctx, page = _page(browser, size)
+    asked = []
+    page.on("request", lambda r: asked.append(r.post_data_json) if r.url.endswith("/v1/ask") else None)
+    _open(page, live_server)
+    _tab(page, "ask")
+    page.fill("#chat-input", question); page.locator("#chat-input").press("Enter")
+    card = page.locator("#chat-log .msg.bot").last
+    card.locator(".mode-strip").wait_for()
+    labels = [t.strip() for t in card.locator(".mode-btn").all_inner_texts()]
+    assert labels == ["Main answer", "Explain simply", "Explore technical details"]
+    assert card.locator('.mode-btn[aria-pressed="true"]').inner_text().strip() == "Main answer" and card.get_attribute("data-mode") == "main"
+    main = card.locator(".plain-block").all_inner_texts()
+    card.locator('[data-action="ask-simple"]').click()
+    _until(page, lambda: page.locator("#chat-log .msg.bot").last.get_attribute("data-mode") == "simple")
+    card = page.locator("#chat-log .msg.bot").last
+    simple = card.locator(".plain-block").all_inner_texts()
+    assert card.locator('.mode-btn[aria-pressed="true"]').inner_text().strip() == "Explain simply"
+    card.locator('[data-action="ask-technical"]').click()
+    _until(page, lambda: page.locator("#chat-log .msg.bot").last.get_attribute("data-mode") == "technical")
+    card = page.locator("#chat-log .msg.bot").last
+    tech = card.locator(".plain-block").all_inner_texts()
+    assert card.locator('.mode-btn[aria-pressed="true"]').inner_text().strip() == "Explore technical details"
+    assert card.locator(".evidence-kind").count() >= 3                                      # facts and readings are told apart
+    for x, y in ((main, simple), (simple, tech), (main, tech)):                             # three different views, no repeated block
+        assert not set(x) & set(y), set(x) & set(y)
+    assert len(" ".join(tech)) > len(" ".join(simple))
+    assert page.locator("#chat-log .msg.user").count() == 1 and page.locator("#chat-log .msg.bot").count() == 1   # nothing was added as a new question
+    assert [a.get("mode") for a in asked] == [None, "simple", "technical"] and all(a["context_topic"] for a in asked[1:])
+    card.locator('[data-action="ask-simple"]').click()                                      # back again. Shown from what was already fetched
+    _until(page, lambda: page.locator("#chat-log .msg.bot").last.get_attribute("data-mode") == "simple")
+    assert page.locator("#chat-log .msg.bot").last.locator(".plain-block").all_inner_texts() == simple and len(asked) == 3
+    page.locator("#chat-log .msg.bot").last.locator('[data-action="ask-main"]').click()
+    _until(page, lambda: page.locator("#chat-log .msg.bot").last.get_attribute("data-mode") == "main")
+    assert page.locator("#chat-log .msg.bot").last.locator(".plain-block").all_inner_texts() == main   # the original answer is preserved
+    assert page.evaluate(NO_SIDEWAYS) and page.errors == []
+    ctx.close()
+
+
+def test_MODE_007_a_failed_view_leaves_the_main_answer_and_answers_without_views_show_no_switch(live_server, browser):
+    ctx, page = _page(browser)
+    _open(page, live_server)
+    _tab(page, "ask")
+    page.fill("#chat-input", "Which yogas are in my chart?"); page.locator("#chat-input").press("Enter")
+    page.locator("#chat-log .msg.bot").last.wait_for()
+    assert page.locator("#chat-log .msg.bot").last.locator(".mode-strip").count() == 0
+    page.fill("#chat-input", "Tell me about Venus"); page.locator("#chat-input").press("Enter")
+    _until(page, lambda: page.locator("#chat-log .msg.bot").count() == 2)
+    card = page.locator("#chat-log .msg.bot").last
+    card.locator(".mode-strip").wait_for()
+    main = card.locator(".plain-block").all_inner_texts()
+    state = {"fail": True}
+    page.route("**/v1/ask", lambda r: r.fulfill(status=500, content_type="text/plain", body="x") if state["fail"] else r.continue_())
+    card.locator('[data-action="ask-technical"]').click()
+    alert = page.locator('#chat-log .msg.bot .notice.error[role="alert"]')
+    alert.wait_for()
+    card = page.locator("#chat-log .msg.bot").last
+    assert "could not be opened" in alert.inner_text() and "500" not in alert.inner_text()
+    assert card.get_attribute("data-mode") == "main" and card.locator(".plain-block").all_inner_texts() == main
+    state["fail"] = False
+    card.locator('[data-action="ask-technical"]').click()                                   # works on the next press, no reload
+    _until(page, lambda: page.locator("#chat-log .msg.bot").last.get_attribute("data-mode") == "technical")
+    assert page.locator('#chat-log .msg.bot .notice.error').count() == 0
+    ctx.close()
+
+
+# ---------- Birth identity card alignment (version 0.8.7) ----------
+
+IDENTITY_PROBE = """() => [...document.querySelectorAll('#identity-card .identity .tile')].map(t => { const r = e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+  const k = t.querySelector('.k'), span = k.querySelector('span'), help = k.querySelector('.term-help');
+  return { tile: r(t), label: r(span), help: help ? r(help) : null, value: r(t.querySelector('.v')), desc: r(t.querySelector('.s')),
+           clipped: span.scrollWidth > span.clientWidth + 2.5, border: parseFloat(getComputedStyle(t).borderLeftWidth), text: t.querySelector('.v').innerText }; })"""
+
+
+@pytest.mark.parametrize("size,cols", [("w320", 1), ("w360", 1), ("w390", 1), ("w430", 1), ("w600", 2), ("w768", 3), ("tablet", 3), ("w1024", 3), ("desktop", 5)])
+@pytest.mark.parametrize("birth", [("1990-01-15", "06:30", "Bengal", "Bengaluru"), ("1975-06-15", "12:00", "Chennai", "Chennai"), ("1985-03-02", "09:15", "new york", "New York")])
+def test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up(live_server, browser, size, cols, birth):
+    ctx, page = _page(browser, "desktop" if size == "w600" else size)
+    if size == "w600":
+        page.set_viewport_size({"width": 600, "height": 900})
+    _open(page, live_server, date=birth[0], hhmm=birth[1], typed=birth[2], pick=birth[3])
+    page.locator("#identity-card .identity .tile").first.wait_for()
+    tiles = page.evaluate(IDENTITY_PROBE)
+    assert len(tiles) == 5
+    rows = {}
+    for t in tiles:
+        rows.setdefault(round(t["tile"][1]), []).append(t)
+    assert [len(r) for _, r in sorted(rows.items())] == {5: [5], 3: [3, 2], 2: [2, 2, 1], 1: [1] * 5}[cols]
+    widths = [t["tile"][2] - t["tile"][0] for t in tiles]
+    assert max(widths) - min(widths) <= 1.5, widths                                         # equal columns
+    card = page.locator("#identity-card").bounding_box()
+    for _, row in sorted(rows.items()):
+        for part in ("label", "value", "desc"):
+            tops = [t[part][1] for t in row]
+            centre = [(t[part][1] + t[part][3]) / 2 for t in row] if part == "label" else tops
+            assert max(centre) - min(centre) <= 1.5, (part, centre)                         # one line for labels, one start for values, one for descriptions
+        assert max(t["tile"][3] for t in row) - min(t["tile"][3] for t in row) <= 1.5       # dividers of one height
+        assert [t["border"] > 0 for t in row] == [False] + [True] * (len(row) - 1)          # a divider between neighbours, none at the row start
+    if cols == 1:
+        assert len({round(t["label"][0]) for t in tiles}) == 1 and len({round(t["value"][0]) for t in tiles}) == 1     # one left edge down the card
+    for t in tiles:
+        assert not t["clipped"], t["text"]                                                  # the label is never squeezed
+        assert t["tile"][0] >= card["x"] - 1 and t["tile"][2] <= card["x"] + card["width"] + 1
+        if t["help"]:
+            assert abs((t["help"][1] + t["help"][3]) / 2 - (t["label"][1] + t["label"][3]) / 2) <= 2      # the icon sits on the label's line
+            assert 0 <= t["help"][0] - t["label"][2] <= 14 and t["help"][2] <= t["tile"][2]               # right beside it, inside the column
+        assert t["value"][1] >= t["label"][3] - 1 and t["desc"][1] >= t["value"][3] - 1
+    assert sum(1 for t in tiles if t["help"]) == 4
+    assert page.evaluate(NO_SIDEWAYS) and page.errors == []
+    ctx.close()
+
+
+@pytest.mark.parametrize("size", ["w320", "w768", "desktop"])
+def test_IDENT_002_long_values_wrap_without_moving_the_other_columns(live_server, browser, size):
+    ctx, page = _page(browser, size)
+    _open(page, live_server)
+    before = page.evaluate(IDENTITY_PROBE)
+    page.evaluate("""() => { const t = document.querySelectorAll('#identity-card .identity .tile');
+        t[1].querySelector('.v').textContent = 'Uttara Bhadrapada'; t[0].querySelector('.v').textContent = 'Vrishchika';
+        t[4].querySelector('.s').textContent = 'A much longer supporting description that runs to several lines in a narrow column'; }""")
+    after = page.evaluate(IDENTITY_PROBE)
+    for b, a in zip(before, after):
+        assert abs(a["tile"][0] - b["tile"][0]) <= 1 and abs((a["tile"][2] - a["tile"][0]) - (b["tile"][2] - b["tile"][0])) <= 1     # columns hold their place and width
+        if round(b["tile"][1]) == round(before[0]["tile"][1]):
+            assert abs(a["label"][1] - b["label"][1]) <= 1                                   # labels in the first row stay on their line
+    rows = {}
+    for t in after:
+        rows.setdefault(round(t["tile"][1]), []).append(t)
+    for row in rows.values():
+        assert max(t["value"][1] for t in row) - min(t["value"][1] for t in row) <= 1.5
+        assert max(t["desc"][1] for t in row) - min(t["desc"][1] for t in row) <= 1.5        # descriptions still start together under a wrapped value
+    page.locator('#identity-card .term-help').first.click()                                 # help still opens inside the card
+    pop = page.locator("#identity-card .term-pop").bounding_box()
+    card = page.locator("#identity-card").bounding_box()
+    assert pop["x"] >= card["x"] - 1 and pop["x"] + pop["width"] <= card["x"] + card["width"] + 1 and page.evaluate(NO_SIDEWAYS)
+    ctx.close()

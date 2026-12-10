@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 08.19 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 08.39 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 993 |
-| Passed | 992 |
+| Automated tests collected | 1071 |
+| Passed | 1070 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 256 seconds |
+| Run time | 281 seconds |
 
 ## 2. Result by suite
 
@@ -23,17 +23,18 @@ Generated 10 December 2026, 08.19 UTC from a real run of the complete suite on t
 | `test_consult.py` | 47 | 47 | 0 | 0 |
 | `test_dasha.py` | 120 | 120 | 0 | 0 |
 | `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
+| `test_modes.py` | 44 | 44 | 0 | 0 |
 | `test_places.py` | 22 | 22 | 0 | 0 |
 | `test_privacy.py` | 8 | 8 | 0 | 0 |
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 86 | 86 | 0 | 0 |
+| `test_regression_browser.py` | 120 | 120 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 993 | 992 | 0 | 1 |
+| Total | 1071 | 1070 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -469,6 +470,94 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | BADGE 001 | Short labels fit inside every life area card (birth1-w430) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth1-w430]` |
 | BADGE 001 | Short labels fit inside every life area card (birth1-w768) | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_001_short_labels_fit_inside_every_life_area_card[birth1-w768]` |
 | BADGE 002 | Only the wording changed and the longest case still fits | As expected | Pass | `tests/test_regression_browser.py::test_BADGE_002_only_the_wording_changed_and_the_longest_case_still_fits` |
+
+### Simple and technical views of one answer
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| MODE 001 | Planet views differ in kind and share every fact (Jupiter-0) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Jupiter-0]` |
+| MODE 001 | Planet views differ in kind and share every fact (Jupiter-1) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Jupiter-1]` |
+| MODE 001 | Planet views differ in kind and share every fact (Jupiter-2) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Jupiter-2]` |
+| MODE 001 | Planet views differ in kind and share every fact (Ketu-0) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Ketu-0]` |
+| MODE 001 | Planet views differ in kind and share every fact (Ketu-1) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Ketu-1]` |
+| MODE 001 | Planet views differ in kind and share every fact (Ketu-2) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Ketu-2]` |
+| MODE 001 | Planet views differ in kind and share every fact (Mars-0) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Mars-0]` |
+| MODE 001 | Planet views differ in kind and share every fact (Mars-1) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Mars-1]` |
+| MODE 001 | Planet views differ in kind and share every fact (Mars-2) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Mars-2]` |
+| MODE 001 | Planet views differ in kind and share every fact (Mercury-0) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Mercury-0]` |
+| MODE 001 | Planet views differ in kind and share every fact (Mercury-1) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Mercury-1]` |
+| MODE 001 | Planet views differ in kind and share every fact (Mercury-2) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Mercury-2]` |
+| MODE 001 | Planet views differ in kind and share every fact (Moon-0) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Moon-0]` |
+| MODE 001 | Planet views differ in kind and share every fact (Moon-1) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Moon-1]` |
+| MODE 001 | Planet views differ in kind and share every fact (Moon-2) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Moon-2]` |
+| MODE 001 | Planet views differ in kind and share every fact (Rahu-0) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Rahu-0]` |
+| MODE 001 | Planet views differ in kind and share every fact (Rahu-1) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Rahu-1]` |
+| MODE 001 | Planet views differ in kind and share every fact (Rahu-2) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Rahu-2]` |
+| MODE 001 | Planet views differ in kind and share every fact (Saturn-0) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Saturn-0]` |
+| MODE 001 | Planet views differ in kind and share every fact (Saturn-1) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Saturn-1]` |
+| MODE 001 | Planet views differ in kind and share every fact (Saturn-2) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Saturn-2]` |
+| MODE 001 | Planet views differ in kind and share every fact (Sun-0) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Sun-0]` |
+| MODE 001 | Planet views differ in kind and share every fact (Sun-1) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Sun-1]` |
+| MODE 001 | Planet views differ in kind and share every fact (Sun-2) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Sun-2]` |
+| MODE 001 | Planet views differ in kind and share every fact (Venus-0) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Venus-0]` |
+| MODE 001 | Planet views differ in kind and share every fact (Venus-1) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Venus-1]` |
+| MODE 001 | Planet views differ in kind and share every fact (Venus-2) | As expected | Pass | `tests/test_modes.py::test_MODE_001_planet_views_differ_in_kind_and_share_every_fact[Venus-2]` |
+| MODE 002 | Technical view invents nothing (0) | As expected | Pass | `tests/test_modes.py::test_MODE_002_technical_view_invents_nothing[0]` |
+| MODE 002 | Technical view invents nothing (1) | As expected | Pass | `tests/test_modes.py::test_MODE_002_technical_view_invents_nothing[1]` |
+| MODE 002 | Technical view invents nothing (2) | As expected | Pass | `tests/test_modes.py::test_MODE_002_technical_view_invents_nothing[2]` |
+| MODE 003 | Area views differ and keep the same classification (career-0) | As expected | Pass | `tests/test_modes.py::test_MODE_003_area_views_differ_and_keep_the_same_classification[career-0]` |
+| MODE 003 | Area views differ and keep the same classification (career-1) | As expected | Pass | `tests/test_modes.py::test_MODE_003_area_views_differ_and_keep_the_same_classification[career-1]` |
+| MODE 003 | Area views differ and keep the same classification (career-2) | As expected | Pass | `tests/test_modes.py::test_MODE_003_area_views_differ_and_keep_the_same_classification[career-2]` |
+| MODE 003 | Area views differ and keep the same classification (health-0) | As expected | Pass | `tests/test_modes.py::test_MODE_003_area_views_differ_and_keep_the_same_classification[health-0]` |
+| MODE 003 | Area views differ and keep the same classification (health-1) | As expected | Pass | `tests/test_modes.py::test_MODE_003_area_views_differ_and_keep_the_same_classification[health-1]` |
+| MODE 003 | Area views differ and keep the same classification (health-2) | As expected | Pass | `tests/test_modes.py::test_MODE_003_area_views_differ_and_keep_the_same_classification[health-2]` |
+| MODE 003 | Area views differ and keep the same classification (marriage-0) | As expected | Pass | `tests/test_modes.py::test_MODE_003_area_views_differ_and_keep_the_same_classification[marriage-0]` |
+| MODE 003 | Area views differ and keep the same classification (marriage-1) | As expected | Pass | `tests/test_modes.py::test_MODE_003_area_views_differ_and_keep_the_same_classification[marriage-1]` |
+| MODE 003 | Area views differ and keep the same classification (marriage-2) | As expected | Pass | `tests/test_modes.py::test_MODE_003_area_views_differ_and_keep_the_same_classification[marriage-2]` |
+| MODE 003 | Area views differ and keep the same classification (wealth-0) | As expected | Pass | `tests/test_modes.py::test_MODE_003_area_views_differ_and_keep_the_same_classification[wealth-0]` |
+| MODE 003 | Area views differ and keep the same classification (wealth-1) | As expected | Pass | `tests/test_modes.py::test_MODE_003_area_views_differ_and_keep_the_same_classification[wealth-1]` |
+| MODE 003 | Area views differ and keep the same classification (wealth-2) | As expected | Pass | `tests/test_modes.py::test_MODE_003_area_views_differ_and_keep_the_same_classification[wealth-2]` |
+| MODE 004 | Dasha views differ | As expected | Pass | `tests/test_modes.py::test_MODE_004_dasha_views_differ` |
+| MODE 005 | The mode travels through the api and is never guessed | As expected | Pass | `tests/test_modes.py::test_MODE_005_the_mode_travels_through_the_api_and_is_never_guessed` |
+| MODE 006 | Switching views inside one answer (desktop-Tell me about Rahu-Rahu) | As expected | Pass | `tests/test_modes.py::test_MODE_006_switching_views_inside_one_answer[desktop-Tell me about Rahu-Rahu]` |
+| MODE 006 | Switching views inside one answer (desktop-Tell me about my career-Career) | As expected | Pass | `tests/test_modes.py::test_MODE_006_switching_views_inside_one_answer[desktop-Tell me about my career-Career]` |
+| MODE 006 | Switching views inside one answer (w390-Why is Saturn important in my chart?-Saturn) | As expected | Pass | `tests/test_modes.py::test_MODE_006_switching_views_inside_one_answer[w390-Why is Saturn important in my chart?-Saturn]` |
+| MODE 007 | A failed view leaves the main answer and answers without views show no switch | As expected | Pass | `tests/test_modes.py::test_MODE_007_a_failed_view_leaves_the_main_answer_and_answers_without_views_show_no_switch` |
+
+### Birth identity card alignment
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| IDENT 001 | Identity card columns rows and help icons line up (birth0-desktop-5) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth0-desktop-5]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth0-tablet-3) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth0-tablet-3]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth0-w1024-3) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth0-w1024-3]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth0-w320-1) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth0-w320-1]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth0-w360-1) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth0-w360-1]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth0-w390-1) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth0-w390-1]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth0-w430-1) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth0-w430-1]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth0-w600-2) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth0-w600-2]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth0-w768-3) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth0-w768-3]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth1-desktop-5) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth1-desktop-5]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth1-tablet-3) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth1-tablet-3]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth1-w1024-3) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth1-w1024-3]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth1-w320-1) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth1-w320-1]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth1-w360-1) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth1-w360-1]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth1-w390-1) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth1-w390-1]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth1-w430-1) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth1-w430-1]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth1-w600-2) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth1-w600-2]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth1-w768-3) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth1-w768-3]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth2-desktop-5) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth2-desktop-5]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth2-tablet-3) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth2-tablet-3]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth2-w1024-3) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth2-w1024-3]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth2-w320-1) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth2-w320-1]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth2-w360-1) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth2-w360-1]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth2-w390-1) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth2-w390-1]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth2-w430-1) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth2-w430-1]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth2-w600-2) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth2-w600-2]` |
+| IDENT 001 | Identity card columns rows and help icons line up (birth2-w768-3) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_001_identity_card_columns_rows_and_help_icons_line_up[birth2-w768-3]` |
+| IDENT 002 | Long values wrap without moving the other columns (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_002_long_values_wrap_without_moving_the_other_columns[desktop]` |
+| IDENT 002 | Long values wrap without moving the other columns (w320) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_002_long_values_wrap_without_moving_the_other_columns[w320]` |
+| IDENT 002 | Long values wrap without moving the other columns (w768) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_002_long_values_wrap_without_moving_the_other_columns[w768]` |
 
 ### Place data, region names and time zones
 

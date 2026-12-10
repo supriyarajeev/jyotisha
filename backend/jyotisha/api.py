@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import logging
 
+from . import modes
+
 from datetime import date, time
 from functools import lru_cache
 from typing import Optional
@@ -228,6 +230,8 @@ class AskRequest(BirthIdentityRequest):
     depth: str = Field("detailed", pattern="^(simple|detailed|expert|teach|technical)$",
                        description="simple, detailed, expert or teach")
     context_topic: Optional[str] = Field(None, max_length=40)
+    mode: Optional[str] = Field(None, pattern="^(simple|technical)$",
+                                description="Explain the answer named by context_topic in this mode, in place of answering a new question")
 
 
 def _bundle(req: BirthIdentityRequest) -> dict:
@@ -315,7 +319,15 @@ def ask_question(req: AskRequest) -> dict:
     """Answer a question from chart evidence. Deterministic rules. No outside service."""
     if not req.question.strip():
         raise HTTPException(422, {"error": "empty_question", "message": "Please type a question."})
-    return ask(_bundle(req), req.question, req.depth, req.context_topic)
+    if req.mode:
+        # The mode is its own instruction. It is never guessed from the wording of the question.
+        try:
+            return modes.explain(_bundle(req), req.context_topic or "", req.mode)
+        except ValueError:
+            raise HTTPException(422, {"error": "no_such_mode", "message": "This answer has no separate simple or technical version."})
+    out = ask(_bundle(req), req.question, req.depth, req.context_topic)
+    out["modes"] = list(modes.MODES) if modes.supports(out.get("topic")) else []
+    return out
 
 
 @app.post("/v1/learn")

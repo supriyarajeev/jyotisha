@@ -37,6 +37,8 @@ GROUP = OrderedDict([
     ("NAV", ("Tab order, history and direct links", "tests/test_regression_browser.py")),
     ("DL", ("One place for downloads", "tests/test_regression_browser.py")),
     ("BADGE", ("Life area indication badges", "tests/test_regression_browser.py")),
+    ("MODE", ("Simple and technical views of one answer", "tests/test_modes.py")),
+    ("IDENT", ("Birth identity card alignment", "tests/test_regression_browser.py")),
     ("GEO", ("Place data, region names and time zones", "tests/test_places.py")),
     ("AST", ("Astronomical validation, Chennai fixture", "tests/test_fixture_chennai.py")),
 ])

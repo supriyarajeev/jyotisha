@@ -1361,6 +1361,7 @@
     blocks.forEach(function (blk) {
       var limits = /cannot tell you|cannot conclude|does not tell/i.test(blk.heading);
       box.appendChild(el("div", { class: "plain-block" + (limits ? " limits" : "") }, el("h3", { text: blk.heading }),
+        blk.kind ? el("div", { class: "kind-label evidence-kind", text: blk.kind }) : null,     // chart fact, traditional reading or limits
         blk.points.length === 1 ? el("p", { text: blk.points[0] }) : list(blk.points)));
       if (!placed && blk.heading === "In your chart") { tables.forEach(function (t) { box.appendChild(dataTable(t)); }); placed = true; }
     });
@@ -1618,6 +1619,39 @@
     });
   }
 
+  /* One answer, up to three views of it. The main answer, a simple explanation and the technical details.
+     A view replaces what is shown inside the same card. It is never added to the conversation as a new question.
+     Each view is fetched once for this answer and kept under its own mode name, so the two can never be mixed up. */
+  var MODE_LABELS = [[null, "Main answer"], ["simple", "Explain simply"], ["technical", "Explore technical details"]];
+  function setMode(m, mode) {
+    if (m.modeBusy) return;
+    m.modeError = null;
+    m.views = m.views || {};
+    if (!mode || m.views[mode]) { m.mode = mode; render(); return; }
+    m.modeBusy = mode; render();
+    post("/v1/ask", { question: mode === "simple" ? "Explain simply" : "Explore technical details", depth: "detailed", context_topic: m.answer.topic, mode: mode }).then(function (a) {
+      if (a.mode !== mode) throw new Error("The answer came back in the wrong mode.");
+      m.views[mode] = a; m.mode = mode;
+    }).catch(function (err) {
+      m.modeError = "That view could not be opened just now. " + err.message + " The main answer is still shown.";
+    }).then(function () { m.modeBusy = null; render(); });
+  }
+  function answerNode(m) {
+    var shown = m.mode && m.views && m.views[m.mode] ? m.views[m.mode] : m.answer;
+    var node = readingNode(shown);
+    node.setAttribute("data-mode", m.mode || "main");
+    if (m.answer.modes && m.answer.modes.length) {
+      var strip = el("div", { class: "mode-strip no-print", role: "group", "aria-label": "How this answer is explained" }, MODE_LABELS.map(function (pair) {
+        var on = (m.mode || null) === pair[0], busy = m.modeBusy === pair[0] && pair[0];
+        return el("button", { class: "mode-btn" + (on ? " on" : ""), type: "button", "aria-pressed": on ? "true" : "false", disabled: !!m.modeBusy,
+          "data-action": pair[0] ? "ask-" + pair[0] : "ask-main", text: busy ? "Preparing" : pair[1], onclick: function () { setMode(m, pair[0]); } });
+      }));
+      node.insertBefore(strip, node.children[1] || null);
+      if (m.modeError) node.insertBefore(el("div", { class: "notice error", role: "alert", text: m.modeError }), strip.nextSibling);
+    }
+    return node;
+  }
+
   function tabAsk() {
     var starters = ["Explain my birth chart in simple English", "What does my Nakshatra mean?", "What does my current Dasha mean in everyday terms?", "Which yogas are actually present?",
       "How does my chart relate to my career?", "When is my marriage window and what kind of partner?",
@@ -1636,13 +1670,7 @@
           state.chat.length ? state.chat.map(function (m) {
             if (m.role === "user") return el("div", { class: "msg user", text: m.text });
             if (m.error) return el("div", { class: "msg bot" }, el("div", { class: "notice error", text: m.error }));
-            var node = readingNode(m.answer);
-            if (m.answer.topic !== "clarify" && m.answer.topic !== "unknown" && m.answer.topic !== "declined") {
-              node.appendChild(el("div", { class: "actions no-print depth-actions" },
-                el("button", { class: "btn quiet", type: "button", "data-action": "ask-simple", text: "Explain this simply", onclick: function () { sendQuestion("Explain this simply", m.answer.topic); } }),
-                el("button", { class: "btn quiet", type: "button", "data-action": "ask-technical", text: "Give me the technical interpretation", onclick: function () { sendQuestion("Give me the technical interpretation", m.answer.topic); } })));
-            }
-            return node;
+            return answerNode(m);
           }) : el("p", { class: "muted", text: "Ask about any part of your chart, or begin with one of the questions below. Follow up questions refer to the last answer." })),
         el("div", { class: "chips", style: "margin:1rem 0" }, chips.map(function (c) {
           return el("button", { class: "chip", type: "button", text: c, onclick: function () { sendQuestion(c); } });
