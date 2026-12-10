@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 21.48 UTC from a real run of the complete suite on the branch `main`, version 0.11.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 22.23 UTC from a real run of the complete suite on the branch `main`, version 0.12.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 1206 |
-| Passed | 1205 |
+| Automated tests collected | 1208 |
+| Passed | 1207 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 417 seconds |
+| Run time | 381 seconds |
 
 ## 2. Result by suite
 
@@ -23,7 +23,7 @@ Generated 10 December 2026, 21.48 UTC from a real run of the complete suite on t
 | `test_consult.py` | 47 | 47 | 0 | 0 |
 | `test_dasha.py` | 120 | 120 | 0 | 0 |
 | `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
-| `test_interpret.py` | 38 | 38 | 0 | 0 |
+| `test_interpret.py` | 40 | 40 | 0 | 0 |
 | `test_life_areas.py` | 53 | 53 | 0 | 0 |
 | `test_modes.py` | 44 | 44 | 0 | 0 |
 | `test_places.py` | 22 | 22 | 0 | 0 |
@@ -37,7 +37,7 @@ Generated 10 December 2026, 21.48 UTC from a real run of the complete suite on t
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 1206 | 1205 | 0 | 1 |
+| Total | 1208 | 1207 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -662,12 +662,14 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | Test ID | Description and expected result | Actual result | Status | Evidence |
 |---|---|---|---|---|
 | PER 001 | The default reading gives meaning and not placements | As expected | Pass | `tests/test_interpret.py::test_PER_001_the_default_reading_gives_meaning_and_not_placements` |
-| PER 002 | The reading fits the persons age and stage of life | As expected | Pass | `tests/test_interpret.py::test_PER_002_the_reading_fits_the_persons_age_and_stage_of_life` |
+| PER 002 | The reading is shaped by age from the first sentence | As expected | Pass | `tests/test_interpret.py::test_PER_002_the_reading_is_shaped_by_age_from_the_first_sentence` |
 | PER 003 | Every lordship a yoga reading states is the charts own | As expected | Pass | `tests/test_interpret.py::test_PER_003_every_lordship_a_yoga_reading_states_is_the_charts_own` |
 | PER 004 | Different people get different readings and nothing is said twice | As expected | Pass | `tests/test_interpret.py::test_PER_004_different_people_get_different_readings_and_nothing_is_said_twice` |
 | PER 005 | A new engine version is never served from an old copy | As expected | Pass | `tests/test_interpret.py::test_PER_005_a_new_engine_version_is_never_served_from_an_old_copy` |
 | PER 006 | A missing divisional chart gives no claim from it | As expected | Pass | `tests/test_interpret.py::test_PER_006_a_missing_divisional_chart_gives_no_claim_from_it` |
 | PER 007 | The essential report is mostly personal reading | As expected | Pass | `tests/test_interpret.py::test_PER_007_the_essential_report_is_mostly_personal_reading` |
+| PER 008 | Overall nature rests on patterns that several factors agree on | As expected | Pass | `tests/test_interpret.py::test_PER_008_overall_nature_rests_on_patterns_that_several_factors_agree_on` |
+| PER 009 | A period is tied to an area only through its houses and abstract lines are gone | As expected | Pass | `tests/test_interpret.py::test_PER_009_a_period_is_tied_to_an_area_only_through_its_houses_and_abstract_lines_are_gone` |
 
 ### Life areas. Three part reading and weighed label
 

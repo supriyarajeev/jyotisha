@@ -120,9 +120,9 @@ def test_INT_004_strength_follows_the_condition_of_the_planets_and_never_the_nam
                 assert e["tier"] == "weakened" and "held back" in e["conclusion"]
             for s in states:
                 if s["combust"]:
-                    assert any("combust" in x and "less visible" in x for x in e["limits"]), e["name"]          # the effect is explained, never only named
+                    assert any(("combust" in x and "less visible" in x) or x.startswith("The same condition") for x in e["limits"]), e["name"]          # the effect is explained, never only named
                 if s["place"] == "difficult":
-                    assert any("demanding position" in x and "testing stretch" in x for x in e["limits"]), e["name"]
+                    assert any(("demanding position" in x and "testing stretch" in x) or x.startswith("The same condition") for x in e["limits"]), e["name"]
             assert "powerful" not in " ".join(e["in_chart"] + e["in_life"] + [e["conclusion"]]).lower()
     assert tiers == {"well supported", "qualified", "weakened"}
 
@@ -169,11 +169,14 @@ def test_INT_007_life_areas_answer_their_own_question(i):
     b, f = BUNDLES[i], FULL[i]
     c = b["analysis"]
     career = " ".join(f["areas"]["career"]["interpretation"])
-    assert consult.WORK_BY_PLANET[c["houses"]["10"]["lord"]] in career and "You do your best work by" in career
+    from jyotisha import personal
+    assert personal.APTITUDE[c["houses"]["10"]["lord"]] in career and "You do your best work by" in career
+    assert ("fields worth naming" in career) == (consult.WORK_BY_PLANET[c["houses"]["10"]["lord"]] in career)          # specific fields only when several factors agree
     wealth = " ".join(f["areas"]["wealth"]["interpretation"])
     assert ("arning" in wealth or "keeping money" in wealth) and "Income tends to reach you" in wealth and "Money tends to go out on" in wealth       # income, savings and outgoings apart
     marriage = " ".join(f["areas"]["marriage"]["interpretation"])
-    assert f"The partner your chart describes is {consult.SIGN_TRAITS[c['houses']['7']['sign']]}" in marriage
+    assert consult.SIGN_TRAITS[c["houses"]["7"]["sign"]] in marriage
+    assert ("fairly clear picture of a partner" in marriage) != ("does not give enough agreeing evidence" in marriage)      # a partner is described only on converging evidence
     parents = " ".join(f["areas"]["parents"]["interpretation"])
     assert "Your relationship with your mother is" in parents and "Your relationship with your father is" in parents
     assert "You are likely to learn best" in " ".join(f["areas"]["education"]["interpretation"]) and "medical advice" in f["areas"]["health"]["takeaway"]
@@ -336,22 +339,63 @@ def _born(y, m=6, d=15):
     return build_bundle(BirthInput(date(y, m, d), time(12, 0), 13.0827, 80.2707, "Test place", "Asia/Kolkata", None), now=NOW)
 
 
-def test_PER_002_the_reading_fits_the_persons_age_and_stage_of_life():
-    teen, adult, elder = (interpret.build(_born(y), NOW) for y in (2012, 1985, 1950))
-    assert (teen["age"], teen["stage"]) == (14, "teen") and adult["stage"] == "adult" and elder["stage"] == "elder"
+def test_PER_002_the_reading_is_shaped_by_age_from_the_first_sentence():
+    teen, adult, elder = (interpret.build(_born(y), NOW) for y in (2013, 1985, 1950))
+    assert (teen["age"], teen["stage"]) == (13, "teen") and adult["stage"] == "adult" and elder["stage"] == "elder"
     t = teen["areas"]
-    assert t["career"]["assessment"].startswith("It is early to speak of a career.") and "For now this shows in the subjects and activities" in t["career"]["everyday"][0]
-    assert t["marriage"]["assessment"].startswith("This is a theme for later in life") and t["children"]["assessment"].startswith("This is a theme for much later in life")
+    assert t["career"]["assessment"].startswith("Your aptitudes lean toward") and "For now this shows in the subjects and activities" in t["career"]["everyday"][0]
+    assert t["love"]["assessment"].startswith("At your age this is about friendship") and "friends" in t["love"]["interpretation"][1]
+    assert t["marriage"]["assessment"].startswith("Partnership is a long term theme for you, well in the future.") and t["children"]["assessment"].startswith("This is a theme for much later in life.")
+    assert t["wealth"]["assessment"].startswith("Money is mostly a matter for adult life.")
     assert t["marriage"]["timing"] == ["This belongs to later life, so no timing is given at this stage."] and t["marriage"]["overall"].startswith("Nothing here needs attention now")
-    assert t["wealth"]["assessment"].startswith("This describes how you may come to handle money as an adult.")
+    for key in ("marriage", "children", "wealth"):
+        assert t[key]["strengths"] == [] and t[key]["challenges"] == [], key          # nothing is claimed about adult matters
+    young = " ".join(p for k in ("career", "love", "marriage", "children", "wealth") for part in ("interpretation", "strengths", "challenges", "everyday") for p in t[k][part] + [t[k]["overall"]])
+    for adult_word in ("line of work", "At work", "partner your chart", "picture of a partner", "spouse", "Income tends", "employ", "romance", "courtship", "fields worth naming"):
+        assert adult_word not in young, adult_word
     shown = " ".join(teen["overview"]["sections"][1]["points"] + teen["overview"]["sections"][2]["points"])
     for label in ("Marriage & Partnership", "Children & Progeny", "Career, Profession & Purpose", "Wealth, Income"):
-        assert label not in shown, label                                           # a young person's strengths are not described through adult life
-    per = " ".join(p for s in teen["periods"]["sections"] for p in s["points"])
-    assert "At 14, it falls in your school years" in per and "Marriage" not in per and "Career" not in per
-    assert not adult["areas"]["career"]["assessment"].startswith("It is early") and "main working and family years" in " ".join(adult["periods"]["sections"][0]["points"])
+        assert label not in shown, label
+    per = " ".join(p for s in teen["periods"]["sections"][:4] for p in s["points"])
+    assert "At 13, it falls in your school years" in per and "Marriage" not in per and "Career" not in per and "money" not in per and "income" not in per
+    assert not adult["areas"]["career"]["assessment"].startswith("Your aptitudes lean") and "main working and family years" in " ".join(adult["periods"]["sections"][0]["points"])
     assert "consolidating and passing things on" in " ".join(elder["periods"]["sections"][0]["points"])
-    assert teen["areas"]["education"]["assessment"] and len({x["areas"]["career"]["assessment"] for x in (teen, adult, elder)}) >= 2
+
+
+def test_PER_008_overall_nature_rests_on_patterns_that_several_factors_agree_on():
+    from jyotisha import personal
+    seen, counts = set(), []
+    for b in BUNDLES + _random_bundles(120, seed=41):
+        found = personal.patterns(b["analysis"])
+        counts.append(len(found))
+        nature = interpret.build(b, NOW)["overview"]["sections"][0]["points"]
+        for x in found[:3]:
+            assert x["text"] in nature and x["evidence"] and x["evidence"] not in " ".join(nature)       # the pattern is printed, its evidence is kept behind it
+            assert not PLANET.search(x["text"]) and not HOUSE_NO.search(x["text"])
+            seen.add(x["text"])
+    assert len(seen) >= 12 and sum(1 for n in counts if n >= 1) / len(counts) > 0.9
+    assert len({tuple(x["text"] for x in personal.patterns(b["analysis"])) for b in BUNDLES}) >= 4      # different people, different patterns
+
+
+def test_PER_009_a_period_is_tied_to_an_area_only_through_its_houses_and_abstract_lines_are_gone():
+    abstract = ("A dependable base.", "by a longer road", "The pull inward is felt most around", "Your inner life is steady and private", "Results can be slower to show")
+    for b in BUNDLES + _random_bundles(30, seed=43):
+        f = interpret.build(b, NOW)
+        c = b["analysis"]
+        run = consult.running(b["dasha"], NOW)
+        text = " ".join(_default_text(f))
+        for phrase in abstract:
+            assert phrase not in text, phrase
+        live = [a for a in f["areas"].values() if a["primary_now"]]
+        for a in live:
+            houses = consult.AREAS[a["key"]]["houses"]
+            tied = {c["houses"][str(h)]["lord"] for h in houses} | {o for h in houses for o in c["houses"][str(h)]["occupants"]}
+            assert run["mahadasha"]["lord"] in tied or run["antardasha"]["lord"] in tied, a["key"]
+        attention = f["periods"]["sections"][3]["points"][0]
+        assert attention.count("&") <= 2 and len(live) <= 15                            # at most two areas are named as directly in play
+    y = FULL[0]["yogas"]["established"]
+    lines = [x for e in y for x in e["strengthens"] + e["limits"] if not x.startswith("The same condition")]
+    assert len(lines) == len(set(lines)) and any(x.startswith("The same condition") for e in y for x in e["strengthens"] + e["limits"])
 
 
 def test_PER_003_every_lordship_a_yoga_reading_states_is_the_charts_own():
@@ -402,11 +446,11 @@ def test_PER_006_a_missing_divisional_chart_gives_no_claim_from_it():
     from jyotisha import personal
     b = _bundle(0)
     with_d10 = " ".join(personal._career(b, b["analysis"], False)[1])
-    assert "finer chart used for career" in with_d10
+    assert "fields worth naming" in with_d10 and personal._varga_strength(b, 10, "Mercury") >= 1
     bare = {**b, "vargas": {k: v for k, v in b["vargas"].items() if k != "10"}}
     assert personal._varga_strength(bare, 10, "Mercury") == 0
     without = " ".join(personal._career(bare, b["analysis"], False)[1])
-    assert "finer chart" not in without and with_d10.startswith(without)
+    assert "finer chart" not in without and "fields worth naming" not in without      # without the career chart the factors no longer agree, so no field is named
 
 
 def test_PER_007_the_essential_report_is_mostly_personal_reading():

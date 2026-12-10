@@ -22,7 +22,7 @@ from .dasha import running, upcoming
 from .synthesis import FOCUS, GOOD, HARD, NOUN, _join, _n, _o
 from .zodiac import RASHIS
 
-VERSION = "6"                     # interpretation version. Shown in reports, so a reading can be tied to the rules that produced it
+VERSION = "7"                     # interpretation version. Shown in reports, so a reading can be tied to the rules that produced it
 PLANETS7 = ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn")
 ENGLISH = {r[0]: r[1] for r in RASHIS}
 ORDER = ["Strong traditional support", "Moderate traditional support", "Mixed indications", "Limited traditional support"]
@@ -55,6 +55,26 @@ THEME = {"YOGA_RAJA": "standing, responsibility and recognition", "YOGA_DHANA": 
          "YOGA_BHADRA": "intelligence, learning and communication", "YOGA_HAMSA": "wisdom, character and respect", "YOGA_MALAVYA": "comfort, charm and harmonious relationships",
          "YOGA_SHASHA": "authority, discipline and staying power", "YOGA_VIPARITA_RAJA": "gain that comes through or after difficulty", "YOGA_PARIVARTANA": "a close tie between two parts of life",
          "FACT_VARGOTTAMA": "added steadiness", "LAGNA_LORD_STRONG": "vitality and self direction", "LAGNA_LORD_WEAK": "a need to look after energy and direction"}
+
+
+# What each combination means for the person, before any mechanics. The second sentence depends on how well the planets involved are placed.
+SIGNIF = {"YOGA_RAJA": "You are likely to be given responsibility, and to be recognised for it, beyond what your starting point alone would predict.",
+          "YOGA_DHANA": "You have a real capacity to build wealth over time, both by earning and by holding on to what you earn.",
+          "YOGA_GAJAKESARI": "People tend to trust your judgment and think well of you, and that reputation opens doors.",
+          "YOGA_BUDHADITYA": "You have a sharp, articulate mind, and are at your best explaining, analysing or negotiating.",
+          "YOGA_CHANDRA_MANGALA": "You have a strong drive to earn and to make things happen, and you do not sit still for long.",
+          "YOGA_RUCHAKA": "You have unusual courage and competitive energy, and you take command naturally.",
+          "YOGA_BHADRA": "You have an unusually capable mind for learning, speaking and trade, and people notice it.",
+          "YOGA_HAMSA": "You carry a natural sense of fairness and good sense, and people tend to respect you for it.",
+          "YOGA_MALAVYA": "You have charm, taste and a gift for harmony, and life tends to give you access to good things.",
+          "YOGA_SHASHA": "You have unusual staying power and a head for organisation, and tend to rise through persistence.",
+          "YOGA_VIPARITA_RAJA": "Setbacks have a way of turning to your advantage. You tend to come through difficulty better placed than before.",
+          "YOGA_PARIVARTANA": "Two parts of your life are bound together, so that progress in one reliably moves the other.",
+          "FACT_VARGOTTAMA": "A part of your nature is unusually consistent, the same on the surface as underneath.",
+          "LAGNA_LORD_STRONG": "You have good vitality and a clear sense of your own direction.", "LAGNA_LORD_WEAK": "Your energy and direction need more looking after than most people's."}
+EXPRESSION = {"prominent": "In your chart this is well supported, so expect it to be a visible part of your life.",
+              "moderate": "In your chart this is real but conditional. It tends to show in certain periods, or after sustained effort, and less on its own.",
+              "limited": "In your chart the planets involved are under strain, so treat this as a quiet tendency and do not count on it."}
 
 
 def _cap(s: str) -> str:
@@ -249,11 +269,25 @@ def yogas(bundle: dict, now: datetime) -> dict:
         also = [f"{_join(ps)} also {'takes' if len(ps) == 1 else 'take'} part in {n}" for n, ps in other.items()]
         e["why"] = why
         e["expression"] = {"well supported": "prominent", "qualified": "moderate", "weakened": "limited"}[e["tier"]]
+        e["in_life"] = [SIGNIF.get(e["rule_id"], e["traditional"]), EXPRESSION[e["expression"]]] + [x for x in e["in_life"] if not x.startswith("The planet best placed")][:2]
         e["conclusion"] = (f"{e['name']} is {place}, because {why}. What it contributes is {THEME.get(e['rule_id'], 'support')}"
                            + (f", most visibly in matters of {_hp(sorted({s['house'] for s in e['_states']}))}." if e["_states"] else ".")
                            + f" Its expression in your life is likely to be {e['expression']}."
                            + (f" Note that {_join(also)}, so this is the same planetary strength seen from another side, not a separate helping of it." if also else ""))
         del e["_states"]
+    told: dict = {}
+    for e in est:
+        for part in ("strengthens", "limits"):
+            fresh, again = [], set()
+            for line in e[part]:
+                if line in told:
+                    again.add(told[line])
+                else:
+                    told[line] = e["name"]
+                    fresh.append(line)
+            if again:
+                fresh.append(f"The same condition of the planets involved is set out under {_join(sorted(again))} and is not repeated here.")
+            e[part] = fresh
     partial = []
     for y in audit:
         if y["status"] == guide.PARTIAL:

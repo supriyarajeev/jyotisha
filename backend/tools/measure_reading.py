@@ -37,6 +37,14 @@ def main():
                      "degrees": body.count("°"), "technical_tokens_per_100_words": round(100 * tech / words, 1), "generic_phrases": sum(body.lower().count(g) for g in GENERIC),
                      "sentences_repeated_within_report_pct": round(100 * (len(sents) - len(set(sents))) / max(len(sents), 1), 1)})
         bodies.append(set(sents))
+        comp = [re.sub(r"\s+", " ", p.extract_text()) for p in pypdf.PdfReader(io.BytesIO(build_pdf(b, NOW, "comprehensive"))).pages]
+        ctext = " ".join(comp)
+        try:
+            areas = ctext[ctext.index("SELF, HEALTH & VITALITY"):ctext.index("LIFE PHASES, TURNING POINTS & TIMING")]
+        except ValueError:
+            areas = ""
+        rows[-1].update({"comprehensive_pages": len(comp), "comprehensive_life_areas_words": len(areas.split()),
+                         "comprehensive_life_areas_house_references": len(HOUSE.findall(areas)), "comprehensive_life_areas_planet_names": len(PLANET.findall(areas))})
     shared = [round(100 * len(bodies[i] & bodies[j]) / max(len(bodies[i]), 1), 1) for i in range(len(bodies)) for j in range(len(bodies)) if i < j]
     avg = {k: round(sum(r[k] for r in rows) / len(rows), 1) for k in rows[0]}
     print(json.dumps({"charts": len(rows), "average": avg, "sentences_shared_between_two_charts_pct_avg": round(sum(shared) / len(shared), 1), "per_chart": rows}))

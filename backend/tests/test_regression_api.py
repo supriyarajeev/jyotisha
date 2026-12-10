@@ -484,10 +484,10 @@ def test_REG_051_yoga_answer_explains_each_yoga_for_this_chart_with_the_conditio
     assert est and len(est) == len([s_ for s_ in d["sections"] if s_["title"].endswith("the astrological reasoning")])
     for b in est:
         text = " ".join(b["points"])
-        for part in ("Traditional meaning.", "What it may mean for you.", "Why it forms in your chart.", "When it may become relevant.", "In your chart, overall."):
+        for part in ("What it means for you.", "When it may become relevant.", "In your chart, overall."):
             assert part in text, (b["heading"], part)
     for sec in d["sections"][:-1]:
-        assert sec["items"][0].startswith("Rule. ") and any(i.startswith(("Met.", "Not met.")) or ". " in i for i in sec["items"][1:])
+        assert sec["items"][0].startswith("Traditional meaning. ") and sec["items"][1].startswith("Why it forms in your chart. ") and sec["items"][2].startswith("Rule. ") and any(i.startswith(("Met.", "Not met.")) or ". " in i for i in sec["items"][1:])
     flat = str([d['direct_answer'], d['plain_answer'], d['sections']]).lower()   # provenance stays in d['rules'], which the page does not print under a reading
     assert "not yet verified" not in flat and "source status" not in flat and "not yet been checked" not in flat
 

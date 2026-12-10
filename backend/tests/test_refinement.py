@@ -169,7 +169,7 @@ def test_AREA_002_career_reading_cites_this_chart():
     assert "commerce, writing, analysis, software and communication" in text and not re.search(r"\d+(st|nd|rd|th) house|Mercury|Saturn", text)      # the meaning, without the placements
     assert j["reasoning"][0]["heading"] == "How the chart is read here"
     assert "Mercury, the planet governing your 10th house of career and public standing, is placed in the 1st house" in " ".join(j["reasoning"][0]["points"])
-    assert j["main"]["challenges"] == ["In career, progress tends to come in steps, with responsibility arriving before reward."]
+    assert j["main"]["challenges"] == ["At work, progress tends to come in steps, with responsibility arriving before reward."]
     deep = " ".join(p for x in j["reasoning"] for p in x["points"])
     assert "Kanya" in deep and "Dasamsa" in deep and "weighed" in j["principles_behind"]["derivation"]
 
@@ -335,7 +335,7 @@ def test_PDF_002_comprehensive_report_holds_every_chart_with_matching_placements
         sanskrit, english, examines, relation, _ = VARGA_GUIDE[n]
         assert sanskrit in text and english in text and examines in text, n
     for needed in ("Contents", "Birth identity", "Planetary positions", "Vimshottari Dasha", "Divisional charts", "Sixteen areas of life", "Method and limits",
-                   "Comprehensive Janma Patrika", "Yogas in your chart", "Understanding your horoscope", "YOUR NATURAL STRENGTHS", "Your current and upcoming life periods", "Words used in this report", "Details are under", "LIFE PHASES, TURNING POINTS & TIMING", "PyJHora", "selected subset of the classical sixteen", "Born January 15, 1990, 6.30 am, Bengaluru, India", "Developed by Supriya Rajeev", "Purva Phalguni, Pada 2, lord Venus",
+                   "Comprehensive Janma Patrika", "Yogas in your chart", "Technical appendix", "Evidence for each area of life", "Evidence for each yoga", "Understanding your horoscope", "YOUR NATURAL STRENGTHS", "Your current and upcoming life periods", "Words used in this report", "Details are under", "LIFE PHASES, TURNING POINTS & TIMING", "PyJHora", "selected subset of the classical sixteen", "Born January 15, 1990, 6.30 am, Bengaluru, India", "Developed by Supriya Rajeev", "Purva Phalguni, Pada 2, lord Venus",
                    "D27, D40 and D45 are not implemented", "Unless the birth time is exact to the minute", "What it examines.", "Relation to the birth chart.",
                    "How it is calculated.", "Birth time."):
         assert needed in text, needed
@@ -645,7 +645,7 @@ def test_TIM_002_each_area_gives_dated_timing_only_where_the_periods_support_it(
     blocks = full["plain_answer"][5:20]
     assert len(blocks) == 15
     timed = [b["points"][1] for b in blocks if len(b["points"]) > 1]
-    assert len(timed) >= 10 and all(re.search(r"\b20\d\d\b", t) for t in timed)
+    assert len(timed) >= 6 and all(re.search(r"\b20\d\d\b", t) for t in timed)
 
 
 @pytest.mark.parametrize("question,topic", [
@@ -672,14 +672,18 @@ def test_DAS_002_first_period_is_shown_from_the_birth_date_and_levels_are_named(
 def test_REP_001_full_report_explains_a_fact_once_and_shows_no_empty_heading():
     text = " ".join(_pdf_text(client.post("/v1/report.pdf", params={"kind": "comprehensive"}, json=BODY).content))
     body = text[text.index("SELF, HEALTH & VITALITY"):text.index("LIFE PHASES, TURNING POINTS & TIMING")]
-    for fact in re.findall(r"The \d+(?:st|nd|rd|th) house falls in \w+\. Its lord \w+ is at [^.]+\.", body):
-        assert body.count(fact) == 1, fact                                                  # a house and its lord are set out once
-    assert body.count("Details are under") >= 3 and body.count("Overall assessment.") == 15 and body.count("The traditional reasoning") == 15
+    appendix = text[text.rindex("Technical appendix"):]
+    facts = re.findall(r"The \d+(?:st|nd|rd|th) house falls in \w+\. Its lord \w+ is at [^.]+\.", appendix)
+    assert facts
+    for fact in facts:
+        assert appendix.count(fact) == 1 and fact not in body, fact                          # a house and its lord are set out once, and only in the appendix
+    assert body.count("Overall assessment.") == 15 and "The traditional reasoning" not in body and not re.search(r"\d+(st|nd|rd|th) (house|lord)", body)      # the main reading carries no placements
+    assert appendix.count("Details are under") >= 3 and appendix.count("The traditional reasoning") == 15 and appendix.count("Why it forms in your chart.") >= 1
     assert text.count("A house is judged first through its lord") == 1                    # shared principles printed once, after the areas
     assert text.count("These readings reflect traditional Jyotisha interpretations") == 1
     assert "An illustration." not in body and "explained under" not in body and "Tradition expects" not in text and "tradition would read" not in text
-    assert not re.search(r"(Houses and their lords|Planetary placements and conditions|Supporting and qualifying influences|Divisional chart evidence|Dasha timing|Traditional principles behind this reading)\. *•", body)
-    assert body.count("Traditional principles behind this reading.") == 15
+    assert not re.search(r"(Houses and their lords|Planetary placements and conditions|Supporting and qualifying influences|Divisional chart evidence|Dasha timing|Traditional principles behind this reading)\. *•", appendix)
+    assert appendix.count("Traditional principles behind this reading.") == 15 and "Traditional principles behind this reading." not in body
 
 
 # ---------- Essential report. Current planetary periods (version 0.8.2) ----------

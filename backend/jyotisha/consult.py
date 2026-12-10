@@ -1154,8 +1154,7 @@ def area_blocks(main: dict) -> list[dict]:
     return [{"heading": h, "points": main[k]} for h, k in AREA_PARTS if main[k]] + [{"heading": "Overall assessment", "points": [main["takeaway"]]}]
 
 
-YOGA_PARTS = (("What it may mean for you", "in_life"), ("Why it forms in your chart", "in_chart"), ("What strengthens it", "strengthens"),
-              ("What limits it", "limits"), ("When it may become relevant", "timing"))
+YOGA_PARTS = (("What it means for you", "in_life"), ("What strengthens it", "strengthens"), ("What limits it", "limits"), ("When it may become relevant", "timing"))
 
 
 def _yoga_blocks(bundle: dict, now=None) -> list[dict]:
@@ -1163,7 +1162,7 @@ def _yoga_blocks(bundle: dict, now=None) -> list[dict]:
     y = interpret.build(bundle, now)["yogas"]
     out = [{"heading": "How the combinations in your chart stand together", "points": y["synthesis"]}]
     for e in y["established"]:
-        pts = ["Traditional meaning. " + e["traditional"]]
+        pts = []
         for head, k in YOGA_PARTS:
             if e[k]:
                 pts.append(head + ". " + " ".join(e[k]))
@@ -1187,7 +1186,7 @@ def _yoga_answer(bundle: dict, now=None) -> dict:
               else "None of the combinations tested is fully formed in your chart. That is common, and it is not a bad sign.")
     return {"topic": "yogas", "title": "Yogas in your chart and what they mean for you", "support_category": None, "plain_answer": _yoga_blocks(bundle, now),
             "direct_answer": direct,
-            "sections": [{"title": e["name"] + ", the astrological reasoning", "items": ["Rule. " + e["reasoning"]["rule"]] + e["reasoning"]["conditions"]
+            "sections": [{"title": e["name"] + ", the astrological reasoning", "items": ["Traditional meaning. " + e["traditional"]] + ["Why it forms in your chart. " + " ".join(e["in_chart"])] + ["Rule. " + e["reasoning"]["rule"]] + e["reasoning"]["conditions"]
                           + (["Role for this Lagna. " + ". ".join(e["reasoning"]["roles"]) + "."] if e["reasoning"]["roles"] else [])
                           + (["Where authorities differ. " + e["reasoning"]["disputed"]] if e["reasoning"]["disputed"] else [])} for e in est]
             + [{"title": "Note", "items": [y["note"], "A yoga is declared only when every required condition is satisfied. The library is small and does not cover every classical yoga."]}],

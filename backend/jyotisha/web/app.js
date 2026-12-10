@@ -839,8 +839,7 @@
   }
   /* Every yoga is read for this chart. What it traditionally means, what it means here, how it may show, what helps or limits it, and when.
      The rule and its conditions sit one level down, for the reader who wants them. All of it comes from the one interpretation of the chart. */
-  var YOGA_PARTS = [["What it may mean for you", "in_life"], ["Why it forms in your chart", "in_chart"], ["What strengthens it", "strengthens"],
-    ["What limits it", "limits"], ["When it may become relevant", "timing"]];
+  var YOGA_PARTS = [["What it means for you", "in_life"], ["What strengthens it", "strengthens"], ["What limits it", "limits"], ["When it may become relevant", "timing"]];
   function yogaCard() {
     var y = (state.bundle && state.bundle.interpretation && state.bundle.interpretation.yogas) || { established: [], partial: [], not_evaluated: [], not_established: [], synthesis: [] };
     function part(title, items, cls) {
@@ -854,10 +853,11 @@
         var r = e.reasoning;
         return el("details", { class: "gloss yoga", "data-yoga": e.rule_id, "data-tier": e.tier, open: i === 0 },
           el("summary", null, el("strong", { text: e.name }), el("span", { class: "pill " + (e.tier === "well supported" ? "good" : e.tier === "qualified" ? "mid" : "low"), text: e.status })),
-          part("Traditional meaning", [e.traditional], "yoga-traditional"),
           YOGA_PARTS.map(function (p) { return part(p[0], e[p[1]], "yoga-" + p[1]); }),
           el("div", { class: "yoga-part yoga-conclusion" }, el("h4", { text: "In your chart, overall" }), el("p", { class: "takeaway", text: e.conclusion })),
           disclose("Explore the astrological reasoning", false, [
+            el("p", { class: "small", text: "Traditional meaning. " + e.traditional }),
+            el("p", { class: "small", text: "Why it forms in your chart. " + e.in_chart.join(" ") }),
             el("p", { class: "small", text: "Rule. " + r.rule }),
             list(r.conditions),
             r.roles.length ? el("p", { class: "small", text: "Role for this Lagna. " + r.roles.join(". ") + "." }) : null,

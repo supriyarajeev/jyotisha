@@ -62,9 +62,11 @@ Audit date 9 December 2026. Branch `audit-improvements`. These items are open af
 | K 25 | Medium | Interpretation | "How it may show up in life" and "everyday life" lines have not been reviewed by a practising astrologer | They may read as more specific than the tradition supports | Review by an astrologer, one area and one yoga kind at a time |
 | K 26 | Low | Yogas | Neecha Bhanga is still not evaluated. A debilitated planet in a yoga is described as needing time | A cancelled debilitation is read as weaker than it should be | Add the cancellation rule once a source is chosen |
 | K 27 | Low | Timing | Yoga and area timing uses Vimshottari periods only. Transits are not used | Timing statements are coarse | Add transit checks for Saturn and Jupiter |
-| K 28 | Medium | Interpretation | Two different charts share about 29% of whole sentences in the Essential report | Readers comparing reports will see familiar sentences | Larger sentence tables, or an outside model with the privacy cost that brings |
+| K 28 | Medium | Interpretation | Two different charts share about 28% of whole sentences in the Essential report (0.12.0) | Readers comparing reports will see familiar sentences | Larger sentence tables, or an outside model with the privacy cost that brings |
 | K 29 | Low | Interpretation | Only D9 and D10 inform the default reading. D7 and D24 are left out because they shift with small errors in birth time | Children and education readings rest on the birth chart alone | Use them when the birth time is confirmed as exact |
 | K 30 | Low | Interpretation | Life stage is taken from age only | A married 22 year old and a single one read alike | Optional questions about circumstances, if the owner wants them |
+| K 31 | Medium | Interpretation | The nine planet influence lines ("progress tends to come in steps") are reused in every area with only the opening words changed | They are the most repeated text left in a report | Write them per area, 135 lines, or accept an outside model |
+| K 32 | Low | Interpretation | Multi factor patterns describe overall nature only. Life areas combine two to four factors each | Area readings are less synthesised than the overview | Add cross factor patterns per area |
 
 ## 2. Tests that could not be run
 

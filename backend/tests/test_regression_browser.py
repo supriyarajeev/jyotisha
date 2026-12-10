@@ -475,11 +475,13 @@ def test_E2E_016_glossary_term_help_and_three_levels_of_explanation(live_server,
     first = page.locator("#yoga-card details.yoga").first                                   # the leading yoga is open, the rest are closed
     assert first.get_attribute("open") is not None and first.get_attribute("data-yoga") == want_y["established"][0]["rule_id"]
     shown = first.inner_text()
-    for part in ("Traditional meaning", "What it may mean for you", "Why it forms in your chart", "When it may become relevant", "In your chart, overall"):
+    for part in ("What it means for you", "When it may become relevant", "In your chart, overall"):
         assert part.lower() in shown.lower(), part
+    assert want_y["established"][0]["in_life"][0] in shown and "Why it forms in your chart" not in shown and not re.search(r"\d+(st|nd|rd|th) house", shown)      # significance first, mechanics one level down
     assert want_y["established"][0]["conclusion"] in shown and "Met." not in shown           # the rule and its conditions are one level down
     first.locator("details.disclose > summary").click()
     assert "Met." in first.inner_text() and first.locator("details.disclose > summary").inner_text().strip() == "Explore the astrological reasoning"
+    assert "Traditional meaning." in first.inner_text() and "Why it forms in your chart." in first.inner_text()
     card = page.locator("#yoga-card").inner_text()
     assert "Partly formed (5)" in card and "Not evaluated (1)" in card and "fully established" not in card.lower()
     assert [p.strip() for p in page.locator("#yoga-synthesis p").all_inner_texts()] == want_y["synthesis"]
@@ -487,9 +489,9 @@ def test_E2E_016_glossary_term_help_and_three_levels_of_explanation(live_server,
         assert repeated not in card.lower(), repeated
     vip = page.locator('#yoga-card details[data-yoga="YOGA_VIPARITA_RAJA"]')
     vip.locator("> summary").click()
-    assert "Yours is the Vimala form" in vip.inner_text()
+    assert "Setbacks have a way of turning to your advantage" in vip.inner_text() and "Yours is the Vimala form" not in vip.inner_text()
     vip.locator("details.disclose > summary").click()
-    assert "Form present. Vimala" in vip.inner_text()
+    assert "Form present. Vimala" in vip.inner_text() and "Yours is the Vimala form" in vip.inner_text()
     assert page.evaluate(NO_SIDEWAYS) and page.errors == []
     ctx.close()
 

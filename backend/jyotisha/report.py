@@ -395,18 +395,13 @@ def _yoga_section(bundle: dict, now: datetime) -> list:
                      "for your rising sign, where they sit and how strong they are. Each one below is explained for your chart.", BODY),
            KeepTogether([Paragraph(_upper("How they stand together"), LABEL)] + [Paragraph(t, BODY) for t in y["synthesis"]])]
     for e in y["established"]:
-        out.append(KeepTogether([Paragraph(_upper(f"{e['name']}  ·  {e['status']}"), LABEL), Paragraph(f"<b>Traditional meaning.</b> {e['traditional']}", BODY)]))
-        for head, k in YOGA_PARTS:
+        out.append(KeepTogether([Paragraph(_upper(f"{e['name']}  ·  {e['status']}"), LABEL), Paragraph(" ".join(e["in_life"][:2]), BODY)]))
+        if e["in_life"][2:]:
+            out.append(Paragraph(" ".join(e["in_life"][2:]), BODY))
+        for head, k in YOGA_PARTS[1:]:
             if e[k]:
                 out.append(Paragraph(f"<b>{head}.</b> " + " ".join(e[k]), BODY))
-        out.append(Paragraph(f"<b>In your chart, overall.</b> {e['conclusion']}", BODY))
-        r = e["reasoning"]
-        why = [f"<b>Rule.</b> {r['rule']}"] + r["conditions"]
-        if r["roles"]:
-            why.append("<b>Role for this Lagna.</b> " + ". ".join(r["roles"]) + ".")
-        if r["disputed"]:
-            why.append(f"<b>Where authorities differ.</b> {r['disputed']}")
-        out += [Paragraph("The astrological reasoning", TIGHT), _bullets(why), Spacer(1, 5)]
+        out += [Paragraph(f"<b>In your chart, overall.</b> {e['conclusion']}", BODY), Spacer(1, 5)]
     rows = [["Checked", "Status", "What decides it"]]
     for x in y["partial"]:
         rows.append([Paragraph(x["name"], CELL), Paragraph("Partly formed", CELL), Paragraph(x["text"], CELL)])
@@ -429,6 +424,20 @@ def _sections(sections: list) -> list:
         if x["points"]:
             out.append(KeepTogether([Paragraph(_upper(x["heading"]), LABEL)] + [Paragraph(t, BODY) for t in x["points"][:1]]))
             out += [Paragraph(t, BODY) for t in x["points"][1:]]
+    return out
+
+
+def _yoga_evidence(bundle: dict, now: datetime) -> list:
+    """How each established yoga forms in this chart. The traditional meaning, the placements, the rule and every condition."""
+    out = []
+    for e in interpret.build(bundle, now)["yogas"]["established"]:
+        r = e["reasoning"]
+        why = [f"<b>Traditional meaning.</b> {e['traditional']}", "<b>Why it forms in your chart.</b> " + " ".join(e["in_chart"]), f"<b>Rule.</b> {r['rule']}"] + r["conditions"]
+        if r["roles"]:
+            why.append("<b>Role for this Lagna.</b> " + ". ".join(r["roles"]) + ".")
+        if r["disputed"]:
+            why.append(f"<b>Where authorities differ.</b> {r['disputed']}")
+        out += [Paragraph(_upper(e["name"]), LABEL), _bullets(why), Spacer(1, 4)]
     return out
 
 
@@ -636,10 +645,11 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
         story += [Paragraph("D27, D40 and D45 are not implemented in the engine, so they are not shown. No chart is included here without a tested rule.", SMALL), PageBreak()]
         story += [_heading("Sixteen areas of life"),
                   Paragraph("In Jyotisha each area of life is read from particular houses, the twelve divisions of the chart counted from your rising sign. "
-                            "Each area below says what your chart suggests for you, and what to take from it. The astrological reasoning follows in smaller type for readers who want it. "
+                            "Each area below says what your chart suggests for you, and what to take from it. The chart evidence behind each reading is in the technical appendix at the end. "
                             "A label such as Mixed indications sums up how the main factors stand together. It is not a score.", BODY),
                   Paragraph(GENERAL_NOTE, SMALL), Spacer(1, 4)]
         set_out: dict = {}
+        appendix: list = []
         full_areas = interpret.build(bundle, now)["areas"]
         for key in AREAS:
             m = full_areas[key]
@@ -673,18 +683,18 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
             why.append("<b>Traditional principles behind this reading.</b> " + "; ".join(p["title"] for p in pb["principles"]) + ". " + pb["derivation"]
                        + (" Sources. " + "; ".join(pb["sources"]) + "." if pb["sources"] else ""))
             if why:
-                story.append(KeepTogether([Paragraph("The traditional reasoning", TIGHT), _bullets(why)]))
+                appendix += [Paragraph(_upper(m["label"]), LABEL), Paragraph("The traditional reasoning", TIGHT), _bullets(why), Spacer(1, 4)]
             story.append(Spacer(1, 6))
-        story.append(KeepTogether([Paragraph(_upper("The principles named above, in full"), LABEL), _bullets(list(PRINCIPLES) + [
+        appendix.append(KeepTogether([Paragraph(_upper("The principles named above, in full"), LABEL), _bullets(list(PRINCIPLES) + [
             "These are commonly taught Parashari principles. Each area above names only the principles its own reading used. How they are applied is set out under Method and limits."])]))
         timing = _timing_answer(bundle, now)
-        story.append(Paragraph(_upper(timing["title"]), LABEL))
-        story.append(Paragraph(timing["direct_answer"], BODY))
-        for blk in timing["plain_answer"]:
-            if blk["points"]:
-                story.append(KeepTogether([Paragraph(f"<b>{blk['heading']}</b>", TIGHT), _bullets(blk["points"])]))
+        story.append(KeepTogether([Paragraph(_upper(timing["title"]), LABEL)] + [Paragraph(t, BODY) for t in interpret.build(bundle, now)["periods"]["summary"]]
+                                  + [Paragraph("The section on your current and upcoming life periods, earlier in this report, reads this in full.", SMALL)]))
         story += [PageBreak(), _heading("Yogas in your chart")] + _yoga_section(bundle, now)
         story += [Spacer(1, 10), _heading("Method and limits")] + _method(bundle, now)
+        story += [PageBreak(), _heading("Technical appendix"),
+                  Paragraph("The readings in this report stand on their own. This appendix sets out the chart evidence behind them, for readers who know Jyotisha or wish to check the reasoning.", BODY),
+                  Paragraph("Evidence for each area of life", H3)] + appendix + [Paragraph("Evidence for each yoga", H3)] + _yoga_evidence(bundle, now)
         story += [PageBreak(), _heading("Words used in this report")] + _glossary_section(bundle)
 
     buf = BytesIO()
