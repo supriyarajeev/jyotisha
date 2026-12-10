@@ -584,3 +584,10 @@ input.is-valid { border-color: var(--jade); }
   .identity .tile .k { font-size: .72rem; letter-spacing: .09em; }
   .identity .tile .k .term-help { width: 22px; height: 22px; min-width: 22px; }
 }
+
+/* Life area reading. Three short parts, then one optional disclosure. */
+#area-main h3 { font-size: 1.02rem; margin: 1.1rem 0 .3rem; }
+#area-main h3:first-child { margin-top: .2rem; }
+#area-main p { margin: 0 0 .6rem; max-width: 68ch; }
+#area-main .takeaway { border-left: 3px solid var(--gold); padding: .1rem 0 .1rem .8rem; font-weight: 500; }
+.reasoning-part h4 { margin: .9rem 0 .3rem; font-size: .95rem; }

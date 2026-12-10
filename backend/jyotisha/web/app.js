@@ -1071,8 +1071,8 @@
     ["Retrograde", "Seen from Earth, a planet sometimes appears to move backward against the stars. The Sun and Moon are never retrograde."],
     ["Rahu and Ketu", "The two points where the Moon's path crosses the Sun's path. They are always exactly opposite each other."],
     ["Dignity", "How well placed a planet is in its sign. Exaltation and own sign are strong. Debilitation is weak. Friend's, neutral and enemy's sign come from the natural relationship between the planet and the lord of the sign."],
-    ["Combust", "A planet very close to the Sun in longitude. Tradition reads it as weakened. The distance allowed differs by planet."],
-    ["Vargottama", "A planet in the same sign in both the Rāśi chart and the Navamsa. Tradition reads this as added strength."],
+    ["Combust", "A planet very close to the Sun in longitude. It is associated with weakened. The distance allowed differs by planet."],
+    ["Vargottama", "A planet in the same sign in both the Rāśi chart and the Navamsa. This is associated with added strength."],
     ["Dasha", "A planetary period. In the Vimshottari system the nine planets rule periods that total 120 years, starting from the lord of the birth star."],
     ["Ayanamsha", "The angle between the tropical zodiac and the sidereal zodiac. Schools use slightly different values. This application defaults to Lahiri."]
   ];
@@ -1365,6 +1365,10 @@
         blk.points.length === 1 ? el("p", { text: blk.points[0] }) : list(blk.points)));
       if (!placed && blk.heading === "In your chart") { tables.forEach(function (t) { box.appendChild(dataTable(t)); }); placed = true; }
     });
+    if (a.reasoning && a.reasoning.length) {
+      box.appendChild(reasoningNode(a.reasoning, tables));
+      tables = [];
+    }
     if (!placed) tables.forEach(function (t) { box.appendChild(dataTable(t)); });
     if (a.windows && a.windows.length) {
       box.appendChild(dataTable({ title: "Dasha periods tied to this area", columns: ["Period", "From", "To", "Age", "Strength", "Status"],
@@ -1375,6 +1379,15 @@
     if (a.topic === "health") box.appendChild(el("p", { class: "small muted answer-note", text: "This is not medical advice and nothing here diagnoses a condition. Please see a doctor for any health concern." }));
     if (a.topic === "wealth") box.appendChild(el("p", { class: "small muted answer-note", text: "This is not financial or investment advice." }));
     return box;
+  }
+
+  /* The optional technical layer of a life area. One disclosure, up to six parts, nothing empty. */
+  function reasoningNode(parts, tables) {
+    return disclose("Explore the traditional reasoning", false, [
+      (parts || []).filter(function (x) { return x.points && x.points.length; }).map(function (x) {
+        return el("div", { class: "plain-block reasoning-part" }, el("h4", { text: x.heading }), x.points.length === 1 ? el("p", { text: x.points[0] }) : list(x.points));
+      }),
+      (tables || []).map(function (t) { return dataTable(t); })], "area-reasoning");
   }
 
   function tabAreas() {
@@ -1390,39 +1403,16 @@
         slot.appendChild(tnode);
         return;
       }
-      var sm = a.simple || {}, by = {};
-      (a.plain_answer || []).forEach(function (blk) { by[blk.heading] = blk; });
-      function blockNode(blk) {
-        return el("div", { class: "plain-block" }, el("h3", { text: blk.heading }), blk.points.length === 1 ? el("p", { text: blk.points[0] }) : list(blk.points));
-      }
-      function pick(names) { return names.map(function (n) { return by[n] ? blockNode(by[n]) : null; }); }
-      var known = ["In your chart", "What supports it", "What strains it", "Taken together", "Divisional chart evidence", "Dasha timing", "What the chart cannot tell you"];
-      var extra = (a.plain_answer || []).filter(function (blk) { return known.indexOf(blk.heading) < 0; }).map(blockNode);
+      var m = a.main || {};
       var node = el("div", { class: "card reading" },
         el("div", { class: "msg-head" }, el("strong", { text: a.title }), ratingPill(a.rating)),
-        el("div", { class: "level", id: "area-simple" },
-          el("div", { class: "kind-label", text: "In simple words" }),
-          el("p", { text: sm.what || "" }),
-          el("p", { class: "direct", text: a.direct_answer }),
-          el("p", { class: "small", text: sm.rating_meaning || "" }),
-          sm.example ? el("div", { class: "simple-card example" }, el("h4", { text: "A practical example" }), el("p", { text: sm.example })) : null),
-        disclose("How does this appear in my chart?", true, [
-          el("p", { text: sm.why_houses || "" }), sm.in_chart ? list(sm.in_chart) : null,
-          pick(["In your chart", "What supports it", "What strains it", "Taken together"]),
-          (a.tables || []).map(function (t) { return dataTable(t); })], "area-chart"),
-        disclose("Explore the traditional interpretation", false, [
-          extra, pick(["Divisional chart evidence", "Dasha timing"]),
-          (a.windows && a.windows.length) ? dataTable({ title: "Dasha periods tied to this area", columns: ["Period", "From", "To", "Age", "Strength", "Status"],
-            rows: a.windows.map(function (w) {
-              return [w.mahadasha + " · " + w.antardasha, fmtDay(w.start), fmtDay(w.end), w.age_from + " to " + w.age_to, w.strength, w.status === "now" ? "Now" : w.status === "past" ? "Past" : "Ahead"];
-            }), note: "These periods are listed because their lords rule or occupy the houses of this area. They mark emphasis, not dated events." }) : null], "area-deep"),
-        by["What the chart cannot tell you"] ? el("div", { class: "plain-block limits" }, el("h3", { text: "What the chart cannot tell you" }), list(by["What the chart cannot tell you"].points)) : null,
-        a.topic === "health" ? el("p", { class: "small muted answer-note", text: "This is not medical advice and nothing here diagnoses a condition. Please see a doctor for any health concern." }) : null,
-        a.topic === "wealth" ? el("p", { class: "small muted answer-note", text: "This is not financial or investment advice." }) : null);
+        el("div", { class: "level", id: "area-main" },
+          el("h3", { text: "What this area represents" }), el("p", { id: "area-represents", text: m.represents || "" }),
+          el("h3", { text: "What your chart suggests" }), el("div", { id: "area-suggests" }, (m.suggests || []).map(function (t) { return el("p", { text: t }); })),
+          el("h3", { text: "What to take away" }), el("p", { class: "takeaway direct", id: "area-takeaway", text: m.takeaway || "" })),
+        reasoningNode(a.reasoning, []));
       node.appendChild(el("div", { class: "actions no-print" },
-        el("button", { class: "btn quiet", type: "button", "data-action": "explain", text: "Explain the reasoning", onclick: function () { askAbout("Explain the rule and reasoning behind this", key); } }),
-        el("button", { class: "btn quiet", type: "button", text: "Navamsa evidence", onclick: function () { askAbout("How does my Navamsa bear on this?", key); } }),
-        el("button", { class: "btn quiet", type: "button", text: "Why factors disagree", onclick: function () { askAbout("Why do some factors disagree?", key); } }),
+        el("button", { class: "btn quiet", type: "button", "data-action": "ask-area", text: "Ask Jyotisha about this area", onclick: function () { askAbout("Tell me about " + a.title, key); } }),
         el("button", { class: "btn quiet", type: "button", text: "Print", onclick: function () { window.print(); } })));
       slot.appendChild(node);
     }
@@ -1434,13 +1424,14 @@
           .catch(function (err) { slot.textContent = ""; slot.appendChild(el("div", { class: "notice error", text: err.message })); });
       }
     } else {
-      slot.appendChild(el("div", { class: "card" }, el("p", { class: "muted", style: "margin:0", text: "Select an area to open its reading. Each one sets out the houses and lords involved, what supports it, what strains it, the divisional chart evidence, the Dasha timing and what the chart cannot tell you." })));
+      slot.appendChild(el("div", { class: "card" }, el("p", { class: "muted", style: "margin:0", text: "Select an area to open its reading. Each one says what the area covers, what your chart suggests and what to take away, with the reasoning available underneath." })));
     }
     return [
       el("div", { class: "section-title" }, el("h2", { text: "Life Areas" }),
         el("span", { class: "muted small", text: "Sixteen areas, each read from your own chart." })),
       el("div", { class: "no-print" }, areaGrid(false)),
       el("div", { style: "margin-top:1.25rem" }, slot),
+      el("p", { class: "small muted", id: "areas-note", style: "margin:1rem 0 0", text: "These readings reflect traditional Jyotisha interpretations. They describe possible themes and periods of emphasis, not certain outcomes. Astrology is not scientifically established as a predictive method." }),
       el("div", { style: "margin-top:1.25rem" }, yogaCard())
     ];
   }
@@ -1451,10 +1442,10 @@
     { kind: "kundali", title: "Traditional Janma Kundali", sub: "One-page chart", file: "Janma-Kundali.pdf", pages: "1 page, landscape",
       desc: "Your one-page birth chart reference.",
       holds: ["D1 Rāśi chart with degrees", "Birth details and birth identity", "Planetary positions with Nakshatra and Pada", "Mahadasha and Antardasha tables"] },
-    { kind: "essential", title: "Essential Janma Patrika", sub: "Quick reference", file: "Janma-Patrika-Essential.pdf", pages: "3 pages",
+    { kind: "essential", title: "Essential Janma Patrika", sub: "Quick reference", file: "Janma-Patrika-Essential.pdf", pages: "About 4 pages",
       desc: "Key chart details, planetary placements and current Dasha.",
       holds: ["Rashi, Nakshatra, Pada and Lagna, explained simply", "D1 and D9 charts and planetary positions", "Your current planetary periods, read from your chart", "Upcoming periods and the complete Mahadasha reference"] },
-    { kind: "comprehensive", title: "Comprehensive Janma Patrika", sub: "Full report", file: "Janma-Patrika-Comprehensive.pdf", pages: "About 20 pages",
+    { kind: "comprehensive", title: "Comprehensive Janma Patrika", sub: "Full report", file: "Janma-Patrika-Comprehensive.pdf", pages: "About 28 pages",
       desc: "Detailed chart analysis and interpretations across 16 areas of life.",
       holds: ["All 13 divisional charts", "All 16 life areas with practical examples", "Yoga analysis, condition by condition", "Dasha periods, method, limits and a glossary"] }
   ];

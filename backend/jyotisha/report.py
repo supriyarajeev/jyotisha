@@ -28,7 +28,8 @@ from reportlab.platypus.tableofcontents import TableOfContents
 from . import guide
 from . import reading as R
 from .analysis import dignity_in_sign
-from .consult import AREAS, _a, _overview_answer, _timing_answer
+from .consult import AREAS, GENERAL_NOTE, _a, _timing_answer, area_main
+from .synthesis import PRINCIPLES
 from .vargas import VARGA_GUIDE, VARGAS, degrees_to_change
 from .zodiac import RASHIS
 
@@ -388,7 +389,7 @@ def _glossary_section(bundle: dict) -> list:
 
 def _yoga_section(bundle: dict) -> list:
     audit = guide.yoga_audit(bundle)
-    out = [Paragraph("A yoga is a named combination of planets that tradition links with a particular result. Each rule below is stated as this application applies it, "
+    out = [Paragraph("A yoga is a named combination of planets associated with a particular result. Each rule below is stated as this application applies it, "
                      "followed by every condition as it stands in your chart. Established under the selected rule means the stated rule holds. It does not promise the result, "
                      "and a stricter reading of the same yoga may ask for more.", BODY)]
     for y in [a for a in audit if a["status"] == guide.ESTABLISHED]:
@@ -470,7 +471,7 @@ def _current_periods(bundle: dict, now: datetime) -> list:
                 themes.append(f"{a['label']}, because {why}")
     if themes:
         reading.append("<b>Life themes given emphasis.</b> " + ". ".join(themes) + ".")
-    out += [Paragraph(_upper("What tradition reads from these periods in your chart"), LABEL)] + [Paragraph(t, TIGHT) for t in reading]
+    out += [Paragraph(_upper("What is read from these periods in your chart"), LABEL)] + [Paragraph(t, TIGHT) for t in reading]
     out.append(Paragraph("These lines state traditional readings of where the period lords sit in your chart. They describe emphasis. They do not say what will happen.", SMALL))
 
     cur = next(m for m in dasha["mahadashas"] if m["start"] == md["start"])
@@ -520,6 +521,17 @@ class _Doc(SimpleDocTemplate):
         canvas.restoreState()
 
 
+def _areas_brief(bundle: dict, now: datetime) -> list:
+    """One row for each life area. The label and the takeaway, from the same reading the website and the full report use."""
+    rows = [["Area of life", "Indication", "In brief"]]
+    for key in AREAS:
+        m = area_main(bundle, key, now=now)
+        rows.append([Paragraph(m["label"], TIGHT), Paragraph(m["rating"], TIGHT), Paragraph(m["takeaway"].split(" Your current planetary period")[0], TIGHT)])
+    t = _timing_answer(bundle, now)
+    rows.append([Paragraph(t["title"], TIGHT), Paragraph("Timing overview", TIGHT), Paragraph(t["direct_answer"], TIGHT)])
+    return [_table(rows, [50 * mm, 38 * mm, 90 * mm], size=8), Spacer(1, 3), Paragraph(GENERAL_NOTE, SMALL)]
+
+
 def _pair(bundle: dict, size: float = 230) -> list:
     charts = Table([[_chart(bundle, "1", "Rāśi", size), _chart(bundle, "9", "Navamsa", size)]], colWidths=[89 * mm, 89 * mm])
     charts.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER"), ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
@@ -548,7 +560,8 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
                  _heading("Birth identity"), _identity(bundle)] + _plain_identity(bundle) + [Spacer(1, 4), _heading("Rāśi and Navamsa charts")] + _pair(bundle, 176) + [Spacer(1, 6)] + _method(bundle, now)
         story += [PageBreak(), _heading("Planetary positions")] + _positions(bundle)
         story += [Spacer(1, 6), _heading("Your Current Planetary Periods")] + _current_periods(bundle, now)
-        story += [PageBreak(), _heading("Vimshottari Dasha, the full sequence")] + _dasha(bundle)
+        story += [PageBreak(), _heading("Sixteen areas of life, in brief")] + _areas_brief(bundle, now)
+        story += [Spacer(1, 8), _heading("Vimshottari Dasha, the full sequence")] + _dasha(bundle)
     else:
         label = KINDS[kind]
         toc = TableOfContents()
@@ -569,50 +582,43 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
         for n in order:
             story += _varga_section(bundle, n) + [CondPageBreak(95 * mm)]
         story += [Paragraph("D27, D40 and D45 are not implemented in the engine, so they are not shown. No chart is included here without a tested rule.", SMALL), PageBreak()]
-        reading = _overview_answer(bundle, now)
-        by_label = {a["label"]: k for k, a in AREAS.items()}
-        explained: dict = {}
-        story += [_heading("Sixteen areas of life"), Paragraph(reading["direct_answer"], BODY),
+        story += [_heading("Sixteen areas of life"),
                   Paragraph("In Jyotisha each area of life is read from particular houses, the twelve divisions of the chart counted from your rising sign. "
-                            "Each area below opens with what it covers and which houses are read, then gives what supports and what complicates it in your chart, the period that bears on it and why, "
-                            "and one illustration. A chart fact is explained in full the first time it appears. Later areas name it and point back.", SMALL)]
-        for blk in reading["plain_answer"]:
-            area_label, _, rating = blk["heading"].rpartition(" (")
-            key = by_label.get(area_label)
-            if not key:
-                if "yoga" in blk["heading"].lower():
-                    continue                                  # yogas have their own audited section below
-                story.append(KeepTogether([Paragraph(_upper(blk["heading"]), LABEL), _bullets(blk["points"])]))
-                continue
-            simple = guide.area_simple(bundle, key, AREAS, rating.rstrip(")"))
-            pts = [f"<b>What this covers.</b> {AREAS[key]['definition']} {simple['why_houses'].split(' In Jyotisha each area')[0]}"]
-            for pt in blk["points"]:
-                # A chart fact is explained in full the first time it appears. Later areas name the fact and point back.
-                kept = []
-                for sent in [x.strip() for x in pt.replace("What supports it. ", "What supports it.| ").replace("What strains it. ", "What strains it.| ").replace("Timing. ", "Timing.| ").split("| ")]:
-                    parts = [q for q in sent.split(". ") if q]
-                    out_parts = []
-                    for q in parts:
-                        norm = q.rstrip(".")
-                        fact = bool(_FACT.search(norm))
-                        mark = norm if fact else norm[:34]          # an explanation is recognised by how it opens, whatever house it ends on
-                        again = len(norm) > 40 and mark in explained and explained[mark] != area_label and not pt.startswith("Timing.")
-                        if again and fact:
-                            out_parts.append(f"{norm} (explained under {explained[mark]})")       # the fact stays, its explanation is not repeated
-                            continue
-                        if again:
-                            continue
-                        explained.setdefault(mark, area_label)
-                        out_parts.append(norm)
-                    kept.append(". ".join(out_parts) + ("." if out_parts else ""))
-                text = " ".join(k for k in kept if k.strip(". "))
-                for lead in ("What supports it.", "What strains it.", "Timing."):
-                    if text.startswith(lead):
-                        text = f"<b>{lead}</b>" + text[len(lead):]
-                if text.strip():
-                    pts.append(text)
-            pts.append(f"<b>An illustration.</b> {simple['example']}")
-            story.append(KeepTogether([Paragraph(_upper(blk["heading"]), LABEL), _bullets(pts)]))
+                            "Each area below says what it covers, what your chart suggests and what to take away. The reasoning follows in smaller type for readers who want it. "
+                            "A label such as Mixed indications sums up how the main factors stand together. It is not a score.", BODY),
+                  Paragraph(GENERAL_NOTE, SMALL), Spacer(1, 4)]
+        set_out: dict = {}
+        for key in AREAS:
+            m = area_main(bundle, key, now=now)
+            head = [Paragraph(_upper(f"{m['label']}  ·  {m['rating']}"), LABEL), Paragraph(f"<i>{m['represents']}</i>", TIGHT),
+                    Paragraph(" ".join(m["suggests"][:1]), BODY)]
+            story.append(KeepTogether(head))
+            for para in m["suggests"][1:]:
+                story.append(Paragraph(para, BODY))
+            story.append(Paragraph(f"<b>What to take away.</b> {m['takeaway']}", BODY))
+            why = []
+            for part in m["reasoning"]:
+                if part["heading"] == "Traditional rules and sources":
+                    pts = [x for x in part["points"] if x not in PRINCIPLES and not x.startswith("These are commonly taught")]     # the shared principles are printed once, after the areas
+                elif part["heading"] == "Dasha timing":
+                    pts = [x for x in part["points"] if not x.startswith("The running period is")]                               # the running period is given once, in the timing section
+                elif part["heading"] in ("Houses and their lords", "Planetary placements and conditions"):
+                    pts = []
+                    for x in part["points"]:
+                        if x in set_out:
+                            pts.append(x.split(" is at ")[0].split(" at ")[0].split(". Its lord")[0] + f". Details are under {set_out[x]}.")
+                        else:
+                            set_out[x] = m["label"]
+                            pts.append(x)
+                else:
+                    pts = part["points"]
+                if pts:
+                    why.append(f"<b>{part['heading']}.</b> " + " ".join(pts).replace("Of these, ", "Of the running period lords, "))
+            if why:
+                story.append(KeepTogether([Paragraph("The traditional reasoning", TIGHT), _bullets(why)]))
+            story.append(Spacer(1, 6))
+        story.append(KeepTogether([Paragraph(_upper("Principles applied to every area"), LABEL), _bullets(list(PRINCIPLES) + [
+            "These are commonly taught Parashari principles. No classical verse is quoted, because none has yet been verified for this application."])]))
         timing = _timing_answer(bundle, now)
         story.append(Paragraph(_upper(timing["title"]), LABEL))
         story.append(Paragraph(timing["direct_answer"], BODY))

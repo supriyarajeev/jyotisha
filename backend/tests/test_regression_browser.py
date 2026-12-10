@@ -251,17 +251,21 @@ def test_E2E_008_sixteen_life_areas_open_chart_specific_readings(live_server, br
     for key in ("career_profession_purpose", "marriage_partnership", "spirituality_inner_growth"):
         page.locator(f'#area-grid [data-area="{key}"]').click()
         want = client.post("/v1/area", json={**BODY, "area": key}).json()
-        _until(page, lambda: want["direct_answer"] in page.locator("#area-reading").inner_text())
-        page.locator("#area-deep > summary").click()                                       # the traditional detail opens on request
-        reading = page.locator("#area-reading").inner_text()
-        simple = page.locator("#area-simple").inner_text()
-        assert "IN SIMPLE WORDS" in simple.upper() and "A PRACTICAL EXAMPLE" in simple.upper() and "does not say that anything happened or will happen" in simple
-        assert want["simple"]["what"] in simple and page.locator("#area-chart").get_attribute("open") is not None
-        assert want["direct_answer"] in reading, key
-        for block in want["plain_answer"]:
-            assert block["heading"].lower() in reading.lower(), (key, block["heading"])
-        assert page.locator("#area-reading table").count() >= 2 and "what the chart cannot tell you" in reading.lower()
-    page.locator('[data-action="explain"]').click()
+        _until(page, lambda: want["main"]["takeaway"] in page.locator("#area-reading").inner_text())
+        card = page.locator("#area-reading .card")
+        assert [h.strip() for h in card.locator("#area-main h3").all_inner_texts()] == ["What this area represents", "What your chart suggests", "What to take away"]
+        assert page.locator("#area-represents").inner_text() == want["main"]["represents"]
+        assert [p.strip() for p in page.locator("#area-suggests p").all_inner_texts()] == want["main"]["suggests"]
+        deep = page.locator("#area-reasoning")
+        assert deep.get_attribute("open") is None and deep.locator("summary").inner_text().strip() == "Explore the traditional reasoning"   # optional, closed by default
+        assert page.locator("#area-reading details").count() == 1 and page.locator("#area-reading table").count() == 0
+        deep.locator("summary").click()
+        heads = [h.strip() for h in deep.locator("h4").all_inner_texts()]
+        assert heads == [x["heading"] for x in want["reasoning"]] and heads[0] == "Houses and their lords" and heads[-1] == "Traditional rules and sources"
+        for gone in ("In simple words", "A practical example", "What supports it", "What strains it", "What the chart cannot tell you"):
+            assert gone.lower() not in page.locator("#area-reading").inner_text().lower(), gone
+    assert page.locator("#areas-note").count() == 1 and "not certain outcomes" in page.locator("#areas-note").inner_text()   # one general note for the whole page
+    page.locator('[data-action="ask-area"]').click()
     page.locator(".msg.bot .direct").wait_for()
     assert page.locator('#main-nav [data-tab="ask"]').get_attribute("aria-current") in ("page", "true") or "Ask Jyotisha" in page.locator("#app").inner_text()
     ctx.close()
@@ -380,7 +384,7 @@ def test_E2E_014_downloads_tab_gives_all_three_reports_and_a_zip(live_server, br
         assert d.value.suggested_filename == name
         _until(page, lambda: "Downloaded today at" in card.locator(".dl-status").inner_text())
         _, pages = _pdf_pages(path)
-        assert (len(pages) == n if n else len(pages) >= 14) and f"{len(pages)} page" in card.locator(".dl-status").inner_text()
+        assert (len(pages) == n if n == 1 else len(pages) in (4, 5) if n else len(pages) >= 14) and f"{len(pages)} page" in card.locator(".dl-status").inner_text()
         texts[kind] = " ".join(pages)
         assert card.locator(f'[data-action="view-{kind}"]').count() == 1
     # The same canonical values in all three files and on the screen.

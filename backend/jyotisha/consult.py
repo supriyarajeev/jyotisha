@@ -20,6 +20,7 @@ from . import reading as R
 from .dasha import running, upcoming
 from .vargas import TIME_SENSITIVE, VARGAS
 from . import taxonomy as T
+from . import synthesis
 from .zodiac import RASHIS
 
 INSUFFICIENT = "I do not have sufficient verified chart evidence or classical source support to make that conclusion."
@@ -75,7 +76,7 @@ SIGN_TRAITS = {
 }
 PARTNER_BY_PLANET = {
     "Sun": "a proud, self assured partner with a strong sense of dignity", "Moon": "a caring, emotional partner whose moods can change",
-    "Mars": "an energetic, assertive partner, with tradition advising patience to avoid friction",
+    "Mars": "an energetic, assertive partner, and it helps to bring patience to avoid friction",
     "Mercury": "a youthful, talkative and intelligent partner", "Jupiter": "a wise, educated, good natured partner with strong values",
     "Venus": "an attractive, affectionate partner who values comfort and beauty",
     "Saturn": "a mature, serious, hard working partner, with marriage tending to come later rather than early",
@@ -96,75 +97,69 @@ RATING = {"Strong traditional support": "Strong supporting indications", "Modera
 _LEVEL = {"Strong traditional support": 0, "Moderate traditional support": 1, "Mixed indications": 2, "Limited traditional support": 3}
 
 # What each rating traditionally means in everyday life. Four levels per area. Favourable, fairly favourable, mixed, needs more effort.
-MEANING = {
-    "career": ("Work tends to go well. Tradition expects recognition, responsibility and steady progress when effort is applied.",
-               "Work goes reasonably well. Progress comes, with some stretches where you have to push or wait.",
-               "Work brings both wins and frustrations. Good stretches alternate with stalls, so timing and persistence matter.",
-               "Career tends to take longer to settle. Tradition expects more changes, slower recognition and a need to prove yourself."),
-    "marriage": ("Tradition expects a supportive partner and a stable married life.",
-                 "Tradition expects a good marriage overall, with some adjustment or patience needed along the way.",
-                 "Married life brings both closeness and friction. Tradition would stress choosing carefully and communicating well.",
-                 "Tradition expects marriage to come later or to need more work, with compromise and patience playing a large part."),
-    "wealth": ("Money tends to come and to stay. Tradition expects steady income and the ability to save.",
+MEANING = {   # the takeaway for each area at each of the four levels. Emphasis and tendency, never a fixed outcome
+    "career": ("Your chart is well set up for work. Recognition and responsibility tend to follow steady effort.",
+               "Work is on a sound footing, with some stretches where you have to push or wait.",
+               "Work can bring both wins and frustrations. Good stretches may alternate with stalls, so timing and persistence matter.",
+               "Career may take longer to settle, with more changes along the way and recognition that builds slowly."),
+    "marriage": ("Partnership is one of the better supported parts of your chart, with a steady and supportive bond indicated.",
+                 "Marriage is supported overall, with some adjustment needed along the way.",
+                 "Married life can hold both closeness and friction. Choosing carefully and talking things through matter here.",
+                 "Marriage may come later or ask for more work, with compromise playing a large part."),
+    "wealth": ("Money matters are well supported. Income tends to be steady and saving comes more easily.",
                "Finances are sound overall, with some uneven stretches.",
-               "Money comes in but also goes out. Tradition expects income with matching expenses, so planning matters.",
-               "Building savings takes discipline. Tradition expects slower accumulation or irregular income."),
-    "health": ("Tradition expects sturdy energy and good recovery.",
-               "Energy is generally good, with some periods needing more rest and care.",
-               "Energy goes up and down. Tradition would advise a regular routine and not ignoring small problems.",
-               "Tradition would advise extra attention to routine, rest and regular check ups. This says nothing about any specific illness."),
-    "education": ("Learning comes easily. Tradition expects strong studies and good results from effort.",
-                  "Studies go well overall, with some subjects or periods needing extra effort.",
-                  "Studies bring a mix of strong results and interruptions or distractions.",
-                  "Formal study takes more effort or follows an unusual path. Tradition expects breaks, changes of direction, or learning that comes more through experience."),
-    "children": ("Tradition expects happiness through children and a close bond.",
-                 "Tradition expects happiness through children, with some patience needed.",
-                 "Tradition expects both joy and worry around children.",
-                 "Tradition expects matters of children to need patience, or to come later than hoped."),
-    "home": ("Tradition expects a comfortable home and good prospects for property and vehicles.",
+               "Money can come in and go out in equal measure, so planning makes a real difference.",
+               "Building savings can take discipline, with slower accumulation or uneven income."),
+    "health": ("Your constitution is well supported, with good energy and recovery indicated.",
+               "Energy is generally good, with some periods that call for more rest and care.",
+               "Energy can go up and down. A regular routine helps, and small problems are better not ignored.",
+               "Routine, rest and regular check ups deserve extra attention. This says nothing about any specific illness."),
+    "education": ("Learning is a strength in your chart, and study tends to reward the effort you put in.",
+                  "Studies are supported overall, with some subjects or periods needing extra effort.",
+                  "Study can bring a mix of strong results and interruptions or distractions.",
+                  "Formal study may take more effort or follow an unusual path, with learning that comes through experience as much as through classrooms."),
+    "children": ("Matters of children are well supported, with a close bond indicated.",
+                 "Happiness through children is indicated, with some patience needed.",
+                 "Children can bring both joy and worry.",
+                 "Matters of children may need patience, or come later than hoped."),
+    "home": ("Home life is well supported, with good prospects for property and comfort.",
              "Home life is comfortable overall, with property coming through steady effort.",
-             "Home and property bring both comfort and upheaval, such as moves or repairs.",
-             "Tradition expects settling down to take time, with moves or delays around property."),
-    "parents": ("Tradition expects support and goodwill from parents and elders.",
-                "Tradition expects a supportive family, with some distance or differences at times.",
-                "Relations with parents bring both support and strain.",
-                "Tradition expects some distance, differences or added responsibility around parents."),
-    "courage": ("Tradition expects drive, self confidence and helpful siblings.",
+             "Home and property can bring both comfort and upheaval, such as moves or repairs.",
+             "Settling down may take time, with moves or delays around property."),
+    "parents": ("Family is a source of support in your chart, with goodwill from parents and elders indicated.",
+                "Your family is supportive on the whole, with some distance or differences at times.",
+                "Relations with parents can hold both support and strain, each real in its own way.",
+                "There may be some distance, differences or added responsibility around parents."),
+    "courage": ("Initiative comes naturally, and siblings are likely to be a help.",
                 "Initiative is good, with support from siblings in most matters.",
-                "Bursts of drive alternate with hesitation, and relations with siblings run warm and cool.",
-                "Tradition expects self starting to take effort, or some distance from siblings."),
-    "spirituality": ("Tradition expects a natural pull toward faith, reflection or the study of deeper subjects.",
+                "Bursts of drive may alternate with hesitation, and relations with siblings can run warm and cool.",
+                "Starting things on your own may take effort, and there can be some distance from siblings."),
+    "spirituality": ("A natural pull towards faith, reflection or deeper study is indicated.",
                      "An interest in inner life is present and tends to grow with age.",
-                     "The pull toward inner life comes and goes with circumstances.",
-                     "Tradition expects spiritual interest to develop late or to come through difficulty."),
-    "foreign": ("Tradition expects travel abroad or links with foreign places to come readily.",
+                     "The pull towards inner life may come and go with circumstances.",
+                     "Interest in inner life may develop late, or arrive through difficult experiences."),
+    "foreign": ("Travel and links with places far from home are likely to come readily.",
                 "Foreign travel or connections are likely at some stage.",
-                "Foreign opportunities appear but with hurdles such as delays or returns.",
-                "Tradition sees life as centred closer to home, with foreign moves needing extra effort."),
-    "fortune": ("Tradition expects timely help, good mentors and things falling into place.",
+                "Foreign opportunities can appear but with hurdles such as delays or returns.",
+                "Life is more likely to be centred closer to home, with moves abroad needing extra effort."),
+    "fortune": ("Help tends to arrive when it is needed, through mentors and well timed openings.",
                 "Luck is on your side more often than not.",
-                "Luck runs in streaks, good and bad.",
-                "Tradition expects results to come from your own effort more than from luck."),
-    "friends": ("Tradition expects a wide circle, helpful friends and gains through contacts.",
+                "Luck can run in streaks, good and bad.",
+                "Results are more likely to come from your own effort than from luck."),
+    "friends": ("A wide and helpful circle is indicated, with gains through the people you know.",
                 "Friends are supportive and gains through contacts are likely.",
-                "Friendships and gains are uneven, with a few reliable people among many.",
-                "Tradition expects a small circle and gains that come slowly."),
-    "love": ("Tradition expects warm, happy relationships and affection that is returned.",
+                "Friendships and gains can be uneven, with a few reliable people among many.",
+                "A smaller circle is indicated, with gains that build slowly."),
+    "love": ("Warm relationships and returned affection are well supported in your chart.",
              "Relationships are generally happy, with some ups and downs along the way.",
-             "Love brings both joy and heartache. Tradition would advise going slowly and being clear about expectations.",
-             "Tradition expects matters of the heart to take patience, with relationships that start late or need work."),
-    "higher_education": ("Tradition expects success in advanced study, research or specialised training.",
-                         "Higher study goes well, with steady effort needed to finish.",
-                         "Advanced study brings progress with interruptions, such as a change of subject or a gap.",
-                         "Tradition expects higher study to take extra persistence, or to be gained later or outside the usual route."),
-    "obstacles": ("Tradition expects you to handle setbacks well and come out ahead of rivals.",
+             "Love can bring both joy and heartache. Going slowly and being clear about expectations tends to help.",
+             "Matters of the heart may take patience, with relationships that start late or need work."),
+    "obstacles": ("You are well equipped to handle setbacks and to come out ahead of rivals.",
                   "Setbacks are manageable and are usually overcome with effort.",
-                  "Setbacks come regularly, and so does the ability to recover.",
-                  "Tradition expects obstacles to test your patience, with slow but real recovery."),
+                  "Setbacks may come regularly, and so does the ability to recover.",
+                  "Obstacles can test your patience, with recovery that is slow but real."),
 }
 
-
-MEANING.pop("higher_education", None)          # merged into Education, Knowledge & Intelligence in taxonomy version 2
 
 def meaning(key: str, cat: str) -> str:
     if cat not in _LEVEL:
@@ -178,10 +173,10 @@ PLAIN_DIGNITY = {
     "debilitated": "at its weakest (debilitated)", "not assigned": "not rated for strength",
 }
 PLAIN_CATEGORY = {
-    "Strong traditional support": "Overall, tradition would read this chart as favourable for {x}.",
-    "Moderate traditional support": "Overall, tradition would read this chart as fairly favourable for {x}, with a few things to work through.",
+    "Strong traditional support": "Overall, your chart shows supportive influences for {x}.",
+    "Moderate traditional support": "Overall, your chart is supportive for {x}, with a few points that qualify it.",
     "Mixed indications": "Overall, the chart gives a mixed picture for {x}. The good signs and the difficult signs are about equal.",
-    "Limited traditional support": "Overall, tradition would read {x} as an area that takes more effort and patience in this chart.",
+    "Limited traditional support": "Overall, your chart shows more demanding influences for {x}, so this area can take more effort.",
     "Insufficient evidence": "The chart does not give enough clear signs either way for {x}.",
 }
 
@@ -216,9 +211,9 @@ def category(supporting: int, opposing: int) -> str:
     return "Limited traditional support"
 
 
-CATEGORY_RULE = ("Counts of supporting and opposing factors decide the category. Fewer than 3 factors is insufficient evidence. "
-                 "At least 4 supporting and at least twice the opposing count is strong. Counts within 1 of each other with at least "
-                 "2 on each side is mixed. Otherwise more supporting is moderate and more opposing is limited.")
+CATEGORY_RULE = ("The label is decided by weighing, not counting. The lord of the area's house comes first, read by its placement and its own condition together. "
+                 "Influences on the house come next, then the natural significator, then the divisional chart and any audited yoga as confirmation or qualification. "
+                 "When the main factors disagree the label is Mixed. Cancellation rules such as Neecha Bhanga are not applied, because their conditions are not evaluated. No score is produced.")
 
 
 GOOD_INFLUENCE = {"Jupiter": "Good advice, goodwill and steady growth", "Venus": "Comfort, charm and supportive relationships",
@@ -286,7 +281,7 @@ def _harsh(o: str) -> str:
         return "The Moon, which was waning at birth and so counts as a strained influence,"
     if o == "Mercury":
         return "Mercury, which counts as strained here because it sits with a harsh planet,"
-    return f"{o}, a planet tradition considers harsh,"
+    return f"{o}, a planet considered harsh,"
 
 
 def _planet_line(c: dict, name: str) -> str:
@@ -312,25 +307,25 @@ def _judge_planet(f: _Factors, c: dict, name: str, role: str, target_house: Opti
                   f"{name}, {plain_role}, is in a sign where it is strong.",
                   life=f"{name} acts at full strength there, so {what} is carried by a capable planet.")
         elif st == -3:
-            f.add("opposing", f"{role} {name} is debilitated in {e['sign']}.", "A debilitated planet is traditionally read as giving its results with difficulty.",
+            f.add("opposing", f"{role} {name} is debilitated in {e['sign']}.", "A debilitated planet is read as giving its results with difficulty.",
                   f"{name}, {plain_role}, is in the sign where it is weakest.",
                   life=f"{name} works from its weakest sign, so {what} asks for more effort before it gives results.")
         if e.get("combust", {}).get("is_combust"):
-            f.add("opposing", f"{role} {name} is combust, {e['combust']['separation']:.1f} degrees from the Sun.", "A planet close to the Sun is traditionally read as weakened.",
-                  f"{name}, {plain_role}, is very close to the Sun, which tradition reads as weakening it.",
+            f.add("opposing", f"{role} {name} is combust, {e['combust']['separation']:.1f} degrees from the Sun.", "A planet close to the Sun is read as weakened.",
+                  f"{name}, {plain_role}, is very close to the Sun, which weakens it.",
                   life=f"So close to the Sun, {name} is read as outshone, and what it does for {what} can go unnoticed.")
     if h in KENDRAS or h in TRIKONAS:
         kind = "kendra" if h in KENDRAS else "trikona"
         link = (f"This ties {what} to {HOUSE_PLAIN[h]} and puts its lord in one of the strong houses of the chart." if target_house and target_house != h
-                else f"The lord stays in its own house, which tradition reads as that house looking after itself." if target_house
+                else f"The lord stays in its own house, which is associated with that house looking after itself." if target_house
                 else f"{name} holds one of the strong houses of the chart, in the area of {HOUSE_PLAIN[h]}.")
         f.add("supporting", f"{role} {name} sits in the {_ordinal(h)} house, a {kind}.", "Kendras and trikonas are the strong, supportive houses.",
               f"{name}, {plain_role}, sits in one of the strong positions of the chart.", life=link)
     elif h in DUSTHANAS and target_house not in DUSTHANAS:
-        link = (f"This ties {what} to {HOUSE_PLAIN[h]}, a house of difficulty, so tradition expects results after obstacles or delay." if target_house
+        link = (f"This ties {what} to {HOUSE_PLAIN[h]}, a house of difficulty, so the chart points to results after obstacles or delay." if target_house
                 else f"{name} sits in the area of {HOUSE_PLAIN[h]}, a house of difficulty, which puts some strain on {what}.")
-        f.add("opposing", f"{role} {name} sits in the {_ordinal(h)} house, a dusthana.", "The 6th, 8th and 12th houses are traditionally read as places of strain.",
-              f"{name}, {plain_role}, sits in a position tradition links with obstacles and delay.", life=link)
+        f.add("opposing", f"{role} {name} sits in the {_ordinal(h)} house, a dusthana.", "The 6th, 8th and 12th houses are read as places of strain.",
+              f"{name}, {plain_role}, sits in a position associated with obstacles and delay.", life=link)
     else:
         f.add("neutral", f"{role} {name} sits in the {_ordinal(h)} house.", "Placement outside the kendras, trikonas and dusthanas is read as moderate.")
 
@@ -349,24 +344,24 @@ def area_reading(bundle: dict, key: str, now: Optional[datetime] = None) -> dict
         for o in hs["occupants"]:
             if o in c["benefics"]:
                 f.add("supporting", f"Natural benefic {o} occupies the {_ordinal(h)} house.", "A natural benefic in a house supports its affairs.",
-                      f"{o}, a planet tradition considers helpful, sits in the part of the chart for {HOUSE_PLAIN[h]}.",
+                      f"{o}, a planet considered helpful, sits in the part of the chart for {HOUSE_PLAIN[h]}.",
                       life=f"{GOOD_INFLUENCE.get(o, 'Helpful influences')} are read into {HOUSE_PLAIN[h]}.")
             elif h in UPACHAYAS:
-                f.add("supporting", f"Natural malefic {o} occupies the {_ordinal(h)} house, an upachaya house.", "Malefics in the 3rd, 6th, 10th and 11th houses are traditionally read as productive.",
-                      f"{o}, a tough planet, sits in the part of the chart for {HOUSE_PLAIN[h]}, where tradition says tough planets push for results.",
+                f.add("supporting", f"Natural malefic {o} occupies the {_ordinal(h)} house, an upachaya house.", "Malefics in the 3rd, 6th, 10th and 11th houses are read as productive.",
+                      f"{o}, a tough planet, sits in the part of the chart for {HOUSE_PLAIN[h]}, where tough planets push for results.",
                       life=f"In a house that improves with time, {PUSH_INFLUENCE.get(o, 'determination').lower()} is read as working for {HOUSE_PLAIN[h]}.")
             else:
-                f.add("opposing", f"Natural malefic {o} occupies the {_ordinal(h)} house.", "A natural malefic in a house is traditionally read as pressure on its affairs.",
+                f.add("opposing", f"Natural malefic {o} occupies the {_ordinal(h)} house.", "A natural malefic in a house is read as pressure on its affairs.",
                       f"{_harsh(o)} sits in the part of the chart for {HOUSE_PLAIN[h]} and puts pressure on it.",
-                      life=f"Tradition reads this as {HARD_INFLUENCE.get(o, 'pressure')} in matters of {HOUSE_PLAIN[h]}.")
+                      life=f"This is associated with {HARD_INFLUENCE.get(o, 'pressure')} in matters of {HOUSE_PLAIN[h]}.")
         for p in hs["aspected_by"]:
             if p in c["benefics"]:
                 f.add("supporting", f"{p} aspects the {_ordinal(h)} house.", "The aspect of a natural benefic supports a house.",
                       f"{p}, a helpful planet, looks onto the part of the chart for {HOUSE_PLAIN[h]} and protects it.",
                       life=f"From the {_ordinal(c['planets'][p]['house'])} house, {p} lends {GOOD_INFLUENCE.get(p, 'support').lower()} to {HOUSE_PLAIN[h]}.")
             elif p in ("Saturn", "Mars"):
-                f.add("opposing", f"{p} aspects the {_ordinal(h)} house.", "The aspect of Saturn or Mars is traditionally read as pressure or delay.",
-                      f"{p} looks onto the part of the chart for {HOUSE_PLAIN[h]}, which tradition reads as {'delay and extra responsibility' if p == 'Saturn' else 'heat and friction'}.",
+                f.add("opposing", f"{p} aspects the {_ordinal(h)} house.", "The aspect of Saturn or Mars is read as pressure or delay.",
+                      f"{p} looks onto the part of the chart for {HOUSE_PLAIN[h]}, which is associated with {'delay and extra responsibility' if p == 'Saturn' else 'heat and friction'}.",
                       life=f"From the {_ordinal(c['planets'][p]['house'])} house, {p} brings {'delay and added responsibility' if p == 'Saturn' else 'heat and friction'} to {HOUSE_PLAIN[h]}.")
         _judge_planet(f, c, lord, f"The {_ordinal(h)} lord", h, f"the planet in charge of {HOUSE_PLAIN[h]}")
         if a["varga"] != 1 and lord in PLANETS:
@@ -396,7 +391,8 @@ def area_reading(bundle: dict, key: str, now: Optional[datetime] = None) -> dict
               life=R.YOGA_PLAIN.get(r["rule_id"], r["traditional_result"]))
 
     sup, opp = f.of("supporting"), f.of("opposing")
-    cat = category(len(sup), len(opp))
+    syn = synthesis.read(bundle, a, key, rules)                 # the label comes from weighing the main factors. The lists above stay as evidence
+    cat = syn["category"]
 
     run = running(bundle["dasha"], now)
     timing, active = [], []
@@ -408,9 +404,9 @@ def area_reading(bundle: dict, key: str, now: Optional[datetime] = None) -> dict
         cur = f"The running period is {run['mahadasha']['lord']} Mahadasha, {run['antardasha']['lord']} Antardasha, {run['pratyantardasha']['lord']} Pratyantardasha."
         timing.append(cur)
         if active:
-            timing.append(f"Of these, {', '.join(active)} is directly connected to this area as a house lord, occupant or significator, so tradition treats the present period as active for it.")
+            timing.append(f"Of these, {', '.join(active)} is directly connected to this area as a house lord, occupant or significator, so the present period is active for it.")
         else:
-            timing.append("None of the running period lords is a house lord, occupant or significator for this area, so tradition does not treat the present period as specially active for it.")
+            timing.append("None of the running period lords is a house lord, occupant or significator for this area, so the present period is not specially active for it.")
     windows = [u for u in upcoming(bundle["dasha"], now, 5.0) if not u["is_current"] and (u["antardasha"] in relevant or u["mahadasha"] in relevant)]
     for u in windows[:4]:
         which = u["antardasha"] if u["antardasha"] in relevant else u["mahadasha"]
@@ -419,7 +415,7 @@ def area_reading(bundle: dict, key: str, now: Optional[datetime] = None) -> dict
         timing.append("No Antardasha in the next 5 years is ruled by a planet directly connected to this area.")
 
     return {"key": key, "label": a["label"], "factors": f.items, "supporting": sup, "opposing": opp, "category": cat,
-            "rules": rules, "timing": timing, "relevant_planets": sorted(relevant), "varga": a["varga"], "active_now": active}
+            "rules": rules, "timing": timing, "relevant_planets": sorted(relevant), "varga": a["varga"], "active_now": active, "synthesis": syn}
 
 
 def _why_relevant(c: dict, key: str, planet: str) -> str:
@@ -485,7 +481,7 @@ def _english(text: str) -> str:
 
 
 def _fact_points(items: list[dict], n: int) -> list[str]:
-    """Each point is the fact in the chart, then what tradition reads from it. Divisional chart facts have their own block."""
+    """Each point is the fact in the chart, then what is read from it. Divisional chart facts have their own block."""
     out = []
     for x in items:
         if "chart (D" in x["text"]:
@@ -556,7 +552,7 @@ def _varga_points(bundle: dict, key: str, r: dict) -> list[str]:
     for lord in lords:
         le = c["planets"][lord]
         if n != 9:
-            pts.append(f"In the Navamsa (D9), which tradition uses to confirm every planet's strength, {lord} is in {le['navamsa_sign']}, in {_a(le['navamsa_dignity']['status'])}"
+            pts.append(f"In the Navamsa (D9), the chart used to confirm every planet's strength, {lord} is in {le['navamsa_sign']}, in {_a(le['navamsa_dignity']['status'])}"
                        + (". It holds the same sign in both charts, which is called Vargottama and is read as added strength." if le["vargottama"] else "."))
     if n == 1:
         pts.insert(0, "This area is judged from the Rāśi chart (D1) itself. No separate divisional chart is assigned to it in this framework.")
@@ -569,18 +565,40 @@ def _varga_points(bundle: dict, key: str, r: dict) -> list[str]:
 
 
 def _synthesis(key: str, r: dict) -> list[str]:
-    label, ns, no = r["label"].lower(), len(r["supporting"]), len(r["opposing"])
-    pts = [f"{ns} factor{'s' if ns != 1 else ''} in this chart support{'' if ns != 1 else 's'} {label} and {no} strain{'' if no != 1 else 's'} it. "
-           f"By the counting rule used here, that reads as {str(RATING[r['category']]).lower()}."]
+    pts = [r["synthesis"]["suggests"][-1]]
     if r["category"] in _LEVEL:
-        pts.append("In everyday terms. " + meaning(key, r["category"]))
-    if ns and no:
-        pts.append("Both sides are real. The supporting factors show where results come more readily, and the strains show where tradition expects effort or delay. One does not erase the other.")
+        pts.append(meaning(key, r["category"]))
     if r["active_now"]:
         pts.append(f"The running period brings this area forward now, through {_join(r['active_now'])}.")
-    else:
-        pts.append("None of the running period lords is tied to this area, so tradition does not read the present period as bringing it forward.")
     return pts
+
+
+GENERAL_NOTE = ("These readings reflect traditional Jyotisha interpretations. They describe possible themes and periods of emphasis, not certain outcomes. "
+                "Astrology is not scientifically established as a predictive method.")
+
+
+def area_main(bundle: dict, key: str, r: Optional[dict] = None, now: Optional[datetime] = None) -> dict:
+    """The default view of one life area. What it represents, what this chart suggests, what to take away,
+    and the optional reasoning in up to six parts. Every fact appears once, in the part where it belongs."""
+    r = r or area_reading(bundle, key, now)
+    syn = r["synthesis"]
+    take = meaning(key, r["category"])
+    if r["active_now"]:
+        take += " Your current planetary period brings this area forward, so its themes are likely to be more noticeable now."
+    if key == "health":
+        take += " This is not medical advice."
+    if key == "wealth":
+        take += " This is not financial advice."
+    reasoning = list(syn["reasoning"])
+    if r["timing"]:
+        reasoning.append({"heading": "Dasha timing", "points": r["timing"][:5]})
+    rules = [f"{x['name']}. Condition. {x['condition']} Status. {x['verification_status']}." for x in r["rules"]]
+    reasoning.append({"heading": "Traditional rules and sources", "points": synthesis.PRINCIPLES + rules + [syn["basis"],
+                      "These are commonly taught Parashari principles. No classical verse is quoted, because none has yet been verified for this application."]
+                      + ([f"The D{AREAS[key]['varga']} chart changes with a few minutes of birth time. If the birth time is approximate, give that part less weight."] if AREAS[key]["varga"] in TIME_SENSITIVE else [])})
+    return {"key": key, "id": AREAS[key]["id"], "label": AREAS[key]["label"], "rating": RATING[r["category"]], "category": r["category"],
+            "represents": R.AREA_REPRESENTS[key], "suggests": syn["suggests"], "takeaway": take, "reasoning": [x for x in reasoning if x["points"]],
+            "note": GENERAL_NOTE, "active_now": bool(r["active_now"])}
 
 
 def _cannot_conclude(key: str, r: dict) -> list[str]:
@@ -589,9 +607,7 @@ def _cannot_conclude(key: str, r: dict) -> list[str]:
         pts.append("This is not medical advice and no condition is being diagnosed. For any health concern, see a qualified medical professional.")
     if key == "wealth":
         pts.append("This is not financial or investment advice.")
-    if r["category"] == "Insufficient evidence":
-        pts.append("Fewer than three factors bear on this area in the chart, which is too few to give a rating.")
-    pts += ["Factors are counted, not weighted. A strong factor and a slight one count the same, and cancellation rules such as Neecha Bhanga are not applied.",
+    pts += ["The main factors are weighed by how they interact. Cancellation rules such as Neecha Bhanga are not applied, because their conditions are not evaluated here.",
             "The chart shows tendencies and periods of emphasis. It does not give a date for an event, an amount, a name or a certain outcome.",
             "The rules used are commonly taught Parashari principles. They have not been checked against a classical text by a reviewer, so no verse is cited."]
     if AREAS[key]["varga"] in TIME_SENSITIVE:
@@ -655,7 +671,7 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
         lo, hi = _age_range(q, default, age_now)
         windows = timing_windows(bundle, relevant, lo, hi, now)
         who = [f"{p} ({_why_relevant(c, key, p)})" for p in sorted(relevant) if _why_relevant(c, key, p)]
-        pts = [f"Tradition does not name a date. It looks for the planetary periods (Dasha) ruled by the planets tied to {label.lower()} in the chart. Here those are {'; '.join(who)}."]
+        pts = [f"Jyotisha does not name a date. It looks for the planetary periods (Dasha) ruled by the planets tied to {label.lower()} in the chart. Here those are {'; '.join(who)}."]
         strong = [w for w in windows if w["strength"] == "Stronger" and w["status"] != "past"]
         possible = [w for w in windows if w["strength"] == "Possible" and w["status"] != "past"]
         if strong:
@@ -665,28 +681,28 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
         if possible:
             w = possible[0]
             pts.append(f"{'A lighter' if strong else 'The first'} window is from {_date(w['start'])} to {_date(w['end'])}, around age {w['age_from']:g} to {w['age_to']:g}, when the Antardasha belongs to {w['antardasha']}."
-                       + (" No window in this age range has both the main and the Antardasha ruled by these planets, so tradition would call these possible rather than strong." if not strong else ""))
+                       + (" No window in this age range has both the main and the Antardasha ruled by these planets, so these are possible rather than strong." if not strong else ""))
         past = [w for w in windows if w["status"] == "past"]
         if past:
             pts.append(f"{len(past)} earlier window{'s' if len(past) > 1 else ''} in this age range {'have' if len(past) > 1 else 'has'} already passed. The table lists {'them' if len(past) > 1 else 'it'}.")
         if not strong and not possible:
-            pts.append(f"No period between ages {lo:g} and {hi:g} is ruled by those planets. Tradition would not single out a window in that range from the Dasha alone.")
-        pts.append("These are periods when tradition expects the subject to come to the fore. They are not a prediction that an event will happen, and personal choice and circumstance decide the rest.")
+            pts.append(f"No period between ages {lo:g} and {hi:g} is ruled by those planets. Nothing singles out a window in that range from the Dasha alone.")
+        pts.append("These are periods when the subject may come to the fore. They are not a prediction that an event will happen, and personal choice and circumstance decide the rest.")
         plain.insert(0, {"heading": "When" if key != "marriage" else "When, and at what age", "points": pts})
 
     if wants_kind and key == "marriage":
         h7 = c["houses"]["7"]
-        pts = [f"The marriage part of this chart falls in the sign {h7['sign']}. Tradition describes a partner shown by this sign as {SIGN_TRAITS[h7['sign']]}."]
+        pts = [f"The marriage part of this chart falls in the sign {h7['sign']}. A partner shown by this sign is described as {SIGN_TRAITS[h7['sign']]}."]
         for o in h7["occupants"]:
-            pts.append(f"{o} sits in that part of the chart, which tradition reads as {PARTNER_BY_PLANET[o]}.")
+            pts.append(f"{o} sits in that part of the chart, which is associated with {PARTNER_BY_PLANET[o]}.")
         lord = h7["lord"]
         le = c["planets"][lord]
-        pts.append(f"The planet in charge of marriage here is {lord}. It is {PLAIN_DIGNITY[le['dignity']['status']]}, which tradition reads as {'a capable, well placed partner' if le['dignity']['strength'] >= 2 else 'a partner who faces some struggles of their own' if le['dignity']['strength'] <= -1 else 'an ordinary, balanced picture'}.")
+        pts.append(f"The planet in charge of marriage here is {lord}. It is {PLAIN_DIGNITY[le['dignity']['status']]}, which is associated with {'a capable, well placed partner' if le['dignity']['strength'] >= 2 else 'a partner who faces some struggles of their own' if le['dignity']['strength'] <= -1 else 'an ordinary, balanced picture'}.")
         pts.append("These are general traditional descriptions drawn from the sign and planets involved. They describe a type, not a specific person, and apply the same way to a husband or a wife.")
         plain.insert(1 if windows or wants_when else 0, {"heading": "What kind of partner", "points": pts})
     elif wants_kind and key == "career":
         h10 = c["houses"]["10"]
-        pts = [f"The planet in charge of career in this chart is {h10['lord']}. Tradition links it with {WORK_BY_PLANET[h10['lord']]}."]
+        pts = [f"The planet in charge of career in this chart is {h10['lord']}. It is associated with {WORK_BY_PLANET[h10['lord']]}."]
         for o in h10["occupants"]:
             pts.append(f"{o} sits in the career part of the chart, adding {WORK_BY_PLANET[o]}.")
         pts.append("These are broad traditional associations, not career advice. Interests, training and opportunity matter far more.")
@@ -728,9 +744,9 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
             sections.append({"title": f"Relevant divisional chart, {v['name']} (D{n})", "items": [v["method"]] + ([v["birth_time_warning"]] if "birth_time_warning" in v else [])})
         if depth != "simple":
             sections.append({"title": "Synthesis", "items": [
-                f"{len(r['supporting'])} supporting factors against {len(r['opposing'])} opposing factors gives the category {r['category']}.",
+                r["synthesis"]["basis"],
                 "A single factor never decides an area. Supporting factors show where results come more easily and opposing factors show where effort or delay is traditionally expected.",
-                "Periods ruled by the planets listed under timing are when tradition expects these indications to be most active.",
+                "Periods ruled by the planets listed under timing are when these indications may be most active.",
             ]})
         if depth in ("expert", "teach"):
             sections.append({"title": "How the category is decided", "items": [CATEGORY_RULE]})
@@ -751,7 +767,7 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
                   if n_op else f"Nothing in the rule library counts against {label.lower()} in your chart.")
     if focus == "rules":
         named = [f"{x['name']}. The rule. {x['condition']} In your chart. {x['chart_facts']} Traditional reading. {R.YOGA_PLAIN.get(x['rule_id'], x['traditional_result'])}" for x in r["rules"]]
-        basis = [f"The reading weighs {len(r['supporting'])} sign{'s' if len(r['supporting']) != 1 else ''} in favour against {len(r['opposing'])} that count against. That balance gives the rating {RATING.get(r['category'], r['category'])}."]
+        basis = [r["synthesis"]["basis"] + f" That gives the rating {RATING.get(r['category'], r['category'])}."]
         plain = [{"heading": "What this reading is based on", "points": basis + (named or ["No named combination applies to this area in your chart. The reading rests on where the planets tied to this area sit and how strong they are."])
                   + ["These are commonly taught traditional rules. None has yet been checked against a classical text by a reviewer, so no verse is quoted."]},
                  {"heading": "How this area is judged, step by step", "points": [
@@ -792,11 +808,19 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
         why = [f"In favour. {t}" for t in s1] + [f"Against. {t}" for t in o1]
         why.append("These do not cancel. Jyotisha reads a house through several separate things at once, its lord, the planets in it, the planets aspecting it and its natural significator. "
                    "Each speaks to a different side of the same matter, so one can be well placed while another is strained.")
-        why.append("In practice tradition reads this as results that do come, with the strained side showing as the effort, delay or cost attached to them.")
+        why.append("In practice this can indicate results that do come, with the strained side showing as the effort, delay or cost attached to them.")
         plain = [{"heading": "Why the chart points both ways", "points": why}] + plain
         direct = (f"{len(r['supporting'])} factor{'s' if len(r['supporting']) != 1 else ''} support {label.lower()} and {len(r['opposing'])} strain it. Both are real readings of different parts of the chart, set side by side below."
                   if r["supporting"] and r["opposing"] else f"For {label.lower()} the factors in this chart point one way. There is no disagreement to explain.")
 
+    main = area_main(bundle, key, r, now)
+    if focus == "all":
+        keep = [b for b in plain if b["heading"] not in ("In simple words", "In your chart", "What supports it", "What strains it", "Divisional chart evidence", "Taken together", "What the chart cannot tell you", "Timing")]
+        # Blocks that answer the exact question (when, what kind) come first, as before. Then the three part reading.
+        plain = keep + [{"heading": "What this area represents", "points": [main["represents"]]},
+                        {"heading": "What your chart suggests", "points": main["suggests"]},
+                        {"heading": "What to take away", "points": [main["takeaway"]]}]
+        direct = PLAIN_CATEGORY[r["category"]].format(x=label.lower())
     limits = list(LIMITS)
     if key == "health":
         limits.insert(0, "This is not medical advice and no condition is being diagnosed. For any health concern, see a qualified medical professional.")
@@ -807,7 +831,7 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
     return {
         "topic": key, "area_id": AREAS[key]["id"], "title": label, "support_category": r["category"], "rating": RATING[r["category"]], "direct_answer": direct,
         "plain_answer": plain, "windows": windows, "tables": area_tables(bundle, key),
-        "sections": sections, "evidence": r["factors"], "rules": r["rules"], "limitations": limits,
+        "sections": sections, "evidence": r["factors"], "rules": r["rules"], "limitations": limits, "main": main, "reasoning": main["reasoning"], "note": GENERAL_NOTE,
         "suggested_followups": follow + ["What argues against this?", "Explain the rule behind this"],
     }
 
@@ -835,7 +859,7 @@ def _planet_answer(bundle: dict, name: str, depth: str, now) -> dict:
     if run:
         roles = [lvl for lvl in ("mahadasha", "antardasha", "pratyantardasha") if run[lvl]["lord"] == name]
         if roles:
-            timing.append(f"{name} is the lord of the running {' and '.join(roles)}, so tradition treats its significations and houses as active now.")
+            timing.append(f"{name} is the lord of the running {' and '.join(roles)}, so its significations and houses are active now.")
         else:
             timing.append(f"{name} does not rule the running Mahadasha, Antardasha or Pratyantardasha.")
     for md in bundle["dasha"]["mahadashas"]:
@@ -847,7 +871,7 @@ def _planet_answer(bundle: dict, name: str, depth: str, now) -> dict:
 
     st = e["dignity"]["strength"]
     summary = (f"{name} naturally signifies {SIGNIFIES[name]}. In this chart {_planet_line(c, name)}. "
-               + ("Tradition reads this placement as strong. " if st >= 2 else "Tradition reads this placement as weakened. " if st == -3 else "")
+               + ("This is a strong placement. " if st >= 2 else "This is a weakened placement. " if st == -3 else "")
                + (f"It carries the affairs of the {' and '.join(_ordinal(h) for h in e.get('owns_houses', []))} house into the {_ordinal(e['house'])} house." if name in PLANETS else "The nodes act through their dispositor and the planets joined to them."))
     sections = [{"title": "Chart evidence", "items": facts},
                 {"title": "Why this planet matters", "items": [
@@ -863,11 +887,11 @@ def _planet_answer(bundle: dict, name: str, depth: str, now) -> dict:
     if name in PLANETS:
         plain.append({"heading": "Is it helpful for you", "points": [
             f"{name} is {e['functional']['label']} for your rising sign. It is in charge of {R.houses_plain(e['owns_houses'])}.",
-            R.TONE_TEXT[R.tone(e)].replace("this to be a", "its periods to be").replace("a mixed period", "its periods to be mixed").replace("a more demanding period that asks", "its periods to be more demanding and to ask").replace("period,", "periods,")]})
+            R.PLANET_TONE[R.tone(e)]]})
     else:
         plain.append({"heading": "Is it helpful for you", "points": [e["functional"]["reason"]]})
     if e["conjunct"]:
-        plain.append({"heading": "Planets with it", "points": [f"{name} shares its sign with {', '.join(e['conjunct'])}. Tradition reads planets together as blending what they stand for."]})
+        plain.append({"heading": "Planets with it", "points": [f"{name} shares its sign with {', '.join(e['conjunct'])}. Planets that share a sign blend what they stand for."]})
     when = []
     for md in bundle["dasha"]["mahadashas"]:
         if md["lord"] == name and md["end"] > bundle["dasha"]["birth"]:
@@ -905,7 +929,7 @@ def _house_answer(bundle: dict, h: int) -> dict:
            (f"{_join(hs['occupants'])} {'occupies' if len(hs['occupants']) == 1 else 'occupy'} it." if hs["occupants"] else "No planet occupies it."),
            (f"It receives the aspect of {_join(hs['aspected_by'])}." if hs["aspected_by"] else "No planet aspects it.")]
     link = [f"A house lord carries the affairs of its house to the house where it sits. Here {HOUSE_PLAIN[h]} is tied to {HOUSE_PLAIN[le['house']]}." if le["house"] != h
-            else "The lord sits in its own house, which tradition reads as the house looking after itself."]
+            else "The lord sits in its own house, which is associated with the house looking after itself."]
     if used:
         link.append(f"This house is one of those read for {_join(used)}. Ask about any of them for the full reading.")
     kind = "an angular house, one of the four pillars of the chart" if h in KENDRAS else "a trinal house, read as a house of fortune" if h in TRIKONAS else \
@@ -934,10 +958,10 @@ def _navamsa_answer(bundle: dict) -> dict:
         e = c["planets"][n]
         rows.append([n, e["sign"], "Not assigned", e["navamsa_sign"], "Not assigned", "Vargottama" if e["vargottama"] else "Not rated"])
     pts = [f"Your Navamsa Lagna is {c['lagna']['navamsa_sign']}" + (", the same sign as your birth Lagna, which is called Vargottama." if c["lagna"]["vargottama"] else f". Your birth Lagna is {c['lagna']['sign']}."),
-           "The Navamsa (D9) divides each sign into nine parts of 3 degrees 20 minutes. Tradition uses it to test the strength a planet shows in the birth chart, and for marriage and dharma.",
+           "The Navamsa (D9) divides each sign into nine parts of 3 degrees 20 minutes. Jyotisha uses it to test the strength a planet shows in the birth chart, and for marriage and dharma.",
            (f"{_join(vg)} {'holds' if len(vg) == 1 else 'hold'} the same sign in both charts, read as added strength." if vg else "No planet holds the same sign in both charts."),
-           (f"{_join(up)} {'is' if len(up) == 1 else 'are'} in better dignity in the Navamsa than in the birth chart, which tradition reads as strength that shows more over time." if up else "No planet is in better dignity in the Navamsa than in the birth chart."),
-           (f"{_join(down)} {'is' if len(down) == 1 else 'are'} in weaker dignity in the Navamsa, which tradition reads as a promise that delivers less than it first appears." if down else "No planet falls to weaker dignity in the Navamsa.")]
+           (f"{_join(up)} {'is' if len(up) == 1 else 'are'} in better dignity in the Navamsa than in the birth chart, which is associated with strength that shows more over time." if up else "No planet is in better dignity in the Navamsa than in the birth chart."),
+           (f"{_join(down)} {'is' if len(down) == 1 else 'are'} in weaker dignity in the Navamsa, which is associated with a promise that delivers less than it first appears." if down else "No planet falls to weaker dignity in the Navamsa.")]
     return {"topic": "navamsa", "title": "Your Navamsa", "support_category": None,
             "direct_answer": f"Your Navamsa Lagna is {c['lagna']['navamsa_sign']}. " + (f"{_join(vg)} {'is' if len(vg) == 1 else 'are'} Vargottama. " if vg else "")
                              + f"{len(up)} planet{'s' if len(up) != 1 else ''} gain{'s' if len(up) == 1 else ''} dignity in the Navamsa and {len(down)} lose{'s' if len(down) == 1 else ''} it.",
@@ -1062,7 +1086,7 @@ def _dasha_answer(bundle: dict, now) -> dict:
     plain = [plain[0], plain[2]]
     return {"topic": "dasha", "title": "Your Dasha periods", "support_category": None, "plain_answer": plain,
             "tables": dasha_tables(bundle, now) + [outlook_table(bundle, now, 5.0)],
-            "direct_answer": f"You are in the {run['mahadasha']['lord']} Mahadasha and the {run['antardasha']['lord']} Antardasha. Here is what tradition expects from them.",
+            "direct_answer": f"You are in the {run['mahadasha']['lord']} Mahadasha and the {run['antardasha']['lord']} Antardasha. Here is what they bring forward.",
             "sections": [{"title": "Running periods", "items": items}, {"title": "The period lords in this chart", "items": lords},
                          {"title": "Next Antardashas", "items": [f"{u['mahadasha']} Mahadasha, {u['antardasha']} Antardasha. {_date(u['start'])} to {_date(u['end'])}." for u in nxt[:6]]},
                          {"title": "Convention", "items": [f"Vimshottari Dasha with a year of {d['year_days']} days. Dates are exact calculated boundaries, not predicted events."]}],
@@ -1082,18 +1106,18 @@ def _outlook_answer(bundle: dict, now, years: float = 5.0) -> dict:
     if t:
         tr = [f"{n} is transiting {t['positions'][n]['sign']}, the {_ordinal(t['positions'][n]['house_from_moon'])} from the natal Moon and the {_ordinal(t['positions'][n]['house_from_lagna'])} from the Lagna." for n in ("Saturn", "Jupiter", "Rahu")]
         ss = t["sade_sati"]
-        tr.append(f"Sade Sati is {'active, ' + ss['phase'] if ss['active'] else 'not active'}. {ss['definition']}" + (" Tradition reads it as a period of pressure, responsibility and maturing. It is not a prediction of any particular event." if ss["active"] else ""))
+        tr.append(f"Sade Sati is {'active, ' + ss['phase'] if ss['active'] else 'not active'}. {ss['definition']}" + (" It is associated with a period of pressure, responsibility and maturing. It is not a prediction of any particular event." if ss["active"] else ""))
         sections.append({"title": "Transits now", "items": tr})
         sections.append({"title": "Sign changes of the slow planets", "items": [f"{i['planet']} enters {i['enters']} on {_date(i['at'])}, the {_ordinal(i['house_from_moon'])} from the natal Moon." for i in t["ingresses"]] or ["No sign change in this window."]})
     sections.append({"title": "How to read this", "items": [
-        "Dasha shows which natal planets are active. Transits show the passing background. Tradition gives the Dasha more weight.",
+        "Dasha shows which natal planets are active. Transits show the passing background. Jyotisha gives the Dasha more weight.",
         "A period activates the areas listed for its lord. Whether it does so smoothly or with effort follows that planet's dignity and placement.",
         "Dates are calculated period boundaries. They are not dates of events."]})
     first = rows[0] if rows else None
     direct = (f"Over the next {years:g} years the chart passes through {len(rows)} Antardasha periods, starting with {first['mahadasha']} Mahadasha, {first['antardasha']} Antardasha. "
               "Each is listed with the areas of life its lord connects to in this chart. This is a map of traditional timing, not a forecast of events.") if first else INSUFFICIENT
     if first:
-        direct = f"Here is how tradition would read the next {years:g} years, period by period. It shows which parts of life come into focus and when. It is a map of timing, not a forecast of events."
+        direct = f"Here are the next {years:g} years, period by period. It shows which parts of life come into focus and when. It is a map of timing, not a forecast of events."
     return {"topic": "outlook", "title": f"Your next {years:g} years", "support_category": None, "direct_answer": direct,
             "plain_answer": R.outlook_blocks(bundle, now, years)[1:],
             "tables": [outlook_table(bundle, now, years)],
@@ -1181,7 +1205,7 @@ def outlook_table(bundle: dict, now: datetime, years: float) -> dict:
         rows.append([f"{u['mahadasha']} / {u['antardasha']}", "Now" if u["is_current"] else _date(u["start"]), _date(u["end"]),
                      f"{R.age_at(bundle, u['start']):g} to {R.age_at(bundle, u['end']):g}", R.themes(c, u["antardasha"]).capitalize(), R.tone(e).capitalize()])
     return {"title": f"The next {years:g} years, period by period", "columns": ["Main / Antardasha", "From", "To", "Age", "What comes into focus", "Expected tone"],
-            "rows": rows, "note": "Supportive means tradition expects effort to be rewarded. Demanding means it expects patience to be needed. Mixed is in between."}
+            "rows": rows, "note": "Supportive means effort is more likely to be rewarded. Demanding means patience is more likely to be needed. Mixed is in between."}
 
 
 def _overview_answer(bundle: dict, now) -> dict:
@@ -1269,7 +1293,7 @@ def _simple_chart_answer(bundle: dict, now) -> dict:
         {"heading": "The period you are in", "points": [x["text"] for x in guide.dasha_simple(bundle)["cards"][2:3]] or ["No period is running for this date."]},
         {"heading": "Named combinations", "points": [(f"The rules here find {len(present)} yogas whose conditions are all met. {', '.join(present)}." if present else "The rules here find none of their yogas fully formed.")
                                                      + " Ask which yogas are actually present to see each condition."]},
-        {"heading": "What to keep in mind", "points": ["These lines describe where things are in your chart and what tradition reads from them. They describe tendencies, never fixed events.",
+        {"heading": "What to keep in mind", "points": ["These lines describe where things are in your chart and what is read from them. They describe tendencies, never fixed events.",
                                                        "No single placement decides anything. An astrologer weighs the whole chart."]},
     ]
     return {"topic": "simple", "title": "Your birth chart in simple English", "support_category": None,
@@ -1430,7 +1454,7 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
         else:
             ans = _fallback()
         if re.search(r"guarantee|definitely|for sure|certain|will i definitely", q):
-            ans["limitations"] = ["Nothing in a chart guarantees an event. Tradition speaks of tendencies and timing, and effort and circumstance remain decisive."] + ans["limitations"]
+            ans["limitations"] = ["Nothing in a chart guarantees an event. Jyotisha speaks of tendencies and timing, and effort and circumstance remain decisive."] + ans["limitations"]
 
     ans["question"] = question
     ans["depth"] = depth

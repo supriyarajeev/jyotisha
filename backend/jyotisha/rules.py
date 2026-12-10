@@ -63,7 +63,7 @@ def _weakness(c: dict, names) -> str:
             why.append(f"also lord of house {', '.join(map(str, bad))}")
         if why:
             notes.append(f"{n} is {', '.join(why)}")
-    return (" Weakening factors. " + ". ".join(notes) + ". Tradition reads these as reducing the result.") if notes else ""
+    return (" Weakening factors. " + ". ".join(notes) + ". These are associated with reducing the result.") if notes else ""
 
 
 def _gajakesari(c):
@@ -76,7 +76,7 @@ def _gajakesari(c):
 def _budhaditya(c):
     p = c["planets"]
     if p["Sun"]["sign_number"] == p["Mercury"]["sign_number"]:
-        note = " Mercury is combust here, which tradition treats as weakening." if p["Mercury"]["combust"]["is_combust"] else ""
+        note = " Mercury is combust here, which weakens it." if p["Mercury"]["combust"]["is_combust"] else ""
         return {"facts": f"Sun and Mercury are together in {p['Sun']['sign']}, house {p['Sun']['house']}.{note}"}
 
 
@@ -90,7 +90,7 @@ def _mahapurusha(planet: str):
     def check(c):
         e = c["planets"][planet]
         if e["house"] in KENDRAS and e["dignity"]["status"] in ("own sign", "exalted", "moolatrikona"):
-            note = f" {planet} is combust here, which tradition treats as weakening." if e.get("combust", {}).get("is_combust") else ""
+            note = f" {planet} is combust here, which weakens it." if e.get("combust", {}).get("is_combust") else ""
             return {"facts": f"{planet} is {e['dignity']['status']} in {e['sign']}, in house {e['house']}, a kendra from the Lagna.{note}"}
     return check
 
@@ -150,7 +150,7 @@ def _viparita(c):
         lord = h[str(house)]["lord"]
         placed = p[lord]["house"]
         if placed in DUSTHANAS:
-            same = " This planet is also the Lagna lord, and tradition reads a Lagna lord in a house of difficulty as a strain, so the two readings pull against each other." if lord == c["lagna"]["lord"] else ""
+            same = " This planet is also the Lagna lord, and a Lagna lord in a house of difficulty is itself a strain, so the two readings pull against each other." if lord == c["lagna"]["lord"] else ""
             found.append(f"The lord of house {house}, {lord}, sits in house {placed} ({label}).{same}".rstrip("."))
     if found:
         return {"facts": ". ".join(found) + "."}
@@ -190,49 +190,49 @@ def _lagna_lord_weak(c):
 RULES: tuple[Rule, ...] = (
     Rule("YOGA_GAJAKESARI", "Gajakesari Yoga", "yoga", ("general", "fortune", "education", "career"), "supporting",
          "Jupiter in a kendra (1st, 4th, 7th or 10th) counted from the Moon.",
-         "Traditionally associated with good judgment, reputation and lasting esteem.", _gajakesari),
+         "Associated with good judgment, reputation and lasting esteem.", _gajakesari),
     Rule("YOGA_BUDHADITYA", "Budhaditya Yoga", "yoga", ("education", "career", "general"), "supporting",
          "Sun and Mercury in the same sign.",
-         "Traditionally associated with intelligence, skill in communication and analytical ability.", _budhaditya),
+         "Associated with intelligence, skill in communication and analytical ability.", _budhaditya),
     Rule("YOGA_CHANDRA_MANGALA", "Chandra Mangala Yoga", "yoga", ("wealth",), "supporting",
          "Moon and Mars in the same sign.",
-         "Traditionally associated with earning capacity and enterprise.", _chandra_mangala),
+         "Associated with earning capacity and enterprise.", _chandra_mangala),
     Rule("YOGA_RUCHAKA", "Ruchaka Yoga", "yoga", ("general", "career", "courage"), "supporting",
          "Mars in its own or exaltation sign, in a kendra from the Lagna.",
-         "One of the five Mahapurusha yogas. Traditionally associated with courage, drive and command.", _mahapurusha("Mars")),
+         "One of the five Mahapurusha yogas. Associated with courage, drive and command.", _mahapurusha("Mars")),
     Rule("YOGA_BHADRA", "Bhadra Yoga", "yoga", ("general", "education", "career"), "supporting",
          "Mercury in its own or exaltation sign, in a kendra from the Lagna.",
-         "One of the five Mahapurusha yogas. Traditionally associated with intellect, learning and eloquence.", _mahapurusha("Mercury")),
+         "One of the five Mahapurusha yogas. Associated with intellect, learning and eloquence.", _mahapurusha("Mercury")),
     Rule("YOGA_HAMSA", "Hamsa Yoga", "yoga", ("general", "spirituality", "fortune"), "supporting",
          "Jupiter in its own or exaltation sign, in a kendra from the Lagna.",
-         "One of the five Mahapurusha yogas. Traditionally associated with wisdom, righteousness and respect.", _mahapurusha("Jupiter")),
+         "One of the five Mahapurusha yogas. Associated with wisdom, righteousness and respect.", _mahapurusha("Jupiter")),
     Rule("YOGA_MALAVYA", "Malavya Yoga", "yoga", ("general", "marriage", "home"), "supporting",
          "Venus in its own or exaltation sign, in a kendra from the Lagna.",
-         "One of the five Mahapurusha yogas. Traditionally associated with comfort, refinement and harmonious relationships.", _mahapurusha("Venus")),
+         "One of the five Mahapurusha yogas. Associated with comfort, refinement and harmonious relationships.", _mahapurusha("Venus")),
     Rule("YOGA_SHASHA", "Shasha Yoga", "yoga", ("general", "career"), "supporting",
          "Saturn in its own or exaltation sign, in a kendra from the Lagna.",
-         "One of the five Mahapurusha yogas. Traditionally associated with authority, discipline and endurance.", _mahapurusha("Saturn")),
+         "One of the five Mahapurusha yogas. Associated with authority, discipline and endurance.", _mahapurusha("Saturn")),
     Rule("YOGA_RAJA", "Raja Yoga", "yoga", ("career", "fortune", "general"), "supporting",
          "The lord of a kendra and the lord of a trikona joined by conjunction, mutual aspect or exchange, or one planet ruling both.",
-         "Traditionally associated with rise in status, authority and recognition, mainly during the periods of the planets involved.", _raja),
+         "Associated with rise in status, authority and recognition, mainly during the periods of the planets involved.", _raja),
     Rule("YOGA_DHANA", "Dhana Yoga", "yoga", ("wealth",), "supporting",
          "Any two of the lords of the 2nd, 5th, 9th and 11th houses, ruling different houses of that set, joined by conjunction, mutual aspect or exchange. Not all four need be linked.",
-         "Traditionally associated with the accumulation of wealth, mainly during the periods of the planets involved.", _dhana),
+         "Associated with the accumulation of wealth, mainly during the periods of the planets involved.", _dhana),
     Rule("YOGA_VIPARITA_RAJA", "Viparita Raja Yoga", "yoga", ("obstacles", "general"), "supporting",
          "At least one of three forms. Harsha, the 6th lord in the 6th, 8th or 12th. Sarala, the 8th lord there. Vimala, the 12th lord there. One form is enough under the rule selected here.",
-         "Traditionally read as gain that comes after or through difficulty.", _viparita),
+         "Read as gain that comes after or through difficulty.", _viparita),
     Rule("YOGA_PARIVARTANA", "Parivartana Yoga", "yoga", ("general",), "neutral",
          "Two planets each placed in a sign ruled by the other.",
          "Links the affairs of the two houses involved. Maha Parivartana is read as favourable, Dainya as mixed with difficulty, Khala as variable.", _parivartana),
     Rule("FACT_VARGOTTAMA", "Vargottama", "strength", ("general",), "supporting",
          "A point in the same sign in the Rashi and Navamsa charts.",
-         "Traditionally treated as a mark of added strength and steadiness for that point.", _vargottama),
+         "Treated as a mark of added strength and steadiness for that point.", _vargottama),
     Rule("LAGNA_LORD_STRONG", "Well placed Lagna lord", "placement", ("health", "general"), "supporting",
          "The Lagna lord in a kendra or trikona and not in a sign of debilitation or enmity.",
-         "Traditionally associated with vitality, self direction and resilience.", _lagna_lord_strong),
+         "Associated with vitality, self direction and resilience.", _lagna_lord_strong),
     Rule("LAGNA_LORD_WEAK", "Strained Lagna lord", "placement", ("health", "general"), "opposing",
          "The Lagna lord in the 6th, 8th or 12th house, or debilitated.",
-         "Traditionally read as a need for more effort to maintain vitality and direction.", _lagna_lord_weak),
+         "Read as a need for more effort to maintain vitality and direction.", _lagna_lord_weak),
 )
 
 

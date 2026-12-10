@@ -53,6 +53,8 @@ Audit date 9 December 2026. Branch `audit-improvements`. These items are open af
 | K 16 | Medium | Production | The 502 seen on December 9, 2026 during place entry is fixed in code and tested locally. It has not been observed fixed on production against a real cold start, and Render's logs for the event were not read | The cause of that single 502, a deploy restart or a cold start, is not established | After the push, follow the five steps at the end of `PRODUCTION_502_INVESTIGATION.md`. Check Render Events for that evening |
 | K 17 | Low | PDF | The Essential report is three pages for most charts and four for some, depending on the chart and not on the place name. Seen for an invented birth at 51.5 north, 3.2 west | One extra page with little on it | Review the page break rule in `report.py` in a PDF task. Left alone here because this fix was not to touch PDFs |
 | K 18 | Low | Places | 1,494 of 34,006 listed cities have no state or province name in the bundled data, and towns under 15,000 people are not listed | Those cities show as City, Country. Small towns need manual coordinates | Bundle the GeoNames first level table directly, and consider the 5,000 population list |
+| K 19 | Medium | Interpretation | From version 0.9.0 the life area label is reached by weighing the main factors, not by counting. On three review charts 23 of 45 labels changed | A user who saw an earlier version will see different labels on some areas | See `LIFE_AREAS_INTERPRETATION_REVIEW.md`. Review by a practising astrologer is still outstanding |
+| K 20 | Low | PDF | The Comprehensive report is now 27 to 29 pages and the Essential 4 to 5 | Longer downloads | Review length once the wording has been read by users |
 
 ## 2. Tests that could not be run
 

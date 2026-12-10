@@ -341,7 +341,7 @@ def _area_modes(bundle: dict, key: str, mode: str, now: datetime) -> dict:
         when.append("No period closely tied to this area falls in the years calculated ahead.")
     blocks.append({"heading": "When it becomes particularly relevant", "points": when})
     blocks.append({"heading": "Important qualifications", "points": ["This is a reading of themes and emphasis. It does not say that any event has happened or will happen.",
-                                                                    "The label on this area comes from counting factors for and against. It is a guide to the balance of evidence and not a score."]})
+                                                                    "The label on this area sums up how the main factors stand together. It is a guide to the balance of evidence and not a score."]})
     return {"title": full["title"], "rating": full.get("rating"), "direct_answer": sm.get("definition") or sm["what"], "plain_answer": [b for b in blocks if b["points"]]}
 
 

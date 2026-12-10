@@ -108,11 +108,11 @@ def planet_profile(bundle: dict, name: str, now: Optional[datetime] = None) -> d
         role.append(f"For {c['lagna']['sign']} Lagna it rules the {_join([_ordinal(h) for h in owned])} house{'s' if len(owned) > 1 else ''} "
                     f"and sits in the {_ordinal(e['house'])}, so the affairs of {_join([R.HOUSE_PLAIN[h] for h in owned])} are carried into {R.HOUSE_PLAIN[e['house']]}.")
         st = e["dignity"]["strength"]
-        role.append("It is in a sign of strength, so tradition expects it to deliver what it rules with ease." if st >= 2
-                    else "It is in its sign of debilitation, so tradition expects what it rules to need more effort." if st == -3
-                    else f"It is in {_a(e['dignity']['status'])}, which tradition reads as a middling ability to deliver.")
+        role.append("It is in a sign of strength, so it may deliver what it rules with ease." if st >= 2
+                    else "It is in its sign of debilitation, so what it rules may need more effort." if st == -3
+                    else f"It is in {_a(e['dignity']['status'])}, which is associated with a middling ability to deliver.")
         if e["house"] in DUSTHANAS:
-            role.append(f"The {_ordinal(e['house'])} is a house of difficulty, which tradition reads as results that come after obstacles.")
+            role.append(f"The {_ordinal(e['house'])} is a house of difficulty, which is associated with results that come after obstacles.")
         elif e["house"] in KENDRAS or e["house"] in TRIKONAS:
             role.append(f"The {_ordinal(e['house'])} is one of the strong houses, which helps it act.")
     else:
@@ -131,7 +131,7 @@ def planet_profile(bundle: dict, name: str, now: Optional[datetime] = None) -> d
     per = _periods(bundle, name, now)
     timing = []
     if per["running_as"]:
-        timing.append(f"{name} rules the running {_join(per['running_as'])}, so tradition reads its houses and significations as active now.")
+        timing.append(f"{name} rules the running {_join(per['running_as'])}, so its houses and significations are active now.")
     if per["mahadasha"]:
         m = per["mahadasha"]
         when = "ran" if datetime.fromisoformat(m["end"]) <= now else "runs"
@@ -240,7 +240,7 @@ def period_profile(bundle: dict, mahadasha: str, antardasha: Optional[str] = Non
                    + (". It is Vargottama, which is read as added strength." if p["vargottama"] else "."))
         yogas = [r["name"] for r in bundle["rules"] if r["kind"] == "yoga" and name in r["chart_facts"]]
         if yogas:
-            pts.append(f"It takes part in {_join(yogas)}, which tradition expects to show most in its own periods.")
+            pts.append(f"It takes part in {_join(yogas)}, which may show most in its own periods.")
         return pts
 
     blocks = [{"heading": f"{mahadasha}, the Mahadasha lord", "points": lord_points(mahadasha, "Mahadasha")}]
@@ -250,13 +250,13 @@ def period_profile(bundle: dict, mahadasha: str, antardasha: Optional[str] = Non
         gap = (pa["house"] - pm["house"]) % 12 + 1
         rel = [f"{mahadasha} and {antardasha} are {_relation(mahadasha, antardasha)}.",
                f"{antardasha} sits in the {_ordinal(gap)} house counted from {mahadasha}. "
-               + ("Tradition reads a 6th, 8th or 12th position between the two lords as friction between their agendas." if gap in (6, 8, 12)
-                  else "Tradition reads a 1st, 5th, 9th, 4th, 7th or 10th position between the two lords as cooperation." if gap in (1, 4, 5, 7, 9, 10)
-                  else "Tradition reads this position between the two lords as neither close nor opposed.")]
+               + ("A 6th, 8th or 12th position between the two lords is associated with friction between their agendas." if gap in (6, 8, 12)
+                  else "A 1st, 5th, 9th, 4th, 7th or 10th position between the two lords is associated with cooperation." if gap in (1, 4, 5, 7, 9, 10)
+                  else "This position between the two lords is neither close nor opposed.")]
         blocks.append({"heading": "How the two lords relate", "points": rel})
     elif ad:
         blocks.append({"heading": "Mahadasha and Antardasha lord are the same", "points": [
-            f"The first Antardasha of every Mahadasha belongs to the Mahadasha lord itself. Tradition reads it as the period that sets the tone for the {mahadasha} years."]})
+            f"The first Antardasha of every Mahadasha belongs to the Mahadasha lord itself. It is associated with the period that sets the tone for the {mahadasha} years."]})
 
     touched = []
     for name in ([mahadasha] + ([antardasha] if ad and antardasha != mahadasha else [])):

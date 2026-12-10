@@ -33,13 +33,13 @@ def _lord_of(c: dict, house: int) -> str:
 # ---------------------------------------------------------------- dignity in everyday words
 
 DIGNITY_SIMPLE = {
-    "exalted": "is in the sign where tradition says it works at its best. This is called exaltation",
-    "moolatrikona": "is in a sign tradition treats as almost as strong as its own home. This is called Moolatrikona",
-    "own sign": "is in a sign it rules, like a person in their own house. Tradition reads this as comfortable and steady",
-    "friend's sign": "is in a sign ruled by a planet it gets along with. Tradition reads this as fairly comfortable",
-    "neutral sign": "is in a sign that neither helps nor hinders it. Tradition reads this as average",
-    "enemy's sign": "is in a sign ruled by a planet it does not get along with. Tradition reads this as needing more effort",
-    "debilitated": ("is in the sign where tradition says it is least comfortable. This is called debilitation. "
+    "exalted": "is in the sign where it works at its best. This is called exaltation",
+    "moolatrikona": "is in a sign considered almost as strong as its own home. This is called Moolatrikona",
+    "own sign": "is in a sign it rules, like a person in their own house. This is associated with comfortable and steady",
+    "friend's sign": "is in a sign ruled by a planet it gets along with. This is associated with fairly comfortable",
+    "neutral sign": "is in a sign that neither helps nor hinders it. This is associated with average",
+    "enemy's sign": "is in a sign ruled by a planet it does not get along with. This is associated with needing more effort",
+    "debilitated": ("is in the sign where it is least comfortable. This is called debilitation. "
                     "It is one factor among many and does not by itself mean a weak person or a poor outcome"),
     "not assigned": "has no dignity assigned in this application, because traditions differ on dignity for Rahu and Ketu",
 }
@@ -70,9 +70,9 @@ def planet_simple(bundle: dict, name: str) -> list[dict]:
                   f"An astrologer reading this would ask how {R.STANDS_FOR[name].split(',')[0]} connects with {R.HOUSE_PLAIN[e['house']]} for you. {ILLUSTRATION}"})
     more = []
     if e.get("retrograde") and name not in ("Rahu", "Ketu"):
-        more.append(f"{name} was retrograde, which means it appeared to move backward in the sky. Tradition reads this as turning its themes inward or making them unconventional.")
+        more.append(f"{name} was retrograde, which means it appeared to move backward in the sky. This is associated with turning its themes inward or making them unconventional.")
     if e.get("combust", {}).get("is_combust"):
-        more.append(f"{name} is very close to the Sun. This is called combustion, and tradition reads the planet as outshone.")
+        more.append(f"{name} is very close to the Sun. This is called combustion, and the planet is then considered outshone.")
     if e.get("conjunct"):
         more.append(f"It shares its sign with {', '.join(e['conjunct'])}, so their themes mix.")
     if e.get("aspected_by"):
@@ -122,7 +122,7 @@ def _example(key: str, c: dict, areas: dict) -> str:
         "education": f"Mercury, read for learning, is in your {_ord(c['planets']['Mercury']['house'])} house. Consider which way of studying fits that, for example discussion, practice or quiet reading.",
         "home": (f"{', '.join(occ)} in the 4th house colours what home means to you." if occ else f"No planet occupies your 4th house, so its lord {lord} carries the subject.") + f" When choosing a place to live, {where} may deserve a place on the list of things to weigh.",
         "parents": f"The Sun is read for the father and the Moon for the mother. Yours are in the {_ord(c['planets']['Sun']['house'])} and {_ord(c['planets']['Moon']['house'])} houses, so the two relationships need not look alike.",
-        "courage": f"Mars, read for courage, is in your {_ord(c['planets']['Mars']['house'])} house. Notice where you start things without being asked. Tradition would look at {R.HOUSE_PLAIN[c['planets']['Mars']['house']]} first.",
+        "courage": f"Mars, read for courage, is in your {_ord(c['planets']['Mars']['house'])} house. Notice where you start things without being asked. The place to look is {R.HOUSE_PLAIN[c['planets']['Mars']['house']]} first.",
         "friends": f"The 11th lord {lord} is in the house of {where}. It may be worth asking which circles of people have come to you through {where}.",
         "fortune": f"The 9th lord {lord} sits in the house of {where}. Think of a time when advice from an elder or teacher mattered, and whether {where} was involved.",
         "obstacles": f"Saturn, read for endurance, is in your {_ord(c['planets']['Saturn']['house'])} house. When a plan is interrupted, the traditional counsel tied to this placement is patience in matters of {R.HOUSE_PLAIN[c['planets']['Saturn']['house']]}.",
@@ -242,7 +242,7 @@ def glossary(bundle: dict) -> list[dict]:
             "Uccha. Each Graha has one sign of exaltation, with a degree of deepest exaltation.",
             (f"{', '.join(exalted)} {'is' if len(exalted) == 1 else 'are'} exalted in your chart." if exalted else "No planet is exalted in your chart."), "planets"),
         row("Debilitation", "The sign where a planet is traditionally least comfortable. One factor, never a verdict.",
-            "Neecha. The sign opposite a Graha's exaltation. Tradition describes conditions that can offset it, which this application does not yet evaluate.",
+            "Neecha. The sign opposite a Graha's exaltation. Jyotisha describes conditions that can offset it, which this application does not yet evaluate.",
             (f"{', '.join(debil)} {'is' if len(debil) == 1 else 'are'} debilitated in your chart." if debil else "No planet is debilitated in your chart."), "planets"),
         row("Retrograde", "A planet that appeared to move backward in the sky at your birth.",
             "Vakri. Read as turning a Graha's results inward, delaying them or making them unconventional. Rahu and Ketu always move backward.",
@@ -250,7 +250,7 @@ def glossary(bundle: dict) -> list[dict]:
         row("Combustion", "A planet so close to the Sun that it is read as outshone.",
             "Asta. A Graha within a set distance of the Sun is considered weakened in what it signifies.",
             (f"{', '.join(combust)} {'is' if len(combust) == 1 else 'are'} combust in your chart." if combust else "No planet is combust in your chart."), "planets"),
-        row("Yoga", "A named combination of planets that tradition links with a particular result.",
+        row("Yoga", "A named combination of planets associated with a particular result.",
             "A yoga forms only when every one of its conditions is met, and other factors can strengthen or reduce it.",
             (f"The rules here find {len(yogas)} in your chart. {', '.join(yogas)}." if yogas else "The rules here find none of their yogas in your chart."), "areas"),
         row("Mahadasha", "A major planetary period of your life, lasting between 6 and 20 years.",
@@ -360,7 +360,7 @@ def yoga_audit(bundle: dict) -> list[dict]:
                 if ok:
                     lords.append(lord)
             met = bool(lords)
-            disputed = ("The planet involved is also the Lagna lord. Tradition reads a Lagna lord in a house of difficulty as a strain, so authorities differ on whether the yoga gives its result."
+            disputed = ("The planet involved is also the Lagna lord. A Lagna lord in a house of difficulty is itself a strain, so authorities differ on whether the yoga gives its result."
                         if any(lord == c["lagna"]["lord"] for lord in lords) else None)
             mods = [f"{lord} shares its sign with {', '.join(p[lord]['conjunct'])}, which many authorities read as diluting the yoga" for lord in lords if p[lord].get("conjunct")]
             mods += [m for m in _modifiers(c, lords) if "debilitated" in m or "combust" in m]
@@ -386,12 +386,12 @@ def yoga_audit(bundle: dict) -> list[dict]:
             hit = fired.get(rid)
             facts = hit["chart_facts"] if hit else ""
             main, _, weak = facts.partition(" Weakening factors. ")
-            mods = [w.strip().rstrip(".") for w in weak.replace("Tradition reads these as reducing the result.", "").split(". ") if w.strip().rstrip(".")]
+            mods = [w.strip().rstrip(".") for w in weak.replace("These are associated with reducing the result.", "").split(". ") if w.strip().rstrip(".")]
             involved = [n for n in PLANETS if n in main]
             add(rule, [(rule.condition_text.rstrip(".") + (". " + main.rstrip(".") if main else ". No qualifying pair is linked in this chart"), bool(hit))], involved, mods)
     weak = [n for n in PLANETS if p[n]["dignity"]["status"] == "debilitated"]
     out.append({"rule_id": "NEECHA_BHANGA", "name": "Neecha Bhanga, cancellation of debilitation", "status": NOT_EVALUATED, "kind": "cancellation rule",
-                "rule": "Several conditions under which tradition treats a debilitated planet's weakness as cancelled.", "traditional_result": "",
+                "rule": "Several conditions under which Jyotisha treats a debilitated planet's weakness as cancelled.", "traditional_result": "",
                 "planets": weak, "functional_role": [], "conditions": [], "any_one_suffices": False, "deciding": "", "modifiers": [], "disputed": "",
                 "chart_facts": (f"{', '.join(weak)} {'is' if len(weak) == 1 else 'are'} debilitated in this chart, so the question arises here and is left open." if weak
                                 else "No planet is debilitated in this chart, so the question does not arise."),

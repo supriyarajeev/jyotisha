@@ -282,15 +282,11 @@ def area(req: AreaRequest) -> dict:
                          "in_chart": [], "rating_meaning": "No assessment label is given here, because timing is a matter of emphasis and not of strength.", "example": ""}
         return out
     req.area = key
-    out = _area_answer(_bundle(req), req.area, "detailed", "all", now, " when ")
-    # The page reads top to bottom. Houses and placements first, timing after the evidence.
-    when = [b for b in out["plain_answer"] if b["heading"].startswith("When")]
-    rest = [b for b in out["plain_answer"] if not b["heading"].startswith("When")]
-    cut = next((i for i, b in enumerate(rest) if b["heading"] in ("Taken together", "What the chart cannot tell you")), len(rest))
-    for b in when:
-        b["heading"] = "Dasha timing"
-    out["plain_answer"] = rest[:cut] + when + rest[cut:]
-    out["simple"] = guide.area_simple(_bundle(req), req.area, AREAS, out.get("rating") or "Insufficient evidence for a firm assessment")
+    out = _area_answer(_bundle(req), req.area, "detailed", "all", now, "")
+    # The page shows three parts by default. What the area represents, what this chart suggests, what to take away.
+    # Everything technical is in out["reasoning"], each fact once, and is opened only if the reader asks for it.
+    out["plain_answer"] = [b for b in out["plain_answer"] if b["heading"] in ("What this area represents", "What your chart suggests", "What to take away")]
+    out["tables"], out["windows"] = [], []
     return out
 
 

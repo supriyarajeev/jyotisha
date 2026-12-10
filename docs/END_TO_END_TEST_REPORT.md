@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 08.39 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 17.29 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 1071 |
-| Passed | 1070 |
+| Automated tests collected | 1124 |
+| Passed | 1123 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 281 seconds |
+| Run time | 334 seconds |
 
 ## 2. Result by suite
 
@@ -23,6 +23,7 @@ Generated 10 December 2026, 08.39 UTC from a real run of the complete suite on t
 | `test_consult.py` | 47 | 47 | 0 | 0 |
 | `test_dasha.py` | 120 | 120 | 0 | 0 |
 | `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
+| `test_life_areas.py` | 53 | 53 | 0 | 0 |
 | `test_modes.py` | 44 | 44 | 0 | 0 |
 | `test_places.py` | 22 | 22 | 0 | 0 |
 | `test_privacy.py` | 8 | 8 | 0 | 0 |
@@ -34,7 +35,7 @@ Generated 10 December 2026, 08.39 UTC from a real run of the complete suite on t
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 1071 | 1070 | 0 | 1 |
+| Total | 1124 | 1123 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -558,6 +559,69 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | IDENT 002 | Long values wrap without moving the other columns (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_002_long_values_wrap_without_moving_the_other_columns[desktop]` |
 | IDENT 002 | Long values wrap without moving the other columns (w320) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_002_long_values_wrap_without_moving_the_other_columns[w320]` |
 | IDENT 002 | Long values wrap without moving the other columns (w768) | As expected | Pass | `tests/test_regression_browser.py::test_IDENT_002_long_values_wrap_without_moving_the_other_columns[w768]` |
+
+### Life areas. Three part reading and weighed label
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| LIFE 001 | Each area has three parts built from this chart (career-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[career-0]` |
+| LIFE 001 | Each area has three parts built from this chart (career-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[career-1]` |
+| LIFE 001 | Each area has three parts built from this chart (career-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[career-2]` |
+| LIFE 001 | Each area has three parts built from this chart (children-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[children-0]` |
+| LIFE 001 | Each area has three parts built from this chart (children-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[children-1]` |
+| LIFE 001 | Each area has three parts built from this chart (children-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[children-2]` |
+| LIFE 001 | Each area has three parts built from this chart (courage-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[courage-0]` |
+| LIFE 001 | Each area has three parts built from this chart (courage-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[courage-1]` |
+| LIFE 001 | Each area has three parts built from this chart (courage-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[courage-2]` |
+| LIFE 001 | Each area has three parts built from this chart (education-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[education-0]` |
+| LIFE 001 | Each area has three parts built from this chart (education-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[education-1]` |
+| LIFE 001 | Each area has three parts built from this chart (education-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[education-2]` |
+| LIFE 001 | Each area has three parts built from this chart (foreign-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[foreign-0]` |
+| LIFE 001 | Each area has three parts built from this chart (foreign-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[foreign-1]` |
+| LIFE 001 | Each area has three parts built from this chart (foreign-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[foreign-2]` |
+| LIFE 001 | Each area has three parts built from this chart (fortune-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[fortune-0]` |
+| LIFE 001 | Each area has three parts built from this chart (fortune-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[fortune-1]` |
+| LIFE 001 | Each area has three parts built from this chart (fortune-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[fortune-2]` |
+| LIFE 001 | Each area has three parts built from this chart (friends-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[friends-0]` |
+| LIFE 001 | Each area has three parts built from this chart (friends-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[friends-1]` |
+| LIFE 001 | Each area has three parts built from this chart (friends-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[friends-2]` |
+| LIFE 001 | Each area has three parts built from this chart (health-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[health-0]` |
+| LIFE 001 | Each area has three parts built from this chart (health-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[health-1]` |
+| LIFE 001 | Each area has three parts built from this chart (health-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[health-2]` |
+| LIFE 001 | Each area has three parts built from this chart (home-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[home-0]` |
+| LIFE 001 | Each area has three parts built from this chart (home-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[home-1]` |
+| LIFE 001 | Each area has three parts built from this chart (home-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[home-2]` |
+| LIFE 001 | Each area has three parts built from this chart (love-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[love-0]` |
+| LIFE 001 | Each area has three parts built from this chart (love-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[love-1]` |
+| LIFE 001 | Each area has three parts built from this chart (love-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[love-2]` |
+| LIFE 001 | Each area has three parts built from this chart (marriage-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[marriage-0]` |
+| LIFE 001 | Each area has three parts built from this chart (marriage-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[marriage-1]` |
+| LIFE 001 | Each area has three parts built from this chart (marriage-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[marriage-2]` |
+| LIFE 001 | Each area has three parts built from this chart (obstacles-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[obstacles-0]` |
+| LIFE 001 | Each area has three parts built from this chart (obstacles-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[obstacles-1]` |
+| LIFE 001 | Each area has three parts built from this chart (obstacles-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[obstacles-2]` |
+| LIFE 001 | Each area has three parts built from this chart (parents-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[parents-0]` |
+| LIFE 001 | Each area has three parts built from this chart (parents-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[parents-1]` |
+| LIFE 001 | Each area has three parts built from this chart (parents-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[parents-2]` |
+| LIFE 001 | Each area has three parts built from this chart (spirituality-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[spirituality-0]` |
+| LIFE 001 | Each area has three parts built from this chart (spirituality-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[spirituality-1]` |
+| LIFE 001 | Each area has three parts built from this chart (spirituality-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[spirituality-2]` |
+| LIFE 001 | Each area has three parts built from this chart (wealth-0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[wealth-0]` |
+| LIFE 001 | Each area has three parts built from this chart (wealth-1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[wealth-1]` |
+| LIFE 001 | Each area has three parts built from this chart (wealth-2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_001_each_area_has_three_parts_built_from_this_chart[wealth-2]` |
+| LIFE 002 | Areas that share planets still read differently (0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_002_areas_that_share_planets_still_read_differently[0]` |
+| LIFE 002 | Areas that share planets still read differently (1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_002_areas_that_share_planets_still_read_differently[1]` |
+| LIFE 002 | Areas that share planets still read differently (2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_002_areas_that_share_planets_still_read_differently[2]` |
+| LIFE 003 | The label is weighed and cautious | As expected | Pass | `tests/test_life_areas.py::test_LIFE_003_the_label_is_weighed_and_cautious` |
+| LIFE 004 | Website and reports say the same thing (0) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_004_website_and_reports_say_the_same_thing[0]` |
+| LIFE 004 | Website and reports say the same thing (1) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_004_website_and_reports_say_the_same_thing[1]` |
+| LIFE 004 | Website and reports say the same thing (2) | As expected | Pass | `tests/test_life_areas.py::test_LIFE_004_website_and_reports_say_the_same_thing[2]` |
+
+### Writing quality across answers
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| WRITE 001 | Distant phrasing is gone from answers and methodology stays | As expected | Pass | `tests/test_life_areas.py::test_WRITE_001_distant_phrasing_is_gone_from_answers_and_methodology_stays` |
 
 ### Place data, region names and time zones
 

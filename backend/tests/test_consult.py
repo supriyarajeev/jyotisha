@@ -78,15 +78,21 @@ def verify(bundle, answer):
 
 
 def test_category_function_is_fixed_and_documented():
-    assert category(1, 1) == "Insufficient evidence" and category(0, 2) == "Insufficient evidence"
-    assert category(4, 2) == "Strong traditional support" and category(6, 3) == "Strong traditional support"
-    assert category(4, 3) == "Mixed indications" and category(2, 2) == "Mixed indications" and category(3, 2) == "Mixed indications"
-    assert category(3, 0) == "Moderate traditional support" and category(5, 3) == "Moderate traditional support"
-    assert category(1, 4) == "Limited traditional support" and category(0, 3) == "Limited traditional support"
-    assert "Fewer than 3" in CATEGORY_RULE
-    for s in range(8):
-        for o in range(8):
-            assert category(s, o) in {"Insufficient evidence", "Strong traditional support", "Moderate traditional support", "Mixed indications", "Limited traditional support"}
+    # The old counting function remains for reference only. The label now comes from weighing the main factors.
+    assert category(4, 2) == "Strong traditional support" and category(1, 4) == "Limited traditional support"
+    assert "weighing, not counting" in CATEGORY_RULE and "Neecha Bhanga" in CATEGORY_RULE and "No score" in CATEGORY_RULE
+    from jyotisha.synthesis import classify
+    cats = {"Strong traditional support", "Moderate traditional support", "Mixed indications", "Limited traditional support"}
+    for lord in ("firm", "moderate", "qualified", "weak"):
+        for house in ("helped", "quiet", "both", "pressured"):
+            for k in ("firm", "moderate", "qualified", "weak", None):
+                for conf, temp in ((False, False), (True, False), (False, True)):
+                    assert classify(lord, house, k, conf, temp, False, False) in cats
+    assert classify("firm", "helped", "firm", False, False, False, False) == "Strong traditional support"
+    assert classify("firm", "pressured", "weak", False, False, False, False) == "Mixed indications"          # a good lord does not erase real strain
+    assert classify("weak", "helped", "firm", False, False, False, False) == "Mixed indications"             # nor does a weak lord erase real support
+    assert classify("weak", "pressured", "weak", False, False, False, False) == "Limited traditional support"
+    assert classify("qualified", "quiet", "moderate", False, False, False, False) == "Mixed indications"     # well placed but weakened is not counted as good
 
 
 @pytest.mark.parametrize("q,topic", [
@@ -166,7 +172,10 @@ def test_every_substantive_answer_has_the_required_parts():
 def test_area_reading_counts_match_the_category():
     for key in AREAS:
         r = area_reading(B, key, NOW)
-        assert r["category"] == category(len(r["supporting"]), len(r["opposing"]))
+        syn = r["synthesis"]
+        from jyotisha.synthesis import classify
+        assert r["category"] == syn["category"] and syn["suggests"] and syn["basis"]
+        assert syn["lord"] in ("firm", "moderate", "qualified", "weak") and syn["house"] in ("helped", "quiet", "both", "pressured")
         assert len(r["factors"]) >= len(r["supporting"]) + len(r["opposing"])
 
 
@@ -219,7 +228,7 @@ def test_multi_part_question_is_answered_part_by_part_in_plain_words():
     heads = [b["heading"] for b in a["plain_answer"]]
     assert heads[:2] == ["When, and at what age", "What kind of partner"]
     when = " ".join(a["plain_answer"][0]["points"])
-    assert "around age" in when and "not a prediction" in when and "Tradition does not name a date" in when
+    assert "around age" in when and "not a prediction" in when and "Jyotisha does not name a date" in when
     kind = " ".join(a["plain_answer"][1]["points"])
     h7 = B["analysis"]["houses"]["7"]
     assert h7["sign"] in kind and all(o in kind for o in h7["occupants"]) and "not a specific person" in kind
@@ -276,15 +285,11 @@ def test_ratings_are_translated_into_everyday_meaning():
         r = area_reading(B, key, NOW)
         a = ask(B, AREAS[key]["label"], now=NOW)
         assert a["rating"] == RATING[r["category"]]
-        if r["category"] != "Insufficient evidence":
-            together = " ".join(next(b for b in a["plain_answer"] if b["heading"] == "Taken together")["points"])
-            assert meaning(key, r["category"]) in together and "In everyday terms" in together
-            # The opening names a fact of this chart, not a general remark.
-            assert "The clearest support." in a["direct_answer"] or "The main strain." in a["direct_answer"]
-    assert "specific illness" in MEANING["health"][3]
-    for texts in MEANING.values():
-        for t in texts:
-            assert "%" not in t and "will definitely" not in t.lower() and "guarantee" not in t.lower()
+        take = " ".join(next(b for b in a["plain_answer"] if b["heading"] == "What to take away")["points"])
+        assert meaning(key, r["category"]) in take and a["direct_answer"].startswith("Overall")
+        suggests = " ".join(next(b for b in a["plain_answer"] if b["heading"] == "What your chart suggests")["points"])
+        lord = B["analysis"]["houses"][str(AREAS[key]["houses"][0])]["lord"]
+        assert lord in suggests and "house" in suggests                       # the reading names a fact of this chart, not a general remark
 
 
 def test_full_reading_is_organised_by_life_themes_in_plain_words():
@@ -356,7 +361,7 @@ def test_new_themes_route_and_read():
         a = ask(B, q, now=NOW)
         assert a["topic"] == topic, q
         assert a["direct_answer"].startswith(("Overall", "The chart does not"))
-        assert any(b["heading"] in ("Timing", "When", "When, and at what age") for b in a["plain_answer"]), q
+        assert any(b["heading"] in ("When", "When, and at what age") for b in a["plain_answer"]) or "Dasha timing" in [x["heading"] for x in a["reasoning"]], q
         verify(B, a)
 
 
