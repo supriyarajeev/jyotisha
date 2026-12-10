@@ -31,6 +31,10 @@ GROUP = OrderedDict([
     ("EXP", ("Export consistency", "tests/test_refinement.py")), ("GA", ("Usage events", "tests/test_regression_browser.py")),
     ("HOME", ("Landing page. Introduction, sample chart, free reports", "tests/test_regression_browser.py")),
     ("WAKE", ("Engine wake up and request economy", "tests/test_regression_browser.py")),
+    ("PLACE", ("Place of birth. Suggestions, selection and display", "tests/test_regression_browser.py")),
+    ("ERR", ("Sleeping engine, failed lookups and recovery", "tests/test_regression_browser.py")),
+    ("FORM", ("Birth details form validation", "tests/test_regression_browser.py")),
+    ("GEO", ("Place data, region names and time zones", "tests/test_places.py")),
     ("AST", ("Astronomical validation, Chennai fixture", "tests/test_fixture_chennai.py")),
 ])
 BLOCKED = [

@@ -1,6 +1,8 @@
 """HTTP API for Phase 2. Run with  uvicorn jyotisha.api:app --reload  from the backend folder."""
 from __future__ import annotations
 
+import logging
+
 from datetime import date, time
 from functools import lru_cache
 from typing import Optional
@@ -157,7 +159,13 @@ def search_locations(q: str, country: Optional[str] = None, limit: int = 10,
                      prefix: bool = False) -> dict:
     if len(q) > 80:
         raise HTTPException(422, {"error": "invalid_input", "message": "Place name is too long"})
-    results = _gazetteer().search(q, country, max(1, min(limit, 25)), prefix=prefix)
+    try:
+        results = _gazetteer().search(q, country, max(1, min(limit, 25)), prefix=prefix)
+    except Exception:
+        # The reason goes to the server log. The typed text is never logged.
+        logging.getLogger("jyotisha").exception("place search failed")
+        raise HTTPException(503, {"error": "location_lookup_unavailable",
+                                  "message": "The place search is not available just now. Please try again in a moment, or enter the coordinates instead."})
     return {
         "query": q,
         "count": len(results),

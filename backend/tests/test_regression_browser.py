@@ -114,9 +114,12 @@ def test_E2E_002_form_keeps_entries_and_explains_what_is_missing(live_server, br
     ctx, page = _page(browser, "w390")
     page.goto(live_server)
     page.get_by_role("button", name="Create my birth chart").first.click()
+    button = page.get_by_role("button", name="Calculate my chart")
     for field in ("bdate", "btime", "bplace"):
         assert page.locator(f'label[for="{field}"]').count() == 1
         assert page.locator(f"#{field}").evaluate("e => e.getBoundingClientRect().height") >= 44
+    assert button.is_disabled() and "To calculate your chart, enter a valid birth date" in page.locator("#ready-note").inner_text()
+    assert not page.locator(".notice.error").is_visible() and page.locator(".field-note.invalid").count() == 0   # nothing red before anything is entered
     page.fill("#bplace", "Springf")
     page.locator(".suggestions button").first.wait_for()
     assert page.locator(".suggestions button").count() >= 2                              # an ambiguous name offers a choice, never a guess
@@ -124,11 +127,13 @@ def test_E2E_002_form_keeps_entries_and_explains_what_is_missing(live_server, br
     page.fill("#bplace", "Bengal")
     page.locator(".suggestions button", has_text="Bengaluru").first.click()
     page.fill("#bdate", "1990-01-15")
-    page.get_by_role("button", name="Calculate my chart").click()
-    alert = page.locator('.notice.error[role="alert"]')
-    alert.wait_for()
-    assert "time" in alert.inner_text().lower()
+    page.locator("#btime").focus(); page.locator("#bdate").focus()                       # the time was visited and left empty
+    note = page.locator("#time-note")
+    assert note.is_visible() and "time of birth" in note.inner_text() and "invalid" not in note.get_attribute("class")   # missing, so said quietly
+    assert button.is_disabled()
     assert page.input_value("#bdate") == "1990-01-15" and "Bengaluru" in page.locator(".chosen-place").inner_text()    # nothing entered is lost
+    page.fill("#btime", "06:30")
+    assert button.is_enabled() and page.locator("#ready-note").inner_text() == "Your details are ready." and not note.is_visible()
     assert page.locator("#area-grid").count() == 0
     ctx.close()
 
@@ -466,8 +471,8 @@ def test_GA_001_usage_events_fire_once_per_success_with_fixed_names_only(live_se
     page.locator("#sample-chart .kundli").wait_for()
     assert events() == []                                                                  # opening the page and seeing the sample count nothing
     _fill(page, hhmm=None)
-    page.get_by_role("button", name="Calculate my chart").click()
-    page.locator('.notice.error[role="alert"]').wait_for()
+    assert page.get_by_role("button", name="Calculate my chart").is_disabled()            # an incomplete form cannot be sent at all
+    page.locator("#btime").press("Enter"); page.wait_for_timeout(200)
     assert events() == []                                                                  # an invalid form counts nothing
     page.fill("#btime", "06:30")
     page.get_by_role("button", name="Calculate my chart").click()
@@ -617,18 +622,18 @@ def test_WAKE_001_engine_is_woken_in_the_background_with_bounded_retries(live_se
     page.goto(live_server)
     assert page.get_by_role("heading", name="Your Vedic birth chart, understood in depth.").is_visible()      # the page never waits for the engine
     page.locator("#sample-chart .kundli").wait_for()
-    assert page.locator(".engine-note").count() == 0 or not page.locator(".engine-note").is_visible()         # nothing shown on the landing page
+    page.wait_for_timeout(600)
+    before = len(calls)
     page.get_by_role("button", name="Create my birth chart").first.click()
-    page.wait_for_timeout(3200)
-    note = page.locator(".engine-note")
-    assert note.is_visible() and "Preparing your birth chart engine" in note.inner_text()
-    assert 1 <= len(calls) <= 3                                                                               # one request at a time, spaced out
+    page.fill("#bdate", "1990-01-15")
+    page.fill("#btime", "06:30")
+    page.wait_for_timeout(1200)
+    assert len(calls) <= before + 1                                # opening the form and filling it in starts no wake up of its own
+    assert not page.locator(".engine-note").is_visible() if page.locator(".engine-note").count() else True     # and shows no engine notice
+    assert not page.locator("#slow-note").is_visible()
+    assert 1 <= len(calls) <= 3                                                                               # the landing page check is spaced out
     state["fail"] = False
-    _until(page, lambda: not note.is_visible(), tries=120)                                                     # it recovers without a reload
-    n = len(calls)
-    page.wait_for_timeout(2500)
-    assert len(calls) == n                                                                                    # and stops asking once ready
-    page.fill("#bdate", "1990-01-15"); page.fill("#bplace", "Bengal"); page.locator(".suggestions button", has_text="Bengaluru").first.click(); page.fill("#btime", "06:30")
+    page.fill("#bplace", "Bengal"); page.locator(".suggestions button", has_text="Bengaluru").first.click()
     page.get_by_role("button", name="Calculate my chart").click()
     page.get_by_role("heading", name="Verify your birth identity").wait_for()
     assert page.evaluate("typeof window.goatcounter") == "undefined" and page.errors == [] or all("503" in e for e in page.errors)
@@ -803,8 +808,8 @@ def test_GA_003_the_six_step_counting_sequence_in_one_browser_session(live_serve
     assert len(charts()) == 3                                                              # the first details again. Counted again, never deduplicated
     page.get_by_role("button", name="Something is incorrect. Edit my birth details").click()
     page.fill("#bdate", "2999-01-01")
-    page.get_by_role("button", name="Calculate my chart").click()
-    page.locator('.notice.error[role="alert"]').wait_for()
+    assert page.get_by_role("button", name="Calculate my chart").is_disabled()            # an incomplete form cannot be sent at all
+    page.locator("#btime").press("Enter"); page.wait_for_timeout(200)
     assert len(charts()) == 3                                                              # an invalid generation
     page.fill("#bdate", "1990-01-15")
     page.get_by_role("button", name="Calculate my chart").click()
@@ -827,4 +832,351 @@ def test_GA_003_the_six_step_counting_sequence_in_one_browser_session(live_serve
     assert [e["path"] for e in sent if e.get("event")] == ["question-asked", "pdf-download-all-zip"]
     views = [e["path"] for e in sent if not e.get("event")]
     assert views and all(v.startswith("/") for v in views)                                 # page views stay separate from events
+    ctx.close()
+
+
+# ---------- Place of birth. Suggestions, confirmation and display (version 0.8.3) ----------
+
+EXACT = "Please select a location from the suggestions so we can determine its coordinates and timezone."
+
+
+def _form(browser, base, size="desktop", waits=None):
+    ctx, page = _page(browser, size)
+    if waits is not None:
+        page.add_init_script(f"window.__readyWaits = {waits};")
+    page.posts = []
+    page.on("request", lambda r: page.posts.append(r) if r.method == "POST" and "/v1/chart" in r.url else None)
+    page.goto(base)
+    page.get_by_role("button", name="Create my birth chart").first.click()
+    return ctx, page
+
+
+def _no_blame(page):
+    """No red error block, no status code and no birthplace reproach on screen."""
+    body = page.locator("main").inner_text() if page.locator("main").count() else page.locator("body").inner_text()
+    assert "502" not in body and "503" not in body and "returned an error" not in body
+    assert "Please choose the place of birth from the list" not in body
+    assert not page.locator(".notice.error").is_visible()
+
+
+@pytest.mark.parametrize("typed", ["fremont, california", "fremont california", "Fremont, CA", "Fremont"])
+def test_PLACE_001_fremont_california_is_found_confirmed_and_calculated(live_server, browser, typed):
+    ctx, page = _form(browser, live_server)
+    page.fill("#bplace", typed)
+    first = page.locator(".suggestions button").first
+    first.wait_for()
+    assert first.inner_text().split("\n")[0].strip() == "Fremont, California, United States"
+    assert "America/Los_Angeles" in first.inner_text() and "37.55, -121.99" in first.inner_text()
+    assert page.locator(".suggestions button").count() >= 3                               # Nebraska and Ohio stay on offer. Nothing is chosen for the reader
+    assert page.get_by_role("button", name="Calculate my chart").is_disabled()            # typed text alone confirms nothing
+    first.click()
+    chosen = page.locator(".chosen-place").inner_text()
+    assert "location confirmed" in chosen.lower() and "Fremont, California, United States" in chosen
+    assert "37.5483" in chosen and "-121.9886" in chosen and "America/Los_Angeles" in chosen
+    assert page.locator("#place-note").count() == 0
+    _no_blame(page)
+    page.fill("#bdate", "1990-07-01"); page.fill("#btime", "12:00")
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    sent = page.posts[0].post_data_json
+    assert abs(sent["latitude"] - 37.54827) < 1e-4 and abs(sent["longitude"] + 121.98857) < 1e-4
+    assert sent["timezone_id"] == "America/Los_Angeles" and sent["place_name"] == "Fremont, California, United States"
+    assert sent["birth_time"].startswith("12:00") and len(page.posts) == 1
+    text = page.locator("main").inner_text()
+    assert "PDT" in text or "-07:00" in text                                              # summer time in force on that date, from the zone's own history
+    ctx.close()
+
+
+def test_PLACE_002_keyboard_selects_a_suggestion_and_enter_never_submits_unconfirmed_text(live_server, browser):
+    ctx, page = _form(browser, live_server)
+    page.fill("#bdate", "1990-01-15"); page.fill("#btime", "06:30")
+    box = page.locator("#bplace")
+    box.fill("chikkaballapura")
+    page.locator(".suggestions button").first.wait_for()
+    assert box.get_attribute("role") == "combobox" and box.get_attribute("aria-expanded") == "true"
+    box.press("Enter")                                                                    # first press marks the first suggestion
+    assert page.locator('.suggestions button[aria-selected="true"]').count() == 1 and page.posts == []
+    box.press("Enter")                                                                    # second press confirms it
+    chosen = page.locator(".chosen-place").inner_text()
+    assert "Chikkaballapura, Karnataka, India" in chosen and "13.4351" in chosen and "Asia/Kolkata" in chosen
+    assert page.posts == [] and page.get_by_role("button", name="Calculate my chart").is_enabled()
+    page.get_by_role("button", name="Change").click()
+    box = page.locator("#bplace")
+    box.fill("austin"); page.locator(".suggestions button").first.wait_for()
+    box.press("ArrowDown"); box.press("ArrowDown"); box.press("ArrowUp"); box.press("Enter")
+    assert "Austin, Texas, United States" in page.locator(".chosen-place").inner_text()
+    ctx.close()
+
+
+@pytest.mark.parametrize("typed,label,zone", [
+    ("bengaluru", "Bengaluru, Karnataka, India", "Asia/Kolkata"),
+    ("mississauga", "Mississauga, Ontario, Canada", "America/Toronto"),
+    ("london", "London, England, United Kingdom", "Europe/London"),
+    ("cambridge, england", "Cambridge, England, United Kingdom", "Europe/London"),
+    ("singapore", "Singapore", "Asia/Singapore"),                                        # no region in the data. Nothing is made up
+])
+def test_PLACE_003_touch_selection_and_full_names_on_a_phone(live_server, browser, typed, label, zone):
+    ctx, page = _form(browser, live_server, "w320")
+    page.fill("#bplace", typed)
+    first = page.locator(".suggestions button").first
+    first.wait_for()
+    assert first.inner_text().split("\n")[0].strip() == label and zone in first.inner_text()
+    assert page.evaluate(NO_SIDEWAYS)
+    first.tap()
+    chosen = page.locator(".chosen-place")
+    assert label in chosen.inner_text() and zone in chosen.inner_text() and "location confirmed" in chosen.inner_text().lower()
+    assert page.evaluate(NO_SIDEWAYS)
+    ctx.close()
+
+
+def test_PLACE_004_typed_text_without_a_selection_is_not_a_place(live_server, browser):
+    ctx, page = _form(browser, live_server)
+    page.fill("#bdate", "1990-01-15"); page.fill("#btime", "06:30")
+    page.fill("#bplace", "Fremont")
+    page.locator(".suggestions button").first.wait_for()
+    assert "Select your birthplace from the suggestions" in page.locator("#place-note").inner_text()   # calm guidance while typing
+    page.locator("#btime").focus()
+    _until(page, lambda: page.locator("#place-note").inner_text() == EXACT)
+    note = page.locator("#place-note")
+    assert "invalid" not in note.get_attribute("class") and not page.locator(".notice.error").is_visible()
+    assert page.get_by_role("button", name="Calculate my chart").is_disabled()
+    page.locator("#bplace").press("Enter")                                                # Enter in the field cannot send it either
+    page.wait_for_timeout(300)
+    assert page.posts == [] and page.locator("#area-grid").count() == 0
+    assert page.input_value("#bplace") == "Fremont"                                       # the typing is kept
+    page.locator(".suggestions button", has_text="Fremont, California").first.click()
+    assert page.locator("#place-note").count() == 0 and page.get_by_role("button", name="Calculate my chart").is_enabled()
+    _no_blame(page)
+    ctx.close()
+
+
+def test_PLACE_005_no_results_offers_coordinates_and_manual_entry_calculates(live_server, browser):
+    ctx, page = _form(browser, live_server, "w390")
+    page.fill("#bplace", "zzzzqq")
+    page.locator("#no-place").wait_for()
+    assert "Enter coordinates" in page.locator("#no-place").inner_text()
+    _no_blame(page)
+    page.locator("#enter-coordinates").click()
+    page.get_by_label("Place name").fill("Hilltop village")
+    page.get_by_label("Latitude").fill("12.30"); page.get_by_label("Longitude").fill("76.65")
+    page.get_by_role("button", name="Use these coordinates").click()
+    chosen = page.locator(".chosen-place").inner_text()
+    assert "Hilltop village" in chosen and "12.3000" in chosen and "76.6500" in chosen
+    page.fill("#bdate", "1990-01-15"); page.fill("#btime", "06:30")
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    assert page.posts[0].post_data_json["latitude"] == 12.3 and "Asia/Kolkata" in page.locator("main").inner_text()
+    ctx.close()
+
+
+def test_PLACE_006_same_name_in_several_states_is_told_apart(live_server, browser):
+    ctx, page = _form(browser, live_server, "w390")
+    page.fill("#bplace", "springfield")
+    page.locator(".suggestions button").first.wait_for()
+    lines = [t.split("\n")[0].strip() for t in page.locator(".suggestions button").all_inner_texts()]
+    assert len(lines) >= 4 and len(set(lines)) == len(lines)                              # every row can be told from the others
+    for state in ("Missouri", "Massachusetts", "Illinois"):
+        assert f"Springfield, {state}, United States" in lines
+    assert page.locator(".chosen-place").count() == 0                                     # nothing picked on the reader's behalf
+    page.fill("#bplace", "springfield, illinois")
+    _until(page, lambda: page.locator(".suggestions button").first.inner_text().startswith("Springfield, Illinois"))
+    ctx.close()
+
+
+def test_PLACE_007_a_late_answer_cannot_replace_a_newer_choice(live_server, browser):
+    ctx, page = _form(browser, live_server)
+
+    def slow(route):
+        if "q=fre" in route.request.url:
+            page.wait_for_timeout(1500)
+        route.continue_()
+    page.route("**/v1/locations/search**", slow)
+    page.locator("#bplace").press_sequentially("fre", delay=10)
+    page.wait_for_timeout(300)                                                            # the slow search for "fre" is now on its way
+    page.fill("#bplace", "bengaluru")
+    page.locator(".suggestions button", has_text="Bengaluru").first.click()
+    page.wait_for_timeout(2200)                                                           # the old answer arrives after the choice
+    assert "Bengaluru, Karnataka, India" in page.locator(".chosen-place").inner_text()
+    assert page.locator("#bplace").count() == 0 and page.locator(".suggestions").count() == 0
+    ctx.close()
+
+
+# ---------- Sleeping engine, failed lookups and recovery without a reload ----------
+
+def _sleeping(page, path, wake_after):
+    """The host answers 502 with no body for the engine and for its health address, until wake_after health checks have been made."""
+    seen = {"health": 0, "hits": 0}
+
+    def health(route):
+        seen["health"] += 1
+        route.continue_() if seen["health"] > wake_after else route.fulfill(status=502, body="")
+
+    def target(route):
+        seen["hits"] += 1
+        route.continue_() if seen["health"] > wake_after else route.fulfill(status=502, body="")
+    page.route("**/v1/health", health)
+    page.route(path, target)
+    return seen
+
+
+@pytest.mark.parametrize("typed,label", [("fremont, california", "Fremont, California, United States"), ("bengaluru", "Bengaluru, Karnataka, India")])
+def test_ERR_001_place_search_meets_a_sleeping_engine_and_carries_on_by_itself(live_server, browser, typed, label):
+    ctx, page = _form(browser, live_server, waits="[150, 150, 150, 150, 150, 150]")
+    page.wait_for_timeout(400)
+    seen = _sleeping(page, "**/v1/locations/search**", wake_after=3)
+    page.fill("#bdate", "1990-01-15"); page.fill("#btime", "06:30")
+    page.fill("#bplace", typed)
+    page.locator("#place-waking").wait_for()
+    assert "starting up" in page.locator("#place-waking").inner_text()
+    _no_blame(page)                                                                       # a waking engine is never shown as the reader's mistake
+    first = page.locator(".suggestions button").first
+    first.wait_for()                                                                      # suggestions arrive with no action from the reader
+    assert first.inner_text().split("\n")[0].strip() == label and page.input_value("#bplace") == typed
+    assert seen["hits"] == 2                                                              # asked once, then once more when the engine answered
+    first.click()
+    assert page.input_value("#bdate") == "1990-01-15" and page.input_value("#btime") == "06:30"
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    ctx.close()
+
+
+def test_ERR_002_place_search_that_never_wakes_can_be_retried_without_a_reload(live_server, browser):
+    ctx, page = _form(browser, live_server, "w390", waits="[100, 100, 100]")
+    page.wait_for_timeout(400)
+    seen = _sleeping(page, "**/v1/locations/search**", wake_after=10 ** 6)
+    page.fill("#bdate", "1990-01-15"); page.fill("#btime", "06:30")
+    page.fill("#bplace", "Fremont")
+    page.locator("#place-failed").wait_for()
+    text = page.locator("#place-failed").inner_text()
+    assert "did not start in time" in text and "Your typing is kept" in text and "Enter coordinates" in text
+    _no_blame(page)
+    assert seen["hits"] == 1 and 3 <= seen["health"] <= 5                                 # bounded. The search itself was not hammered
+    page.locator("#btime").focus(); page.wait_for_timeout(400)
+    assert page.locator("#place-note").count() == 0 or not page.locator("#place-note").is_visible()   # no "please select" while the fault is ours
+    assert page.get_by_role("button", name="Calculate my chart").is_disabled() and page.posts == []
+    seen["health"] = 10 ** 7                                                              # the engine is up now
+    page.locator("#place-retry").click()
+    page.locator(".suggestions button", has_text="Fremont, California").first.click()
+    assert page.input_value("#bdate") == "1990-01-15"
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    ctx.close()
+
+
+def test_ERR_003_place_data_failure_is_reported_as_a_lookup_problem(live_server, browser):
+    ctx, page = _form(browser, live_server, waits="[100, 100]")
+    health = []
+    page.wait_for_timeout(400)
+    page.route("**/v1/health", lambda r: (health.append(1), r.continue_()))
+    page.route("**/v1/locations/search**", lambda r: r.fulfill(status=503, content_type="application/json",
+               body='{"detail": {"error": "location_lookup_unavailable", "message": "The place search is not available just now."}}'))
+    page.fill("#bplace", "Fremont")
+    page.locator("#place-failed").wait_for()
+    assert "not available just now" in page.locator("#place-failed").inner_text() and health == []   # a stated failure is not mistaken for a sleeping engine
+    _no_blame(page)
+    page.locator("#enter-coordinates").click()
+    assert page.get_by_role("button", name="Use these coordinates").is_visible()          # the other way in still works
+    ctx.close()
+
+
+def test_ERR_004_chart_request_meets_a_502_waits_for_readiness_and_finishes(live_server, browser):
+    ctx, page = _form(browser, live_server, waits="[150, 150, 150, 150, 150]")
+    page.fill("#bdate", "1990-01-15"); page.fill("#btime", "06:30")
+    page.fill("#bplace", "Bengal"); page.locator(".suggestions button", has_text="Bengaluru").first.click()
+    seen = _sleeping(page, "**/v1/chart", wake_after=3)
+    page.get_by_role("button", name="Calculate my chart").click()
+    _until(page, lambda: "Waking the chart engine" in page.locator("#slow-note").inner_text())
+    _no_blame(page)
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()             # carried on by itself
+    assert seen["hits"] == 2 and len(page.posts) == 2                                     # the same chart was not sent again and again
+    assert page.posts[0].post_data == page.posts[1].post_data
+    ctx.close()
+
+
+def test_ERR_005_engine_that_takes_too_long_keeps_the_details_for_one_more_press(live_server, browser):
+    ctx, page = _form(browser, live_server, "w390", waits="[100, 100, 100]")
+    page.fill("#bdate", "1990-01-15"); page.fill("#btime", "06:30")
+    page.fill("#bplace", "Fremont, california"); page.locator(".suggestions button").first.click()
+    seen = _sleeping(page, "**/v1/chart", wake_after=10 ** 6)
+    button = page.get_by_role("button", name="Calculate my chart")
+    button.click()
+    alert = page.locator('.notice.error[role="alert"]')
+    alert.wait_for()
+    text = alert.inner_text()
+    assert "did not start in time" in text and "Your details are kept" in text
+    assert "502" not in text and "choose the place" not in text and seen["hits"] == 1
+    assert page.input_value("#bdate") == "1990-01-15" and page.input_value("#btime") == "06:30"
+    assert "Fremont, California, United States" in page.locator(".chosen-place").inner_text() and button.is_enabled()
+    seen["health"] = 10 ** 7
+    button.click()                                                                        # no reload and nothing typed again
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    assert not alert.is_visible() if alert.count() else True
+    ctx.close()
+
+
+def test_ERR_006_a_calculation_fault_is_worded_as_ours_and_shows_no_status_code(live_server, browser):
+    ctx, page = _form(browser, live_server)
+    page.fill("#bdate", "1990-01-15"); page.fill("#btime", "06:30")
+    page.fill("#bplace", "Bengal"); page.locator(".suggestions button", has_text="Bengaluru").first.click()
+    hits = []
+    page.route("**/v1/chart", lambda r: (hits.append(1), r.fulfill(status=500, content_type="text/plain", body="Internal Server Error")))
+    page.get_by_role("button", name="Calculate my chart").click()
+    alert = page.locator('.notice.error[role="alert"]')
+    alert.wait_for()
+    assert "problem on our side" in alert.inner_text() and "500" not in alert.inner_text() and "Traceback" not in alert.inner_text()
+    assert len(hits) == 1 and "Bengaluru" in page.locator(".chosen-place").inner_text()
+    page.unroute("**/v1/chart")
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    ctx.close()
+
+
+# ---------- Birth details form. Inline validation and the Calculate button ----------
+
+def test_FORM_001_calculate_is_enabled_only_when_every_detail_is_valid(live_server, browser):
+    ctx, page = _form(browser, live_server)
+    button = page.get_by_role("button", name="Calculate my chart")
+    ready = page.locator("#ready-note")
+    assert button.is_disabled()
+    page.fill("#bdate", "1990-01-15"); assert button.is_disabled()
+    page.fill("#btime", "06:30"); assert button.is_disabled()                             # still no confirmed place
+    page.fill("#bplace", "Fremont, california"); page.locator(".suggestions button").first.click()
+    assert button.is_enabled() and ready.inner_text() == "Your details are ready." and "ready" in ready.get_attribute("class")
+    page.get_by_role("button", name="Change").click()                                     # editing the place withdraws the confirmation
+    assert button.is_disabled() and page.locator(".chosen-place").count() == 0 and page.input_value("#bplace") != ""
+    page.locator(".suggestions button").first.wait_for() if page.locator(".suggestions button").count() else page.fill("#bplace", "Fremont, california")
+    page.locator(".suggestions button").first.click()
+    assert button.is_enabled()
+    page.fill("#btime", ""); assert button.is_disabled()
+    page.check("#buncertain")
+    assert button.is_disabled() and "less reliable" in page.locator("#uncertain-note").inner_text()   # no time is invented for an unsure reader
+    page.locator("#bdate").focus()
+    assert "best estimate" in page.locator("#time-note").inner_text()
+    page.fill("#btime", "21:10"); assert button.is_enabled()
+    page.fill("#bdate", ""); assert button.is_disabled()
+    ctx.close()
+
+
+def test_FORM_002_dates_future_leap_and_old_and_correction_after_a_mistake(live_server, browser):
+    ctx, page = _form(browser, live_server)
+    button = page.get_by_role("button", name="Calculate my chart")
+    page.fill("#btime", "06:30")
+    page.fill("#bplace", "Bengal"); page.locator(".suggestions button", has_text="Bengaluru").first.click()
+    hint = page.locator("#date-hint").inner_text()
+    assert "MM/DD/YYYY" in hint or "four digit year" in hint
+    assert "06:30 AM" in page.locator("#time-hint").inner_text() and "select a suggestion from the list" in page.locator("#place-hint").inner_text()
+    page.fill("#bdate", "2999-01-01")
+    note = page.locator("#date-note")
+    assert note.is_visible() and "future" in note.inner_text() and "invalid" in note.get_attribute("class") and button.is_disabled()
+    assert page.locator("#bdate").get_attribute("aria-invalid") == "true"
+    for good in ("2000-02-29", "1996-02-29", "1850-06-15", "1201-01-01"):                 # leap days and old dates are accepted
+        page.fill("#bdate", good)
+        assert button.is_enabled() and not note.is_visible(), good
+    page.fill("#bdate", "1100-01-01"); assert button.is_disabled() and "1201" in note.inner_text()
+    page.fill("#bdate", "1990-01-15")                                                     # corrected. Every stale message goes
+    assert button.is_enabled() and not note.is_visible() and not page.locator(".notice.error").is_visible()
+    assert page.locator("#bdate").get_attribute("aria-invalid") is None
+    button.click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    assert page.posts[0].post_data_json["birth_time"].startswith("06:30")                 # the clock time goes as entered, not shifted to this device's zone
     ctx.close()

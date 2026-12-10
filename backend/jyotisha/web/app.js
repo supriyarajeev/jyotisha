@@ -79,49 +79,68 @@
      tried again a few times, and a notice explains the wait. Every request is a pure calculation,
      so repeating one is safe. */
   var pending = 0, slowTimer = null, slowNote = document.getElementById("slow-note");
-  function begin() {
+  function begin(quiet) {
+    if (quiet) return;                    // type ahead lookups show their own small line and never the engine notice
     pending++;
     if (!slowTimer) slowTimer = window.setTimeout(function () {
       if (pending > 0 && slowNote) {
-        slowNote.textContent = "Waking up the calculation engine. After a quiet spell the first request can take up to a minute. Please keep this page open.";
+        slowNote.textContent = "Preparing your chart engine. This may take a little longer on your first visit.";
         slowNote.hidden = false;
       }
     }, 4000);
   }
-  function finish() {
+  function finish(quiet) {
+    if (quiet) return;
     pending = Math.max(0, pending - 1);
     if (pending === 0) { window.clearTimeout(slowTimer); slowTimer = null; if (slowNote) slowNote.hidden = true; }
   }
-  var RETRY_WAIT = [2500, 6000, 12000];
+  var READY_WAITS = window.__readyWaits || [1500, 3000, 6000, 10000, 15000, 20000, 20000, 20000];   // pauses between readiness checks. About 95 seconds in all
+  var RESENDS = 2;                                   // the request itself is sent again at most twice, and only once the engine answers
   function wait(ms) { return new Promise(function (resolve) { window.setTimeout(resolve, ms); }); }
-  function attempt(path, options, n) {
+  function fail(kind, message, status, detail) {
+    var err = new Error(message); err.kind = kind; err.status = status; err.detail = detail; return err;
+  }
+  /* Ask the small health address until it answers. Nothing about the visitor is sent. Resolves true when ready, false when the time ran out. */
+  function untilReady() {
+    var n = 0;
+    return (function check() {
+      return fetch("/v1/health", { cache: "no-store" }).then(function (r) { return r.ok; }, function () { return false; }).then(function (ok) {
+        if (ok) { engine.ready = true; return true; }
+        if (n >= READY_WAITS.length) return false;
+        return wait(READY_WAITS[n++]).then(check);
+      });
+    })();
+  }
+  function attempt(path, options, n, onWaiting) {
+    function later(status) {
+      // 502, 503 or 504 with no message of our own, or no answer at all. The host is starting or restarting the engine.
+      if (navigator.onLine === false) throw fail("offline", "You appear to be offline. Please check your internet connection and try again.");
+      if (n >= RESENDS) throw fail("unavailable", "The service is not answering right now. Please try again in a minute.", status);
+      engine.ready = false;
+      if (onWaiting) onWaiting();
+      return untilReady().then(function (ok) {
+        if (!ok) throw fail("unavailable", "The service did not start in time. Please try again in a minute.", status);
+        return attempt(path, options, n + 1, onWaiting);
+      });
+    }
     return fetch(path, options).then(function (res) {
       return res.json().catch(function () { return null; }).then(function (body) {
-        if (!res.ok) {
-          var detail = body && body.detail;
-          if (!detail && (res.status === 502 || res.status === 503 || res.status === 504) && n < RETRY_WAIT.length) {
-            return wait(RETRY_WAIT[n]).then(function () { return attempt(path, options, n + 1); });
-          }
-          var err = new Error(
-            (detail && detail.message) ||
-            (Array.isArray(detail) && detail[0] && detail[0].msg) ||
-            (res.status === 429 ? "Too many requests in a short time. Please wait a minute and try again."
-              : "The calculation service returned an error (" + res.status + "). Please try again.")
-          );
-          err.status = res.status;
-          err.detail = detail;
-          throw err;
-        }
-        return body;
+        if (res.ok) return body;
+        var detail = body && body.detail;
+        if (!detail && (res.status === 502 || res.status === 503 || res.status === 504)) return later(res.status);
+        if (res.status === 429) throw fail("busy", "Too many requests in a short time. Please wait a minute and try again.", 429, detail);
+        var message = (detail && detail.message) || (Array.isArray(detail) && detail[0] && detail[0].msg);
+        if (res.status >= 500) throw fail("server", message || "Something went wrong on our side. Please try again.", res.status, detail);
+        throw fail("invalid", message || "The details could not be accepted. Please check them and try again.", res.status, detail);
       });
-    }, function () {
-      if (n < RETRY_WAIT.length) return wait(RETRY_WAIT[n]).then(function () { return attempt(path, options, n + 1); });
-      throw new Error("Could not reach the calculation service. Please check your internet connection and try again.");
-    });
+    }, function () { return later(0); });
   }
-  function api(path, options) {
-    begin();
-    return attempt(path, options, 0).then(function (v) { finish(); return v; }, function (e) { finish(); throw e; });
+  function api(path, options, quiet, onWaiting) {
+    begin(quiet);
+    return attempt(path, options, 0, function () {
+      if (!quiet && slowNote) { slowNote.textContent = "Waking the chart engine. After a quiet spell this can take up to a minute. Your details are kept and the page will carry on by itself."; slowNote.hidden = false; }
+      if (onWaiting) onWaiting();
+    }).then(function (v) { finish(quiet); return v; }, function (e) { finish(quiet); throw e; });
   }
 
   function loadSaved() {
@@ -145,8 +164,9 @@
 
   function placeLabel(p) {
     if (!p) return "";
+    if (p.label) return p.label;                     // City, State or Province, Country, as the place data gives it
     var parts = [p.name];
-    if (p.admin1 && /^[A-Za-z]{2,3}$/.test(p.admin1)) parts.push(p.admin1);
+    if (p.admin1_name) parts.push(p.admin1_name);
     if (p.country_name) parts.push(p.country_name);
     return parts.join(", ");
   }
@@ -208,12 +228,9 @@
     if (text) engine.note.textContent = text;
   }
   function wakeEngine(visible) {
-    if (visible && !engine.ready && engine.busy) engineNote(true, "Preparing your birth chart engine. This may take a little longer on the first visit.");
     if (engine.ready || engine.busy) return;
     engine.busy = true; engine.tries = 0;
-    var noteTimer = window.setTimeout(function () {
-      if (!engine.ready && (visible || state.view === "form")) engineNote(true, "Preparing your birth chart engine. This may take a little longer on the first visit.");
-    }, 2500);
+    var noteTimer = null;                 // readiness is tracked silently. A notice appears only when a calculation is waiting
     (function attempt() {
       var ctl = window.AbortController ? new AbortController() : null;
       var stop = window.setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
@@ -227,8 +244,7 @@
           window.clearTimeout(stop);
           if (engine.tries >= WAKE_WAITS.length) {
             engine.busy = false; window.clearTimeout(noteTimer);
-            if (state.view === "form") engineNote(true, "The birth chart engine is taking longer than usual. You can still press Calculate. It will keep trying for you.");
-            else engineNote(false);
+            engineNote(false);
             return;
           }
           engine.timer = window.setTimeout(attempt, WAKE_WAITS[engine.tries++]);
@@ -240,8 +256,7 @@
     state.view = view;
     if (tab) state.tab = tab;
     track("/" + view + (view === "app" ? "/" + state.tab : ""));
-    if (view === "form") wakeEngine(true);          // check again when the form opens
-    else if (engine.note) engineNote(false);
+    if (engine.note) engineNote(false);
     render();
     window.scrollTo(0, 0);
     app.focus({ preventScroll: true });
@@ -456,13 +471,66 @@
 
     var today = new Date(), pad = function (n) { return (n < 10 ? "0" : "") + n; };
     var todayIso = today.getFullYear() + "-" + pad(today.getMonth() + 1) + "-" + pad(today.getDate());
+    var touched = { date: !!f.birth_date, time: !!f.birth_time };
+    var dateNote = el("p", { class: "field-note", id: "date-note", hidden: true });
+    var timeNote = el("p", { class: "field-note", id: "time-note", hidden: true });
+    var readyNote = el("p", { class: "ready-note", id: "ready-note", "aria-live": "polite" });
+    var usDates = /^en-US$/i.test(navigator.language || "");
     var dateInput = el("input", { type: "date", id: "bdate", required: true, value: f.birth_date, min: "1201-01-01", max: todayIso,
-      onchange: function (e) { f.birth_date = e.target.value; f.fold = null; foldBox.hidden = true; } });
+      "aria-describedby": "date-hint date-note",
+      oninput: function (e) { f.birth_date = e.target.value; f.fold = null; foldBox.hidden = true; refresh(); },
+      onchange: function (e) { f.birth_date = e.target.value; touched.date = true; refresh(); },
+      onblur: function () { touched.date = true; refresh(); } });
     var timeInput = el("input", { type: "time", id: "btime", required: true, step: "60", value: f.birth_time,
-      onchange: function (e) { f.birth_time = e.target.value; f.fold = null; foldBox.hidden = true; } });
+      "aria-describedby": "time-hint time-note",
+      oninput: function (e) { f.birth_time = e.target.value; f.fold = null; foldBox.hidden = true; refresh(); },
+      onchange: function (e) { f.birth_time = e.target.value; touched.time = true; refresh(); },
+      onblur: function () { touched.time = true; refresh(); } });
+
+    /* One place decides whether each detail is valid. The button, the notes and the submit handler all read it.
+       kind is "missing" for a field not yet filled in, which is never shown in red, or "invalid" for a real mistake. */
+    function check() {
+      var v = { date: { ok: true }, place: { ok: !!f.place }, time: { ok: true } };
+      var d = f.birth_date, bad = dateInput.validity && dateInput.validity.badInput;
+      if (bad) v.date = { ok: false, kind: "invalid", msg: "That is not a real calendar date. Please check the day and the month." };
+      else if (!d) v.date = { ok: false, kind: "missing", msg: "Please enter the date of birth." };
+      else if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) v.date = { ok: false, kind: "invalid", msg: "Please enter the full date of birth, with a four digit year." };
+      else {
+        var parts = d.split("-").map(Number), real = new Date(Date.UTC(2000, parts[1] - 1, parts[2]));
+        real.setUTCFullYear(parts[0]);
+        if (real.getUTCMonth() !== parts[1] - 1 || real.getUTCDate() !== parts[2]) v.date = { ok: false, kind: "invalid", msg: "That is not a real calendar date. Please check the day and the month." };
+        else if (d > todayIso) v.date = { ok: false, kind: "invalid", msg: "The date of birth is in the future. Please check the date." };
+        else if (d < "1201-01-01") v.date = { ok: false, kind: "invalid", msg: "Dates from the year 1201 onward are supported. Please check the year of birth." };
+      }
+      var t = f.birth_time, badT = timeInput.validity && timeInput.validity.badInput;
+      if (badT || (t && !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(t))) v.time = { ok: false, kind: "invalid", msg: "That is not a real clock time. Please check the hour, the minutes and AM or PM." };
+      else if (!t) v.time = { ok: false, kind: "missing", msg: f.uncertain ? "Please enter your best estimate of the time. No time is assumed for you." : "Please enter the time of birth." };
+      v.all = v.date.ok && v.place.ok && v.time.ok;
+      return v;
+    }
+    function note(box, input, state, show) {
+      var on = show && !state.ok;
+      box.hidden = !on; box.textContent = on ? state.msg : "";
+      box.className = "field-note" + (on && state.kind === "invalid" ? " invalid" : "");
+      input.classList.toggle("is-invalid", on && state.kind === "invalid");
+      input.classList.toggle("is-valid", state.ok && !!input.value);
+      if (on && state.kind === "invalid") input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
+    }
+    var sending = false;
+    function refresh() {
+      var v = check();
+      note(dateNote, dateInput, v.date, touched.date || v.date.kind === "invalid");
+      note(timeNote, timeInput, v.time, touched.time || v.time.kind === "invalid");
+      if (!sending) submit.disabled = !v.all;
+      if (v.all) { errorBox.hidden = true; }                  // every detail is valid. Nothing stale stays on screen
+      readyNote.className = "ready-note" + (v.all ? " ready" : "");
+      readyNote.textContent = v.all ? "Your details are ready."
+        : "To calculate your chart, enter a valid birth date, select your birthplace from the suggestions, and provide your local birth time.";
+      return v;
+    }
 
     var uncertainNote = el("div", { class: "notice warn", id: "uncertain-note", style: "margin-top:.7rem", hidden: !f.uncertain,
-      text: "Enter your best estimate. The Lagna, the houses and the divisional charts depend on the exact time. Your Janma Rashi and Nakshatra usually do not. After the calculation you will see exactly which parts of your chart change if the time is 5, 15 or 30 minutes off." });
+      text: "Enter your best estimate. No time is assumed for you. The Lagna, the houses and some divisional chart readings may be less reliable, because they depend on the exact time. Your Janma Rashi and Nakshatra usually do not. After the calculation you will see exactly which parts of your chart change if the time is 5, 15 or 30 minutes off." });
     var placeSlot = el("div");
     var manual = { open: false };
 
@@ -471,50 +539,118 @@
       if (f.place) {
         placeSlot.appendChild(el("div", { class: "chosen-place" },
           el("div", null,
+            el("span", { class: "confirmed-tag", text: "Location confirmed" }),
             el("strong", { text: placeLabel(f.place) }),
             el("div", { class: "small muted", text: "Latitude " + f.place.latitude.toFixed(4) + ", longitude " + f.place.longitude.toFixed(4) +
               (f.place.timezone_id ? " · " + f.place.timezone_id : "") })
           ),
-          el("button", { class: "link-btn", type: "button", text: "Change", onclick: function () { f.place = null; drawPlace(); } })
+          el("button", { class: "link-btn", type: "button", text: "Change", onclick: function () { f.place = null; drawPlace(); refresh(); var b = document.getElementById("bplace"); if (b) b.focus(); } })
         ));
         return;
       }
       if (manual.open) { placeSlot.appendChild(manualFields()); return; }
-      var list = el("ul", { class: "suggestions", hidden: true });
-      var timer = null, seq = 0;
+      var list = el("ul", { class: "suggestions", id: "place-list", role: "listbox", hidden: true });
+      var note = el("p", { class: "place-note", id: "place-note", hidden: true });
+      var timer = null, seq = 0, active = -1;
+      function options() { return [].slice.call(list.querySelectorAll("button")); }
+      function mark(i) {
+        var os = options();
+        active = os.length ? (i + os.length) % os.length : -1;
+        os.forEach(function (o, k) { o.setAttribute("aria-selected", k === active ? "true" : "false"); o.classList.toggle("active", k === active); });
+        if (os[active]) { input.setAttribute("aria-activedescendant", os[active].id); os[active].scrollIntoView({ block: "nearest" }); }
+      }
+      function say(text, asked) {
+        note.textContent = text; note.hidden = !text;
+        note.className = "place-note" + (asked ? " asked" : "");           // calm while typing. Firmer only after Calculate was pressed
+        if (asked) note.setAttribute("role", "alert"); else note.removeAttribute("role");
+      }
+      function choose(p) { seq++; f.place = p; say(""); errorBox.hidden = true; drawPlace(); refresh(); }   // seq++ so no late answer can touch the confirmed place
+      function lookup(q, then) {
+        var mine = ++seq;
+        var slow = window.setTimeout(function () {
+          if (mine !== seq) return;
+          list.textContent = "";
+          list.appendChild(el("li", { class: "small muted", style: "padding:.6rem .75rem", text: "Looking up places. The first search can take a little longer." }));
+          list.hidden = false;
+        }, 1200);
+        function line(text, id) {
+          list.textContent = ""; active = -1;
+          var li = el("li", { class: "small muted", style: "padding:.6rem .75rem", text: text }); if (id) li.id = id;
+          list.appendChild(li); list.hidden = false; return li;
+        }
+        api("/v1/locations/search?prefix=true&limit=8&q=" + encodeURIComponent(q), undefined, true, function () {
+          window.clearTimeout(slow);
+          if (mine === seq) line("The place search is starting up. After a quiet spell this can take up to a minute. Your typing is kept and the suggestions will appear by themselves.", "place-waking");
+        }).then(function (res) {
+          window.clearTimeout(slow);
+          if (mine !== seq) return;
+          list.textContent = ""; active = -1; input.removeAttribute("aria-activedescendant");
+          if (!res.candidates.length) {
+            list.appendChild(el("li", { class: "small muted", id: "no-place", style: "padding:.6rem .75rem", text: "No city found with that name. Try a nearby larger city, or use Enter coordinates below." }));
+            say("");
+          }
+          res.candidates.forEach(function (p, k) {
+            list.appendChild(el("li", { role: "presentation" }, el("button", { type: "button", role: "option", id: "place-opt-" + k, "aria-selected": "false",
+              onclick: function () { choose(p); } },
+              placeLabel(p),
+              el("span", { class: "sub", text: p.latitude.toFixed(2) + ", " + p.longitude.toFixed(2) + " · " + p.timezone_id })
+            )));
+          });
+          list.hidden = false; input.setAttribute("aria-expanded", "true");
+          if (res.candidates.length && !note.classList.contains("asked")) say("Select your birthplace from the suggestions to confirm it.");
+          if (then) then(res.candidates);
+        }).catch(function (err) {
+          window.clearTimeout(slow);
+          if (mine !== seq) return;
+          say("");                                                         // the search failed. That is not the reader's mistake
+          var li = line(err.kind === "offline" ? "You appear to be offline. Your typing is kept. "
+            : err.kind === "busy" ? "Too many searches in a short time. Please wait a minute. "
+            : err.kind === "unavailable" ? "The place search did not start in time. Your typing is kept. "
+            : "The place search is not available just now. Your typing is kept. ", "place-failed");
+          li.appendChild(el("button", { class: "link-btn", type: "button", id: "place-retry", text: "Try again", onclick: function () { lookup(input.value.trim()); } }));
+          li.appendChild(document.createTextNode(" You can also use Enter coordinates below."));
+        });
+      }
       var input = el("input", { type: "text", id: "bplace", autocomplete: "off", placeholder: "Start typing a city, for example Mysuru",
-        "aria-describedby": "place-hint", maxlength: "80",
+        role: "combobox", "aria-autocomplete": "list", "aria-controls": "place-list", "aria-expanded": "false",
+        "aria-describedby": "place-hint place-note", maxlength: "80",
         oninput: function (e) {
           var q = e.target.value.trim();
           window.clearTimeout(timer);
-          if (q.length < 2) { list.hidden = true; return; }
-          timer = window.setTimeout(function () {
-            var mine = ++seq;
-            api("/v1/locations/search?prefix=true&limit=8&q=" + encodeURIComponent(q)).then(function (res) {
-              if (mine !== seq) return;
-              list.textContent = "";
-              if (!res.candidates.length) {
-                list.appendChild(el("li", { class: "small muted", style: "padding:.6rem .75rem", text: "No city found with that name. Try a nearby larger city, or enter coordinates below." }));
-              }
-              res.candidates.forEach(function (p) {
-                list.appendChild(el("li", null, el("button", { type: "button",
-                  onclick: function () { f.place = p; drawPlace(); } },
-                  placeLabel(p),
-                  el("span", { class: "sub", text: p.timezone_id + " · " + p.latitude.toFixed(2) + ", " + p.longitude.toFixed(2) })
-                )));
-              });
-              list.hidden = false;
-            }).catch(function (err) {
-              if (mine !== seq) return;
-              list.textContent = "";
-              list.appendChild(el("li", { class: "small", style: "padding:.6rem .75rem;color:#8E3B3B", text: err.message }));
-              list.hidden = false;
-            });
-          }, 220);
+          f.typedPlace = e.target.value;                                   // kept, so a redraw or a failed search never loses it
+          errorBox.hidden = true;
+          if (q.length < 2) { seq++; list.hidden = true; input.setAttribute("aria-expanded", "false"); say(""); return; }
+          timer = window.setTimeout(function () { lookup(q); }, 220);
+        },
+        onkeydown: function (e) {
+          var os = options();
+          if (e.key === "ArrowDown" && os.length) { e.preventDefault(); mark(active + 1); }
+          else if (e.key === "ArrowUp" && os.length) { e.preventDefault(); mark(active < 0 ? os.length - 1 : active - 1); }
+          else if (e.key === "Enter" && !list.hidden && os.length) {
+            e.preventDefault();                                              // Enter confirms a suggestion. It never submits unconfirmed text
+            if (active < 0) mark(0); else os[active].click();
+          } else if (e.key === "Escape") { list.hidden = true; input.setAttribute("aria-expanded", "false"); }
+        },
+        onblur: function () {
+          // Typed, moved on, and nothing confirmed. Say so gently once the reader has had the chance to choose.
+          window.setTimeout(function () {
+            if (!f.place && input.isConnected && input.value.trim().length >= 2 && document.activeElement !== input && !list.contains(document.activeElement) && !document.getElementById("place-failed") && !document.getElementById("place-waking"))
+              say("Please select a location from the suggestions so we can determine its coordinates and timezone.", true);
+          }, 250);
         } });
+      if (f.typedPlace) { input.value = f.typedPlace; }
+      // Calculate was pressed with text typed and nothing selected. Say why, and put the suggestions in front of the reader.
+      placeSlot.needsChoice = function () {
+        var q = input.value.trim();
+        if (q.length < 2) { say("Please type your place of birth, then select it from the suggestions.", true); input.focus(); return; }
+        say("Please select a location from the suggestions so we can determine its coordinates and timezone.", true);
+        input.focus();
+        lookup(q, function (found) { if (found.length) mark(0); });
+      };
       placeSlot.appendChild(input);
       placeSlot.appendChild(list);
-      placeSlot.appendChild(el("button", { class: "link-btn small", type: "button", text: "My town is not listed. Enter coordinates.",
+      placeSlot.appendChild(note);
+      placeSlot.appendChild(el("button", { class: "link-btn small", type: "button", id: "enter-coordinates", text: "My town is not listed. Enter coordinates.",
         onclick: function () { manual.open = true; drawPlace(); } }));
     }
 
@@ -534,8 +670,8 @@
               return;
             }
             errorBox.hidden = true;
-            f.place = { name: name.value.trim() || "Entered coordinates", admin1: "", country_name: "", latitude: la, longitude: lo, timezone_id: null };
-            manual.open = false; drawPlace();
+            f.place = { label: "", name: name.value.trim() || "Entered coordinates", admin1: "", country_name: "", latitude: la, longitude: lo, timezone_id: null };
+            manual.open = false; drawPlace(); refresh();
           } }),
           el("button", { class: "link-btn", type: "button", text: "Search by city instead", onclick: function () { manual.open = false; drawPlace(); } })
         )
@@ -561,12 +697,17 @@
     var form = el("form", { class: "card", novalidate: true, onsubmit: function (e) {
       e.preventDefault();
       errorBox.hidden = true;
-      if (!f.birth_date) { showError("Please choose the date of birth."); dateInput.focus(); return; }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(f.birth_date)) { showError("Please enter the full date of birth, with a four digit year."); dateInput.focus(); return; }
-      if (f.birth_date > todayIso) { showError("The date of birth is in the future. Please check the date."); dateInput.focus(); return; }
-      if (f.birth_date < "1201-01-01") { showError("Dates from the year 1201 onward are supported. Please check the year of birth."); dateInput.focus(); return; }
-      if (!f.place) { showError("Please choose the place of birth from the list."); return; }
-      if (!f.birth_time) { showError("Please enter the time of birth."); timeInput.focus(); return; }
+      if (sending) return;                                                   // one calculation for one press
+      touched.date = touched.time = true;
+      var v = refresh();
+      if (!v.date.ok) { dateInput.focus(); return; }
+      if (!f.place) {
+        if (placeSlot.needsChoice && !manual.open) placeSlot.needsChoice();
+        else showError("Please enter the coordinates and press Use these coordinates.");
+        return;                                                              // no confirmed place. Nothing is sent to the engine
+      }
+      if (!v.time.ok) { timeInput.focus(); return; }
+      sending = true;
       submit.disabled = true;
       submit.textContent = "";
       append(submit, [el("span", { class: "spinner", "aria-hidden": "true" }), "Calculating"]);
@@ -576,34 +717,44 @@
         go("confirm");
         trackEvent("chart");           // one event for each chart the visitor asked for and was shown. Reloads and settings changes do not count
       }).catch(function (err) {
-        submit.disabled = false; submit.textContent = "Calculate my chart";
+        sending = false; submit.textContent = "Calculate my chart"; refresh();
         if (err.status === 409 && err.detail && err.detail.options) { showFoldChoice(err.detail.options); return; }
-        showError(err.message + " Nothing was calculated. Please check the details and try again.");
+        // Each cause has its own words. The details stay in the form, so one more press is all that is needed.
+        showError(err.kind === "unavailable" ? "The chart engine did not start in time, so nothing was calculated. Your details are kept on this page. Please press Calculate my chart again in a minute."
+          : err.kind === "offline" ? "You appear to be offline, so nothing was calculated. Your details are kept on this page. Please reconnect and press Calculate my chart again."
+          : err.kind === "busy" ? err.message
+          : err.kind === "server" ? "The chart could not be calculated because of a problem on our side. Your details are kept on this page. Please try again."
+          : err.message + " Nothing was calculated. Please check the details and try again.");
       });
     } },
       el("div", { class: "field" },
         el("label", { for: "bdate" }, el("span", { class: "step-num", text: "1" }), "Date of birth"),
-        dateInput
+        dateInput,
+        el("p", { class: "hint", id: "date-hint", text: usDates ? "Use the calendar, or type the date as MM/DD/YYYY." : "Use the calendar, or type the day, the month and the four digit year in the order the box shows." }),
+        dateNote
       ),
       el("div", { class: "field" },
         el("label", { for: "bplace" }, el("span", { class: "step-num", text: "2" }), "Place of birth"),
         placeSlot,
-        el("p", { class: "hint", id: "place-hint", text: "The place fixes the coordinates and the time zone in force on that date. Both are shown to you before the chart opens." })
+        el("p", { class: "hint", id: "place-hint", text: "Start typing your birthplace and select a suggestion from the list. This lets us determine the correct coordinates and historical timezone." })
       ),
       el("div", { class: "field" },
         el("label", { for: "btime" }, el("span", { class: "step-num", text: "3" }), "Time of birth"),
         timeInput,
-        el("p", { class: "hint", text: "Use the local clock time at the birthplace, as written on the birth record. The Lagna moves about one degree every four minutes, so accuracy matters." }),
+        el("p", { class: "hint", id: "time-hint", text: "Enter the local clock time at your birthplace, as recorded on your birth record. Example: 06:30 AM." }),
+        timeNote,
         el("label", { class: "check" }, el("input", { type: "checkbox", id: "buncertain", checked: !!f.uncertain,
-          onchange: function (e) { f.uncertain = e.target.checked; uncertainNote.hidden = !f.uncertain; } }), "I am not sure of the exact time"),
+          onchange: function (e) { f.uncertain = e.target.checked; uncertainNote.hidden = !f.uncertain; refresh(); } }), "I am not sure of the exact time"),
         uncertainNote
       ),
       foldBox,
       errorBox,
+      readyNote,
       el("div", { class: "actions" }, submit,
         el("button", { class: "btn quiet", type: "button", text: "Back", onclick: function () { state.record ? go("app") : go("landing"); } }))
     );
     drawPlace();
+    refresh();
 
     return el("div", { class: "narrow" },
       el("div", { class: "eyebrow", text: "Step 1 of 3" }),

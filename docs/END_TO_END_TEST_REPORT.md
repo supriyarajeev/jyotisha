@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 06.47 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 07.21 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 925 |
-| Passed | 924 |
+| Automated tests collected | 970 |
+| Passed | 969 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 167 seconds |
+| Run time | 197 seconds |
 
 ## 2. Result by suite
 
@@ -23,16 +23,17 @@ Generated 10 December 2026, 06.47 UTC from a real run of the complete suite on t
 | `test_consult.py` | 47 | 47 | 0 | 0 |
 | `test_dasha.py` | 120 | 120 | 0 | 0 |
 | `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
+| `test_places.py` | 22 | 22 | 0 | 0 |
 | `test_privacy.py` | 8 | 8 | 0 | 0 |
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 40 | 40 | 0 | 0 |
+| `test_regression_browser.py` | 63 | 63 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 925 | 924 | 0 | 1 |
+| Total | 970 | 969 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -392,6 +393,71 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 |---|---|---|---|---|
 | WAKE 001 | Engine is woken in the background with bounded retries | As expected | Pass | `tests/test_regression_browser.py::test_WAKE_001_engine_is_woken_in_the_background_with_bounded_retries` |
 | WAKE 002 | One calculation per submit and none while moving between tabs | As expected | Pass | `tests/test_regression_browser.py::test_WAKE_002_one_calculation_per_submit_and_none_while_moving_between_tabs` |
+
+### Place of birth. Suggestions, selection and display
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| PLACE 001 | Fremont california is found confirmed and calculated (Fremont) | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_001_fremont_california_is_found_confirmed_and_calculated[Fremont]` |
+| PLACE 001 | Fremont california is found confirmed and calculated (Fremont, CA) | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_001_fremont_california_is_found_confirmed_and_calculated[Fremont, CA]` |
+| PLACE 001 | Fremont california is found confirmed and calculated (fremont california) | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_001_fremont_california_is_found_confirmed_and_calculated[fremont california]` |
+| PLACE 001 | Fremont california is found confirmed and calculated (fremont, california) | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_001_fremont_california_is_found_confirmed_and_calculated[fremont, california]` |
+| PLACE 002 | Keyboard selects a suggestion and enter never submits unconfirmed text | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_002_keyboard_selects_a_suggestion_and_enter_never_submits_unconfirmed_text` |
+| PLACE 003 | Touch selection and full names on a phone (bengaluru-Bengaluru, Karnataka, India-Asia/Kolkata) | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_003_touch_selection_and_full_names_on_a_phone[bengaluru-Bengaluru, Karnataka, India-Asia/Kolkata]` |
+| PLACE 003 | Touch selection and full names on a phone (cambridge, england-Cambridge, England, United Kingdom-Europe/London) | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_003_touch_selection_and_full_names_on_a_phone[cambridge, england-Cambridge, England, United Kingdom-Europe/London]` |
+| PLACE 003 | Touch selection and full names on a phone (london-London, England, United Kingdom-Europe/London) | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_003_touch_selection_and_full_names_on_a_phone[london-London, England, United Kingdom-Europe/London]` |
+| PLACE 003 | Touch selection and full names on a phone (mississauga-Mississauga, Ontario, Canada-America/Toronto) | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_003_touch_selection_and_full_names_on_a_phone[mississauga-Mississauga, Ontario, Canada-America/Toronto]` |
+| PLACE 003 | Touch selection and full names on a phone (singapore-Singapore-Asia/Singapore) | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_003_touch_selection_and_full_names_on_a_phone[singapore-Singapore-Asia/Singapore]` |
+| PLACE 004 | Typed text without a selection is not a place | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_004_typed_text_without_a_selection_is_not_a_place` |
+| PLACE 005 | No results offers coordinates and manual entry calculates | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_005_no_results_offers_coordinates_and_manual_entry_calculates` |
+| PLACE 006 | Same name in several states is told apart | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_006_same_name_in_several_states_is_told_apart` |
+| PLACE 007 | A late answer cannot replace a newer choice | As expected | Pass | `tests/test_regression_browser.py::test_PLACE_007_a_late_answer_cannot_replace_a_newer_choice` |
+
+### Sleeping engine, failed lookups and recovery
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| ERR 001 | Place search meets a sleeping engine and carries on by itself (bengaluru-Bengaluru, Karnataka, India) | As expected | Pass | `tests/test_regression_browser.py::test_ERR_001_place_search_meets_a_sleeping_engine_and_carries_on_by_itself[bengaluru-Bengaluru, Karnataka, India]` |
+| ERR 001 | Place search meets a sleeping engine and carries on by itself (fremont, california-Fremont, California, United States) | As expected | Pass | `tests/test_regression_browser.py::test_ERR_001_place_search_meets_a_sleeping_engine_and_carries_on_by_itself[fremont, california-Fremont, California, United States]` |
+| ERR 002 | Place search that never wakes can be retried without a reload | As expected | Pass | `tests/test_regression_browser.py::test_ERR_002_place_search_that_never_wakes_can_be_retried_without_a_reload` |
+| ERR 003 | Place data failure is reported as a lookup problem | As expected | Pass | `tests/test_regression_browser.py::test_ERR_003_place_data_failure_is_reported_as_a_lookup_problem` |
+| ERR 004 | Chart request meets a 502 waits for readiness and finishes | As expected | Pass | `tests/test_regression_browser.py::test_ERR_004_chart_request_meets_a_502_waits_for_readiness_and_finishes` |
+| ERR 005 | Engine that takes too long keeps the details for one more press | As expected | Pass | `tests/test_regression_browser.py::test_ERR_005_engine_that_takes_too_long_keeps_the_details_for_one_more_press` |
+| ERR 006 | A calculation fault is worded as ours and shows no status code | As expected | Pass | `tests/test_regression_browser.py::test_ERR_006_a_calculation_fault_is_worded_as_ours_and_shows_no_status_code` |
+
+### Birth details form validation
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| FORM 001 | Calculate is enabled only when every detail is valid | As expected | Pass | `tests/test_regression_browser.py::test_FORM_001_calculate_is_enabled_only_when_every_detail_is_valid` |
+| FORM 002 | Dates future leap and old and correction after a mistake | As expected | Pass | `tests/test_regression_browser.py::test_FORM_002_dates_future_leap_and_old_and_correction_after_a_mistake` |
+
+### Place data, region names and time zones
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| GEO 001 | Labels read city region country (austin-Austin, Texas, United States) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[austin-Austin, Texas, United States]` |
+| GEO 001 | Labels read city region country (bengaluru-Bengaluru, Karnataka, India) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[bengaluru-Bengaluru, Karnataka, India]` |
+| GEO 001 | Labels read city region country (cambridge, england-Cambridge, England, United Kingdom) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[cambridge, england-Cambridge, England, United Kingdom]` |
+| GEO 001 | Labels read city region country (chikkaballapura-Chikkaballapura, Karnataka, India) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[chikkaballapura-Chikkaballapura, Karnataka, India]` |
+| GEO 001 | Labels read city region country (fremont california-Fremont, California, United States) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[fremont california-Fremont, California, United States]` |
+| GEO 001 | Labels read city region country (fremont, ca-Fremont, California, United States) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[fremont, ca-Fremont, California, United States]` |
+| GEO 001 | Labels read city region country (fremont, california-Fremont, California, United States) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[fremont, california-Fremont, California, United States]` |
+| GEO 001 | Labels read city region country (fremont, ohio-Fremont, Ohio, United States) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[fremont, ohio-Fremont, Ohio, United States]` |
+| GEO 001 | Labels read city region country (london, canada-London, Ontario, Canada) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[london, canada-London, Ontario, Canada]` |
+| GEO 001 | Labels read city region country (london-London, England, United Kingdom) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[london-London, England, United Kingdom]` |
+| GEO 001 | Labels read city region country (mississauga-Mississauga, Ontario, Canada) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[mississauga-Mississauga, Ontario, Canada]` |
+| GEO 001 | Labels read city region country (new york-New York City, New York, United States) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[new york-New York City, New York, United States]` |
+| GEO 001 | Labels read city region country (paris texas-Paris, Texas, United States) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[paris texas-Paris, Texas, United States]` |
+| GEO 001 | Labels read city region country (singapore-Singapore) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[singapore-Singapore]` |
+| GEO 001 | Labels read city region country (springfield, illinois-Springfield, Illinois, United States) | As expected | Pass | `tests/test_places.py::test_GEO_001_labels_read_city_region_country[springfield, illinois-Springfield, Illinois, United States]` |
+| GEO 002 | A qualifier only reorders and never removes or invents | As expected | Pass | `tests/test_places.py::test_GEO_002_a_qualifier_only_reorders_and_never_removes_or_invents` |
+| GEO 003 | The label changes nothing that is calculated | As expected | Pass | `tests/test_places.py::test_GEO_003_the_label_changes_nothing_that_is_calculated` |
+| GEO 004 | Region names are data and missing ones stay missing | As expected | Pass | `tests/test_places.py::test_GEO_004_region_names_are_data_and_missing_ones_stay_missing` |
+| GEO 005 | Fremont time zone follows the date (1975-06-15--07:00-PDT) | As expected | Pass | `tests/test_places.py::test_GEO_005_fremont_time_zone_follows_the_date[1975-06-15--07:00-PDT]` |
+| GEO 005 | Fremont time zone follows the date (1990-01-15--08:00-PST) | As expected | Pass | `tests/test_places.py::test_GEO_005_fremont_time_zone_follows_the_date[1990-01-15--08:00-PST]` |
+| GEO 005 | Fremont time zone follows the date (1990-07-01--07:00-PDT) | As expected | Pass | `tests/test_places.py::test_GEO_005_fremont_time_zone_follows_the_date[1990-07-01--07:00-PDT]` |
+| GEO 006 | A place data failure is a stated 503 with no internals | As expected | Pass | `tests/test_places.py::test_GEO_006_a_place_data_failure_is_a_stated_503_with_no_internals` |
 
 ### Astronomical validation, Chennai fixture
 

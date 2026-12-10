@@ -486,3 +486,21 @@ details.gloss.yoga > summary { display: flex; flex-wrap: wrap; gap: .4rem .7rem;
   .report-list { grid-template-columns: 1fr; gap: .7rem; max-width: 15rem; }
   .report-list li { justify-content: flex-start; }
 }
+
+/* Place of birth. Typed text and a confirmed place look different. Guidance is calm until Calculate is pressed. */
+.suggestions button { min-height: 48px; }
+.suggestions button.active, .suggestions button[aria-selected="true"] { background: var(--jade-soft); box-shadow: inset 3px 0 0 var(--jade); }
+.place-note { margin: .35rem 0 .2rem; font-size: .92rem; color: var(--slate); }
+.place-note.asked { color: var(--indigo); border-left: 3px solid var(--gold); background: var(--card); padding: .55rem .75rem; border-radius: 0 8px 8px 0; }
+.confirmed-tag { display: block; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--jade); }
+
+/* Birth form. Quiet guidance for a field not yet filled in. Red only for a real mistake. Jade for a confirmed detail. */
+.field-note { margin: .35rem 0 0; font-size: .92rem; color: var(--slate); }
+.field-note.invalid { color: #9b2c2c; }
+input.is-invalid { border-color: #b23b3b; }
+input.is-valid { border-color: var(--jade); }
+.ready-note { margin: .2rem 0 .7rem; font-size: .92rem; color: var(--slate); }
+.ready-note.ready { color: var(--jade); font-weight: 600; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+.suggestions button { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.chosen-place strong { overflow-wrap: anywhere; }
