@@ -448,3 +448,15 @@ details.gloss.yoga > summary { display: flex; flex-wrap: wrap; gap: .4rem .7rem;
 @media print { details.disclose > .disclose-body { display: block; } }
 .dl-grid > .card { margin: 0; }
 .engine-note { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 40; max-width: min(92vw, 34rem); padding: .7rem 1rem; border-radius: 10px; background: var(--indigo); color: #fff; font-size: .95rem; text-align: center; }
+
+/* Understanding Jyotisha. A short introduction on the landing page, in the page's own type and spacing. */
+.about-jyotisha { max-width: 44rem; margin: 0 auto; }
+.about-jyotisha h2 { text-align: center; margin-bottom: 1rem; }
+.about-jyotisha p { margin: 0 0 .9rem; }
+.key-elements > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--jade); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; list-style: none; }
+.key-elements > summary::-webkit-details-marker { display: none; }
+.key-elements > summary::after { content: "+"; margin-left: .5rem; text-decoration: none; display: inline-block; }
+.key-elements[open] > summary::after { content: "\2212"; }
+.key-elements ul { margin: .5rem 0 .9rem; padding-left: 1.2rem; }
+.key-elements li { margin: .35rem 0; }
+.key-elements li strong { font-family: var(--serif); color: var(--indigo); }

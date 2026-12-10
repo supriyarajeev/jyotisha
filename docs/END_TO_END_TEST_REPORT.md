@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 04.04 UTC from a real run of the complete suite on the branch `main`, version 0.7.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 04.28 UTC from a real run of the complete suite on the branch `main`, version 0.7.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 897 |
-| Passed | 896 |
+| Automated tests collected | 900 |
+| Passed | 899 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 8 |
-| Run time | 155 seconds |
+| Run time | 152 seconds |
 
 ## 2. Result by suite
 
@@ -27,12 +27,12 @@ Generated 10 December 2026, 04.04 UTC from a real run of the complete suite on t
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 79 | 79 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 32 | 32 | 0 | 0 |
+| `test_regression_browser.py` | 35 | 35 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 897 | 896 | 0 | 1 |
+| Total | 900 | 899 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -332,6 +332,14 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 |---|---|---|---|---|
 | GA 001 | Usage events fire once per success with fixed names only | As expected | Pass | `tests/test_regression_browser.py::test_GA_001_usage_events_fire_once_per_success_with_fixed_names_only` |
 | GA 002 | Events carry no birth detail and the page works without the counter | As expected | Pass | `tests/test_regression_browser.py::test_GA_002_events_carry_no_birth_detail_and_the_page_works_without_the_counter` |
+
+### Landing page introduction
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| HOME 001 | Understanding jyotisha introduction (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_HOME_001_understanding_jyotisha_introduction[desktop]` |
+| HOME 001 | Understanding jyotisha introduction (w320) | As expected | Pass | `tests/test_regression_browser.py::test_HOME_001_understanding_jyotisha_introduction[w320]` |
+| HOME 001 | Understanding jyotisha introduction (w390) | As expected | Pass | `tests/test_regression_browser.py::test_HOME_001_understanding_jyotisha_introduction[w390]` |
 
 ### Engine wake up and request economy
 

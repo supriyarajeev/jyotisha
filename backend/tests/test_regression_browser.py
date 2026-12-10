@@ -641,3 +641,42 @@ def test_WAKE_002_one_calculation_per_submit_and_none_while_moving_between_tabs(
         _tab(page, key)
     assert seen.count("chart") == 1 and "report.pdf" not in seen                                               # ordinary navigation recalculates nothing
     ctx.close()
+
+
+@pytest.mark.parametrize("size", ["w320", "w390", "desktop"])
+def test_HOME_001_understanding_jyotisha_introduction(live_server, browser, size):
+    ctx, page = _page(browser, size)
+    page.goto(live_server)
+    page.locator("#sample-chart .kundli").wait_for()
+    sec = page.locator("#understanding-jyotisha")
+    assert sec.get_by_role("heading", name="Understanding Jyotisha").is_visible()
+    text = sec.inner_text()
+    assert ("Jyotisha, traditionally known as Vedic astrology, is an ancient Indian knowledge tradition that studies the relationship between celestial movements and human life. "
+            "A birth chart, called a Janma Kundali, maps the positions of the planets at the time and place of birth.") in text
+    assert "It offers a traditional framework for exploring personality, life themes, important periods and personal growth. The birth chart brings together several elements, including:" in text
+    link = sec.locator("summary")
+    assert link.inner_text().strip().startswith("Explore the key elements of Jyotisha") and link.evaluate("e => e.getBoundingClientRect().height") >= 44
+    assert not sec.locator("li").first.is_visible()                                        # the five concepts stay folded until asked for
+    link.click()
+    items = [" ".join(t.split()) for t in sec.locator("li").all_inner_texts()]
+    assert items == ["Rashi — Your Moon sign.", "Nakshatra — Your birth star.", "Lagna — Your ascendant or rising sign.",
+                     "Grahas — The nine traditional planetary influences.", "Dasha — Planetary periods used to interpret different phases of life."]
+    assert sec.get_by_text("Together, these elements form the foundation of traditional horoscope interpretation.").is_visible()
+    assert page.url.rstrip("/") == live_server.rstrip("/") and page.locator("[role=dialog]").count() == 0      # opens in place
+    link.click()
+    assert not sec.locator("li").first.is_visible()
+    link.focus(); page.keyboard.press("Enter")
+    assert sec.locator("li").first.is_visible()                                            # works from the keyboard
+    assert page.evaluate(NO_SIDEWAYS)
+    # The page around it is unchanged. Hero first, the main action in it, then this section, then the steps.
+    order = page.evaluate("[...document.querySelectorAll('#app > section')].map(s => s.className || s.getAttribute('aria-labelledby'))")
+    assert order[0] == "hero" and order[1] == "about-jyotisha" and order[2] == "how-title"
+    assert page.locator(".hero").get_by_role("button", name="Create my birth chart").is_visible()
+    assert page.locator(".about-jyotisha .card, .about-jyotisha img, .about-jyotisha svg").count() == 0
+    hero_font = page.locator("#how-title").evaluate("e => getComputedStyle(e).fontFamily")
+    assert page.locator("#about-title").evaluate("e => getComputedStyle(e).fontFamily") == hero_font
+    _fill(page)
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()               # chart creation still works
+    assert page.errors == []
+    ctx.close()

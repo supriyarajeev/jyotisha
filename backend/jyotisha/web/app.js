@@ -372,6 +372,18 @@
           el("p", { class: "muted small caption", text: (state.sample ? state.sample.label + ". " : "") + "An invented birth, drawn by the same engine that will calculate yours." }))
       ),
       el("hr", { class: "rule-gold" }),
+      el("section", { class: "about-jyotisha", id: "understanding-jyotisha", "aria-labelledby": "about-title" },
+        el("h2", { id: "about-title", text: "Understanding Jyotisha" }),
+        el("p", { text: "Jyotisha, traditionally known as Vedic astrology, is an ancient Indian knowledge tradition that studies the relationship between celestial movements and human life. A birth chart, called a Janma Kundali, maps the positions of the planets at the time and place of birth." }),
+        el("p", { text: "It offers a traditional framework for exploring personality, life themes, important periods and personal growth. The birth chart brings together several elements, including:" }),
+        el("details", { class: "key-elements", id: "key-elements" },
+          el("summary", { text: "Explore the key elements of Jyotisha" }),
+          el("ul", null, [["Rashi", "Your Moon sign."], ["Nakshatra", "Your birth star."], ["Lagna", "Your ascendant or rising sign."],
+            ["Grahas", "The nine traditional planetary influences."], ["Dasha", "Planetary periods used to interpret different phases of life."]].map(function (t) {
+            return el("li", null, el("strong", { text: t[0] }), " \u2014 " + t[1]);
+          })),
+          el("p", { text: "Together, these elements form the foundation of traditional horoscope interpretation." }))),
+      el("hr", { class: "rule-gold" }),
       el("section", { "aria-labelledby": "how-title" },
         el("h2", { id: "how-title", class: "center-title", text: "From birth details to a full reading" }),
         el("ol", { class: "steps" },
