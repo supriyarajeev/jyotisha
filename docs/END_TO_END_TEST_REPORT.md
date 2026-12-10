@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 18.27 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 19.12 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 1153 |
-| Passed | 1152 |
+| Automated tests collected | 1166 |
+| Passed | 1165 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 347 seconds |
+| Run time | 379 seconds |
 
 ## 2. Result by suite
 
@@ -30,12 +30,13 @@ Generated 10 December 2026, 18.27 UTC from a real run of the complete suite on t
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 149 | 149 | 0 | 0 |
+| `test_regression_browser.py` | 150 | 150 | 0 | 0 |
+| `test_sources.py` | 12 | 12 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 1153 | 1152 | 0 | 1 |
+| Total | 1166 | 1165 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -593,6 +594,29 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | CONF 001 | Confirmation step shows the same identity card as the overview (birth3-w430-1) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth3-w430-1]` |
 | CONF 001 | Confirmation step shows the same identity card as the overview (birth3-w768-3) | As expected | Pass | `tests/test_regression_browser.py::test_CONF_001_confirmation_step_shows_the_same_identity_card_as_the_overview[birth3-w768-3]` |
 | CONF 002 | A birth near a boundary keeps its warning and the chart is not changed | As expected | Pass | `tests/test_regression_browser.py::test_CONF_002_a_birth_near_a_boundary_keeps_its_warning_and_the_chart_is_not_changed` |
+
+### Source grounding and rule register
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| SRC 001 | Register holds every rule with the required fields and claims nothing unverified | As expected | Pass | `tests/test_sources.py::test_SRC_001_register_holds_every_rule_with_the_required_fields_and_claims_nothing_unverified` |
+| SRC 002 | Every reading traces to rules in the register with conditions checked (0) | As expected | Pass | `tests/test_sources.py::test_SRC_002_every_reading_traces_to_rules_in_the_register_with_conditions_checked[0]` |
+| SRC 002 | Every reading traces to rules in the register with conditions checked (1) | As expected | Pass | `tests/test_sources.py::test_SRC_002_every_reading_traces_to_rules_in_the_register_with_conditions_checked[1]` |
+| SRC 002 | Every reading traces to rules in the register with conditions checked (2) | As expected | Pass | `tests/test_sources.py::test_SRC_002_every_reading_traces_to_rules_in_the_register_with_conditions_checked[2]` |
+| SRC 003 | Different charts retrieve different evidence | As expected | Pass | `tests/test_sources.py::test_SRC_003_different_charts_retrieve_different_evidence` |
+| SRC 004 | Life areas and ask jyotisha use the same library | As expected | Pass | `tests/test_sources.py::test_SRC_004_life_areas_and_ask_jyotisha_use_the_same_library` |
+| SRC 005 | No answer cites a text a verse or sanskrit it did not retrieve | As expected | Pass | `tests/test_sources.py::test_SRC_005_no_answer_cites_a_text_a_verse_or_sanskrit_it_did_not_retrieve` |
+| SRC 006 | An unmet rule is never presented as established | As expected | Pass | `tests/test_sources.py::test_SRC_006_an_unmet_rule_is_never_presented_as_established` |
+| SRC 007 | Sources endpoint reports what is loaded and makes no classical claim | As expected | Pass | `tests/test_sources.py::test_SRC_007_sources_endpoint_reports_what_is_loaded_and_makes_no_classical_claim` |
+| SRC 008 | Methodology page states what is used and what is only planned | As expected | Pass | `tests/test_sources.py::test_SRC_008_methodology_page_states_what_is_used_and_what_is_only_planned` |
+
+### Positions against NASA JPL Horizons
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| HZN 001 | Positions agree with nasa jpl horizons (when0) | As expected | Pass | `tests/test_sources.py::test_HZN_001_positions_agree_with_nasa_jpl_horizons[when0]` |
+| HZN 001 | Positions agree with nasa jpl horizons (when1) | As expected | Pass | `tests/test_sources.py::test_HZN_001_positions_agree_with_nasa_jpl_horizons[when1]` |
+| HZN 001 | Positions agree with nasa jpl horizons (when2) | As expected | Pass | `tests/test_sources.py::test_HZN_001_positions_agree_with_nasa_jpl_horizons[when2]` |
 
 ### Life areas. Three part reading and weighed label
 

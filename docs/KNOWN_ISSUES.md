@@ -55,6 +55,9 @@ Audit date 9 December 2026. Branch `audit-improvements`. These items are open af
 | K 18 | Low | Places | 1,494 of 34,006 listed cities have no state or province name in the bundled data, and towns under 15,000 people are not listed | Those cities show as City, Country. Small towns need manual coordinates | Bundle the GeoNames first level table directly, and consider the 5,000 population list |
 | K 19 | Medium | Interpretation | From version 0.9.0 the life area label is reached by weighing the main factors, not by counting. On three review charts 23 of 45 labels changed | A user who saw an earlier version will see different labels on some areas | See `LIFE_AREAS_INTERPRETATION_REVIEW.md`. Review by a practising astrologer is still outstanding |
 | K 20 | Low | PDF | The Comprehensive report is now 27 to 29 pages and the Essential 4 to 5 | Longer downloads | Review length once the wording has been read by users |
+| K 21 | High | Sources | 0 of 22 interpretive rules are verified against a classical text. No edition has been selected | The product cannot be described as based on the classical texts | A reviewer with the texts follows section 8 of `REFERENCE_USAGE_AUDIT.md`, one rule at a time |
+| K 22 | Medium | Validation | No whole chart comparison with Jagannatha Hora or Parashara's Light | Agreement with those programs is not established | Enter one chart by hand from each program into the existing harness |
+| K 23 | Low | Validation | A constant difference of about 0.05 arcsecond from JPL Horizons is unexplained | None in practice | Compare precession and nutation models when time allows |
 
 ## 2. Tests that could not be run
 

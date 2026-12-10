@@ -21,6 +21,7 @@ from .dasha import running, upcoming
 from .vargas import TIME_SENSITIVE, VARGAS
 from . import taxonomy as T
 from . import synthesis
+from . import sources
 from .zodiac import RASHIS
 
 INSUFFICIENT = "I do not have sufficient verified chart evidence or classical source support to make that conclusion."
@@ -391,7 +392,16 @@ def area_reading(bundle: dict, key: str, now: Optional[datetime] = None) -> dict
               life=R.YOGA_PLAIN.get(r["rule_id"], r["traditional_result"]))
 
     sup, opp = f.of("supporting"), f.of("opposing")
-    syn = synthesis.read(bundle, a, key, rules)                 # the label comes from weighing the main factors. The lists above stay as evidence
+    # A yoga enters the reading only when the condition by condition audit establishes it. One that is partly met or disputed
+    # is recorded as considered and is not relied on.
+    from . import guide
+    if "_yoga_status" not in bundle:
+        bundle["_yoga_status"] = {y.get("rule_id"): y["status"] for y in guide.yoga_audit(bundle)}
+    status = bundle["_yoga_status"]
+    relied = [x for x in rules if status.get(x["rule_id"], guide.ESTABLISHED) == guide.ESTABLISHED]
+    set_aside = [x for x in rules if x not in relied]
+    syn = synthesis.read(bundle, a, key, relied)                # the label comes from weighing the main factors. The lists above stay as evidence
+    syn["provenance"]["considered_not_relied_on"] = [f"{x['name']}. {status[x['rule_id']]}." for x in set_aside]
     cat = syn["category"]
 
     run = running(bundle["dasha"], now)
@@ -592,13 +602,20 @@ def area_main(bundle: dict, key: str, r: Optional[dict] = None, now: Optional[da
     reasoning = list(syn["reasoning"])
     if r["timing"]:
         reasoning.append({"heading": "Dasha timing", "points": r["timing"][:5]})
-    rules = [f"{x['name']}. Condition. {x['condition']} Status. {x['verification_status']}." for x in r["rules"]]
-    reasoning.append({"heading": "Traditional rules and sources", "points": synthesis.PRINCIPLES + rules + [syn["basis"],
-                      "These are commonly taught Parashari principles. No classical verse is quoted, because none has yet been verified for this application."]
-                      + ([f"The D{AREAS[key]['varga']} chart changes with a few minutes of birth time. If the birth time is approximate, give that part less weight."] if AREAS[key]["varga"] in TIME_SENSITIVE else [])})
+    prov = syn["provenance"]
+    # Only the principles and rules this reading applied. Each carries its own verification status. A citation is shown only if one has been verified.
+    principles = [sources.cite(pid) for pid in prov["principles"]] + [sources.cite(rid) for rid in prov["rules"]]
+    for p in principles:
+        if p["id"] in prov["conditions_met"]:
+            p["in_your_chart"] = prov["conditions_met"][p["id"]]
+    behind = {"principles": principles, "derivation": prov["derivation"], "not_applied": prov["not_applied"] + [f"{x} Considered, and not relied on." for x in prov.get("considered_not_relied_on", [])],
+              "sources": sorted({p["citation"] for p in principles if p["citation"]}),
+              "note": ("No classical source is cited for this reading. The principles above are commonly taught in Parashari Jyotisha, and none has yet been verified against a named edition, chapter and verse."
+                       if not any(p["citation"] for p in principles) else "Sources shown are those verified for the principles this reading used."),
+              "time_note": (f"The D{AREAS[key]['varga']} chart changes with a few minutes of birth time. If the birth time is approximate, give that part less weight." if AREAS[key]["varga"] in TIME_SENSITIVE else "")}
     return {"key": key, "id": AREAS[key]["id"], "label": AREAS[key]["label"], "rating": RATING[r["category"]], "category": r["category"],
             "represents": R.AREA_REPRESENTS[key], "suggests": syn["suggests"], "takeaway": take, "reasoning": [x for x in reasoning if x["points"]],
-            "note": GENERAL_NOTE, "active_now": bool(r["active_now"])}
+            "note": GENERAL_NOTE, "active_now": bool(r["active_now"]), "principles_behind": behind, "provenance": prov}
 
 
 def _cannot_conclude(key: str, r: dict) -> list[str]:
@@ -831,7 +848,7 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
     return {
         "topic": key, "area_id": AREAS[key]["id"], "title": label, "support_category": r["category"], "rating": RATING[r["category"]], "direct_answer": direct,
         "plain_answer": plain, "windows": windows, "tables": area_tables(bundle, key),
-        "sections": sections, "evidence": r["factors"], "rules": r["rules"], "limitations": limits, "main": main, "reasoning": main["reasoning"], "note": GENERAL_NOTE,
+        "sections": sections, "evidence": r["factors"], "rules": r["rules"], "limitations": limits, "main": main, "reasoning": main["reasoning"], "principles_behind": main["principles_behind"], "provenance": main["provenance"], "note": GENERAL_NOTE,
         "suggested_followups": follow + ["What argues against this?", "Explain the rule behind this"],
     }
 

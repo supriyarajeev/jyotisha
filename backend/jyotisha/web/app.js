@@ -1370,6 +1370,7 @@
       box.appendChild(reasoningNode(a.reasoning, tables));
       tables = [];
     }
+    if (a.principles_behind) box.appendChild(principlesNode(a.principles_behind));
     if (!placed) tables.forEach(function (t) { box.appendChild(dataTable(t)); });
     if (a.windows && a.windows.length) {
       box.appendChild(dataTable({ title: "Dasha periods tied to this area", columns: ["Period", "From", "To", "Age", "Strength", "Status"],
@@ -1389,6 +1390,23 @@
         return el("div", { class: "plain-block reasoning-part" }, el("h4", { text: x.heading }), x.points.length === 1 ? el("p", { text: x.points[0] }) : list(x.points));
       }),
       (tables || []).map(function (t) { return dataTable(t); })], "area-reasoning");
+  }
+
+  /* Only the principles this one reading applied, each with its verification status. A source is shown only when it has been verified. */
+  function principlesNode(pb) {
+    if (!pb || !pb.principles || !pb.principles.length) return null;
+    return disclose("Traditional principles behind this reading", false, [
+      el("ul", { class: "principle-list" }, pb.principles.map(function (p) {
+        return el("li", { "data-principle": p.id },
+          el("strong", { text: p.title + ". " }), el("span", { text: p.statement }),
+          p.in_your_chart ? el("div", { class: "small", text: "In your chart. " + p.in_your_chart }) : null,
+          el("div", { class: "small muted", text: "Applies when. " + p.conditions + " Limits. " + p.exceptions }),
+          el("div", { class: "small " + (p.citation ? "source-ok" : "muted"), "data-status": p.citation ? "verified" : "unverified", text: p.citation ? "Source. " + p.citation : p.status + "." }));
+      })),
+      el("p", { class: "small", text: pb.derivation }),
+      pb.not_applied && pb.not_applied.length ? el("p", { class: "small muted", text: "Not applied. " + pb.not_applied.join(" ") }) : null,
+      pb.time_note ? el("p", { class: "small muted", text: pb.time_note }) : null,
+      el("p", { class: "small muted", id: null, text: pb.note })], "area-principles");
   }
 
   function tabAreas() {
@@ -1411,7 +1429,8 @@
           el("h3", { text: "What this area represents" }), el("p", { id: "area-represents", text: m.represents || "" }),
           el("h3", { text: "What your chart suggests" }), el("div", { id: "area-suggests" }, (m.suggests || []).map(function (t) { return el("p", { text: t }); })),
           el("h3", { text: "What to take away" }), el("p", { class: "takeaway direct", id: "area-takeaway", text: m.takeaway || "" })),
-        reasoningNode(a.reasoning, []));
+        reasoningNode(a.reasoning, []),
+        principlesNode(a.principles_behind));
       node.appendChild(el("div", { class: "actions no-print" },
         el("button", { class: "btn quiet", type: "button", "data-action": "ask-area", text: "Ask Jyotisha about this area", onclick: function () { askAbout("Tell me about " + a.title, key); } }),
         el("button", { class: "btn quiet", type: "button", text: "Print", onclick: function () { window.print(); } })));
@@ -1800,6 +1819,26 @@
   }
   function sec(h, ps) { return el("div", { class: "card" }, el("h3", { text: h }), ps.map(function (t) { return typeof t === "string" ? el("p", { class: "small", text: t }) : t; })); }
 
+  /* Sources and methodology. Short, and honest about what is used and what is only planned. Filled from the engine's own register. */
+  function sourcesSection() {
+    var box = el("div", { id: "sources-method" }, el("p", { class: "muted small", text: "Loading the source register" }));
+    api("/v1/sources", undefined, true).then(function (s) {
+      function group(title, rows) { return el("div", { class: "source-group" }, el("h4", { text: title }), el("ul", { class: "convention-list" }, rows)); }
+      box.textContent = "";
+      box.appendChild(group("Calculation standards", s.calculation.map(function (c) { return convRow(c.name, c.role + ". " + c.how + "."); })
+        .concat([convRow("Versions in use", "Swiss Ephemeris " + s.runtime.swiss_ephemeris_library + ", time zone data " + s.runtime.tzdata)])));
+      box.appendChild(group("Validation", s.validation.map(function (c) { return convRow(c.name, (c.status === "used" ? "" : "Not yet done. ") + c.role + ". " + c.how + "."); })));
+      box.appendChild(group("Classical texts", s.classical.map(function (c) { return convRow(c.work, c.status_words + "."); })));
+      box.appendChild(el("p", { class: "small", id: "sources-claim", text: "My Janma Patrika does not yet claim to be based on these texts. " + s.rules_verified + " of its " + s.rules_total +
+        " interpretive rules have been verified against a named edition, chapter and verse. Until a rule is verified, readings describe it as a commonly taught Parashari principle and cite no source." }));
+      box.appendChild(group("Interpretation approach", [convRow("Method", s.language_model), convRow("School", s.school + "."),
+        convRow("Traceability", "Each life area reading lists the principles it applied under Traditional principles behind this reading.")]));
+      box.appendChild(group("Historical context", s.context.map(function (c) { return convRow(c.author, c.title + ". " + c.detail + "."); })));
+      box.appendChild(el("p", { class: "small muted", text: "Astronomical references check positions and times. Classical texts would support interpretations. Historical scholarship gives background. None of these shows that astrological prediction is valid." }));
+    }).catch(function () { box.textContent = ""; box.appendChild(el("p", { class: "small muted", text: "The source register could not be loaded just now." })); });
+    return sec("Sources and methodology", [box]);
+  }
+
   function viewMethod() {
     return el("div", { class: "narrow stack" },
       el("div", null, el("div", { class: "eyebrow", text: "Methodology" }), el("h2", { text: "How My Janma Patrika works" }),
@@ -1827,7 +1866,8 @@
       sec("How the readings are produced", ["Every reading is produced by fixed rules applied to the calculated chart. The same chart always gives the same reading. No language model writes or alters any of it.",
         "Each area of life is judged from its houses, their lords, the planets placed in and aspecting those houses, the natural significators, the related divisional chart and the Dasha periods of the planets involved. A yoga is named only when every condition in its definition is met, and the placements that meet it are shown.",
         "The rules are the commonly taught Parashari principles. They have not yet been checked verse by verse against the classical texts by a reviewer, and the readings have not been reviewed by a practicing astrologer. For that reason no verse is quoted and no classical authority is claimed.",
-        "Factors are counted for and against. They are not weighted, and cancellation rules such as Neecha Bhanga are not applied."]),
+        "The main factors of each area are weighed by how they interact. They are not counted, and cancellation rules such as Neecha Bhanga are not applied."]),
+      sourcesSection(),
       sec("What a reading is", ["Jyotisha is a traditional interpretive practice and is not scientifically established prediction. A reading describes tendencies and periods of emphasis. It never guarantees an event, and it is not medical, financial or legal advice.",
         "Questions about death, length of life, remedies, gemstones, lucky numbers and chart matching are declined."]),
       backButton());

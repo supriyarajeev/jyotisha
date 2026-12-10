@@ -38,14 +38,8 @@ NOUN = {"health": "health and vitality", "career": "career", "wealth": "finances
         "education": "learning", "home": "home and property", "parents": "parents and family", "courage": "initiative and siblings", "friends": "friendships and gains",
         "fortune": "fortune and guidance", "obstacles": "handling setbacks", "foreign": "travel and foreign links", "spirituality": "inner life"}
 RANK = {"firm": 3, "moderate": 2, "qualified": 1, "weak": 0}
-PRINCIPLES = [
-    "A house is judged first through its lord, by where the lord sits and by the lord's own condition.",
-    "The 1st, 4th, 7th and 10th houses (kendras) and the 5th and 9th (trikonas) are supportive positions. The 6th, 8th and 12th (dusthanas) are demanding ones.",
-    "A planet exalted, in Moolatrikona or in its own sign is strong. A debilitated planet, or one combust by nearness to the Sun, is weakened.",
-    "A natural benefic occupying or aspecting a house supports it. Saturn, Mars and other natural malefics add pressure, except in the 3rd, 6th, 10th and 11th houses, where they are read as productive.",
-    "A natural significator is read beside the house lord. It does not replace it.",
-    "The relevant divisional chart can confirm or temper the reading. It does not overturn the birth chart.",
-]
+from .sources import PRINCIPLES as _P
+PRINCIPLES = [p["statement"] for k, p in _P.items() if k != "P_WEIGHING"]       # printed once in the full report
 
 
 def _o(n: int) -> str:
@@ -208,6 +202,12 @@ def classify(lord: str, house: str, karaka: Optional[str], confirms: bool, tempe
 def read(bundle: dict, area: dict, key: str, rules: list[dict]) -> dict:
     c = bundle["analysis"]
     lords, parts, plus, minus, house_verdicts = [], [], [], [], []
+    used: list[str] = ["P_LORD_FIRST"]          # the principles this reading actually applied, in the order first used
+    facts: list[str] = []                       # the chart facts it rested on
+
+    def use(pid: str) -> None:
+        if pid not in used:
+            used.append(pid)
     houses_reason, planets_reason, influences_reason, varga_reason = [], [], [], []
     described: set[str] = set()
     own = {c["houses"][str(h)]["lord"] for h in area["houses"]} | set(area["karakas"])
@@ -216,11 +216,17 @@ def read(bundle: dict, area: dict, key: str, rules: list[dict]) -> dict:
         hs = c["houses"][str(h)]
         k = condition(c, hs["lord"], h)
         lords.append(k)
+        if k["place"] != "moderate":
+            use("P_HOUSE_CLASS")
+        if k["state"] != "average":
+            use("P_DIGNITY")
         described.add(hs["lord"])
         parts.append((_lord_text(k, h) + (f" In this area it is read for {FOCUS[key]}." if i == 0 else f" It is read here as a second voice on {NOUN[key]}.")) if i == 0 or hs["lord"] != c["houses"][str(area["houses"][0])]["lord"] else
                      f"{_n(hs['lord'], True)} also governs your {_o(h)} house of {HOUSE_PLAIN[h]}, so the same placement speaks for that house too.")
         hv, text, p_, m_ = _house_influence(c, h, own, NOUN[key])
         house_verdicts.append(hv)
+        if text:
+            use("P_INFLUENCE")
         parts += text
         plus += p_
         minus += m_
@@ -252,6 +258,8 @@ def read(bundle: dict, area: dict, key: str, rules: list[dict]) -> dict:
                 varga_reason.append(f"{VARGAS[n][0]} (D{n}): the {_o(h)} lord {k['planet']} is in {RASHIS[vs][0]}, {vd['status']}."
                                     + (" This confirms the birth chart." if vd["strength"] >= 2 else " This tempers the birth chart." if vd["strength"] == -3 else ""))
                 k["varga"] = "confirms" if vd["strength"] >= 2 else "tempers" if vd["strength"] == -3 else ""
+                if k["varga"]:
+                    use("P_VARGA")
 
     karakas = []
     for name in area["karakas"]:
@@ -259,6 +267,12 @@ def read(bundle: dict, area: dict, key: str, rules: list[dict]) -> dict:
             continue                                                  # already read as a house lord. It is not counted twice
         k = condition(c, name)
         karakas.append(k)
+        use("P_KARAKA")
+        if len(karakas) <= 2:
+            if k["place"] != "moderate":
+                use("P_HOUSE_CLASS")
+            if k["state"] != "average":
+                use("P_DIGNITY")
         told = len(karakas) <= 2
         if told:
             parts.append(_karaka_text(k, first=len(karakas) == 1, in_area=k["house"] in area["houses"], noun=NOUN[key]))
@@ -313,5 +327,12 @@ def read(bundle: dict, area: dict, key: str, rules: list[dict]) -> dict:
                  {"heading": "Supporting and qualifying influences", "points": influences_reason
                   + ([f"For this area: {some(plus, 6)}."] if plus else []) + ([f"Qualifying it: {some(minus, 6)}."] if minus else [])},
                  {"heading": "Divisional chart evidence", "points": varga_reason}]
-    return {"category": cat, "suggests": parts + [close], "plus": plus, "minus": minus, "basis": basis,
+    use("P_WEIGHING")
+    facts = houses_reason + planets_reason + [x for x in influences_reason if x.startswith("The ")] + varga_reason
+    provenance = {"chart_facts": facts, "principles": used, "rules": [r["rule_id"] for r in rules],
+                  "conditions_met": {r["rule_id"]: r["chart_facts"] for r in rules},
+                  "considered_against": list(dict.fromkeys(minus)), "considered_for": list(dict.fromkeys(plus)),
+                  "not_applied": ["Neecha Bhanga and other cancellation rules. Their conditions are not evaluated by this engine."],
+                  "derivation": basis, "verified_sources": []}
+    return {"provenance": provenance, "category": cat, "suggests": parts + [close], "plus": plus, "minus": minus, "basis": basis,
             "reasoning": [s for s in reasoning if s["points"]], "lord": lord_v, "house": hv, "karaka": kar_v, "version": VERSION}

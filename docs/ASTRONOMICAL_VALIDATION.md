@@ -141,3 +141,7 @@ No discrepancy remains unexplained. No application value was changed as a result
 ## Version 0.7.0 addendum
 
 A reported difference in Venus between an older PDF and the current output was examined. The current engine gives the same sidereal sign under all four of its settings, and the older figure equals the tropical position. Details are in `PDF_QA_REPORT.md` section 1. No astronomical code changed in 0.7.0. Dasha dates are stated in UTC with a year of 365.25 days, and every period begins at the instant the previous one ends, which `verify_export` now checks before any report is printed.
+
+## Addendum, version 0.9.2. NASA JPL Horizons
+
+Tropical apparent longitudes of the Sun, Moon and five planets were compared with NASA JPL Horizons (DE441) at three instants. Largest difference 0.088 arcsecond. The table, the settings and the limits are in section 7 of `REFERENCE_USAGE_AUDIT.md`. The values are held in `backend/tests/test_sources.py` and checked on every run.

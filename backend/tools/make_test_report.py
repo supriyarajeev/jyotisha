@@ -40,6 +40,8 @@ GROUP = OrderedDict([
     ("MODE", ("Simple and technical views of one answer", "tests/test_modes.py")),
     ("IDENT", ("Birth identity card alignment", "tests/test_regression_browser.py")),
     ("CONF", ("Confirmation step identity summary", "tests/test_regression_browser.py")),
+    ("SRC", ("Source grounding and rule register", "tests/test_sources.py")),
+    ("HZN", ("Positions against NASA JPL Horizons", "tests/test_sources.py")),
     ("LIFE", ("Life areas. Three part reading and weighed label", "tests/test_life_areas.py")),
     ("WRITE", ("Writing quality across answers", "tests/test_life_areas.py")),
     ("GEO", ("Place data, region names and time zones", "tests/test_places.py")),

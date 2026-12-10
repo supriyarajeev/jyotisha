@@ -571,3 +571,9 @@ input.is-valid { border-color: var(--jade); }
 #area-main p { margin: 0 0 .6rem; max-width: 68ch; }
 #area-main .takeaway { border-left: 3px solid var(--gold); padding: .1rem 0 .1rem .8rem; font-weight: 500; }
 .reasoning-part h4 { margin: .9rem 0 .3rem; font-size: .95rem; }
+
+/* Principles behind a reading, and the sources section of the Methodology page. Quiet by design. */
+.principle-list { margin: .2rem 0 .8rem; padding-left: 1.1rem; }
+.principle-list li { margin: 0 0 .7rem; }
+.source-ok { color: var(--jade); }
+.source-group h4 { margin: 1rem 0 .3rem; font-size: .95rem; }

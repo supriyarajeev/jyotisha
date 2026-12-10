@@ -17,7 +17,7 @@ NOW = datetime(2026, 12, 10, tzinfo=timezone.utc)
 BIRTHS = [(date(1990, 1, 15), time(6, 30), 12.9716, 77.5946, "Asia/Kolkata"), (date(1975, 6, 15), time(12, 0), 13.0827, 80.2707, "Asia/Kolkata"),
           (date(1985, 3, 2), time(9, 15), 40.7128, -74.0060, "America/New_York")]
 BUNDLES = [build_bundle(BirthInput(d, t, la, lo, "Test place", tz, None), now=NOW) for d, t, la, lo, tz in BIRTHS]
-ALLOWED = ["Houses and their lords", "Planetary placements and conditions", "Supporting and qualifying influences", "Divisional chart evidence", "Dasha timing", "Traditional rules and sources"]
+ALLOWED = ["Houses and their lords", "Planetary placements and conditions", "Supporting and qualifying influences", "Divisional chart evidence", "Dasha timing"]
 BANNED = ("Tradition expects", "tradition expects", "Tradition suggests", "tradition would read", "Tradition reads", "tradition reads", "Traditionally, this placement",
           "The chart would be read as", "Tradition would", "Overall, tradition")
 JARGON = re.compile(r"\b(bhava|dispositor|kendra|trikona|dusthana|upachaya|karaka|drishti|graha|Lagna)\b")

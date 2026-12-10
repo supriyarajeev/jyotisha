@@ -1,4 +1,8 @@
-# Source and rule register, version 0.8.0
+# Source and rule register
+
+From version 0.9.2 the register is kept as data in `backend/jyotisha/sources.py`, with 22 entries, and is served at `/v1/sources`. This page is the earlier written form and is kept for its notes. See `REFERENCE_USAGE_AUDIT.md`.
+
+## Written form, version 0.8.0
 
 ## Status of classical verification
 

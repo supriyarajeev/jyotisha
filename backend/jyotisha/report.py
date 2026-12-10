@@ -614,11 +614,15 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
                     pts = part["points"]
                 if pts:
                     why.append(f"<b>{part['heading']}.</b> " + " ".join(pts).replace("Of these, ", "Of the running period lords, "))
+            pb = m["principles_behind"]
+            why.append("<b>Traditional principles behind this reading.</b> " + "; ".join(p["title"] for p in pb["principles"]) + ". " + pb["derivation"]
+                       + (" Sources. " + "; ".join(pb["sources"]) + "." if pb["sources"] else ""))
             if why:
                 story.append(KeepTogether([Paragraph("The traditional reasoning", TIGHT), _bullets(why)]))
             story.append(Spacer(1, 6))
-        story.append(KeepTogether([Paragraph(_upper("Principles applied to every area"), LABEL), _bullets(list(PRINCIPLES) + [
-            "These are commonly taught Parashari principles. No classical verse is quoted, because none has yet been verified for this application."])]))
+        story.append(KeepTogether([Paragraph(_upper("The principles named above, in full"), LABEL), _bullets(list(PRINCIPLES) + [
+            "These are commonly taught Parashari principles. None has yet been verified against a named edition, chapter and verse of a classical text, so no source is cited. "
+            "Each area above names only the principles its own reading used."])]))
         timing = _timing_answer(bundle, now)
         story.append(Paragraph(_upper(timing["title"]), LABEL))
         story.append(Paragraph(timing["direct_answer"], BODY))

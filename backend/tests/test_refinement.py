@@ -138,7 +138,7 @@ def test_CHT_003_birth_time_sensitivity_comes_from_real_recalculation(chart):
 def test_AREA_001_sixteen_areas_with_the_ten_part_structure():
     areas = client.post("/v1/areas", json=BODY).json()["areas"]
     assert len(areas) == 16 and {"id", "key", "label", "definition", "rating", "houses", "lords", "supporting", "opposing", "active_now"} <= set(areas[0])
-    allowed = ["Houses and their lords", "Planetary placements and conditions", "Supporting and qualifying influences", "Divisional chart evidence", "Dasha timing", "Traditional rules and sources"]
+    allowed = ["Houses and their lords", "Planetary placements and conditions", "Supporting and qualifying influences", "Divisional chart evidence", "Dasha timing"]
     for a in areas[:-1]:
         r = client.post("/v1/area", json={**BODY, "area": a["key"]})
         assert r.status_code == 200, a["key"]
@@ -147,7 +147,9 @@ def test_AREA_001_sixteen_areas_with_the_ten_part_structure():
         m = j["main"]
         assert m["represents"] and len(m["suggests"]) >= 2 and m["takeaway"] and m["takeaway"] not in m["suggests"]
         heads = [x["heading"] for x in j["reasoning"]]
-        assert heads == [h for h in allowed if h in heads] and heads[0] == "Houses and their lords" and heads[-1] == "Traditional rules and sources"
+        assert heads == [h for h in allowed if h in heads] and heads[0] == "Houses and their lords"
+        pb = j["principles_behind"]
+        assert pb["principles"][0]["id"] == "P_LORD_FIRST" and pb["sources"] == [] and "P_WEIGHING" in [p["id"] for p in pb["principles"]]
         assert all(x["points"] for x in j["reasoning"]) and j["tables"] == []                    # nothing empty, and no fact printed a second time as a table
         assert j["rating"] == a["rating"] and j["limitations"] and "not certain outcomes" in j["note"]
         first = m["suggests"][0]
@@ -164,7 +166,7 @@ def test_AREA_002_career_reading_cites_this_chart():
     assert "Mercury, the planet governing your 10th house of career and public standing, is placed in the 1st house" in text
     assert "Saturn also influences the 10th house" in text and "delay and added responsibility" in text
     deep = " ".join(p for x in j["reasoning"] for p in x["points"])
-    assert "Kanya" in deep and "Dasamsa" in deep and "weighed" in deep
+    assert "Kanya" in deep and "Dasamsa" in deep and "weighed" in j["principles_behind"]["derivation"]
 
 
 def test_AREA_003_unknown_area_and_period_are_refused():
@@ -663,7 +665,8 @@ def test_REP_001_full_report_explains_a_fact_once_and_shows_no_empty_heading():
     assert text.count("A house is judged first through its lord") == 1                    # shared principles printed once, after the areas
     assert text.count("These readings reflect traditional Jyotisha interpretations") == 1
     assert "An illustration." not in body and "explained under" not in body and "Tradition expects" not in text and "tradition would read" not in text
-    assert not re.search(r"(Houses and their lords|Planetary placements and conditions|Supporting and qualifying influences|Divisional chart evidence|Dasha timing|Traditional rules and sources)\. *•", body)
+    assert not re.search(r"(Houses and their lords|Planetary placements and conditions|Supporting and qualifying influences|Divisional chart evidence|Dasha timing|Traditional principles behind this reading)\. *•", body)
+    assert body.count("Traditional principles behind this reading.") == 15
 
 
 # ---------- Essential report. Current planetary periods (version 0.8.2) ----------

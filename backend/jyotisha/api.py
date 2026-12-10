@@ -146,6 +146,13 @@ def health() -> dict:
     return {"status": "ok", "version": __version__}
 
 
+@app.get("/v1/sources")
+def sources_register() -> dict:
+    """What the engine actually uses. Libraries loaded by this running process, the rule register and the verification status of each rule."""
+    from . import sources
+    return sources.summary()
+
+
 @app.get("/v1/conventions")
 def conventions() -> dict:
     return {

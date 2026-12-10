@@ -25,7 +25,7 @@ def test_frontend_talks_to_no_third_party():
             assert host in ALLOWED_HOSTS, f"{f.name} references {host}"
         assert "sendBeacon" not in text and "XMLHttpRequest" not in text and "WebSocket" not in text
     js = (WEB / "app.js").read_text()
-    assert set(re.findall(r'(?:api|post)\("(/[^"?]*)', js)) <= {"/v1/chart", "/v1/ask", "/v1/learn", "/v1/area", "/v1/areas", "/v1/period",
+    assert set(re.findall(r'(?:api|post)\("(/[^"?]*)', js)) <= {"/v1/chart", "/v1/ask", "/v1/learn", "/v1/sources", "/v1/area", "/v1/areas", "/v1/period",
                                                               "/v1/locations/search", "/v1/conventions", "/v1/sample"}
     css = (WEB / "styles.css").read_text()
     assert set(re.findall(r"url\(([^)]*)\)", css)) <= {'"/static/fonts/source-serif-4-latin-wght-normal.woff2"', '"/static/fonts/source-serif-4-latin-ext-wght-normal.woff2"'}

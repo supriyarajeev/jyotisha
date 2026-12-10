@@ -258,10 +258,15 @@ def test_E2E_008_sixteen_life_areas_open_chart_specific_readings(live_server, br
         assert [p.strip() for p in page.locator("#area-suggests p").all_inner_texts()] == want["main"]["suggests"]
         deep = page.locator("#area-reasoning")
         assert deep.get_attribute("open") is None and deep.locator("summary").inner_text().strip() == "Explore the traditional reasoning"   # optional, closed by default
-        assert page.locator("#area-reading details").count() == 1 and page.locator("#area-reading table").count() == 0
+        assert page.locator("#area-reading details").count() == 2 and page.locator("#area-reading table").count() == 0
         deep.locator("summary").click()
         heads = [h.strip() for h in deep.locator("h4").all_inner_texts()]
-        assert heads == [x["heading"] for x in want["reasoning"]] and heads[0] == "Houses and their lords" and heads[-1] == "Traditional rules and sources"
+        assert heads == [x["heading"] for x in want["reasoning"]] and heads[0] == "Houses and their lords"
+        behind = page.locator("#area-principles")
+        assert behind.get_attribute("open") is None and behind.locator("summary").inner_text().strip() == "Traditional principles behind this reading"
+        behind.locator("summary").click()
+        assert [li.get_attribute("data-principle") for li in behind.locator("li").all()] == [p["id"] for p in want["principles_behind"]["principles"]]   # only what this reading applied
+        assert behind.locator('[data-status="verified"]').count() == 0 and "No classical source is cited" in behind.inner_text()
         for gone in ("In simple words", "A practical example", "What supports it", "What strains it", "What the chart cannot tell you"):
             assert gone.lower() not in page.locator("#area-reading").inner_text().lower(), gone
     assert page.locator("#areas-note").count() == 1 and "not certain outcomes" in page.locator("#areas-note").inner_text()   # one general note for the whole page
@@ -1582,4 +1587,29 @@ def test_CONF_002_a_birth_near_a_boundary_keeps_its_warning_and_the_chart_is_not
     assert page.locator("#confirm-identity .term-pop").is_visible()
     page.get_by_role("button", name="Something is incorrect. Edit my birth details").click()
     assert page.input_value("#bdate") == "1990-01-15" and page.input_value("#btime") == "06:30"
+    ctx.close()
+
+
+# ---------- Sources and methodology (version 0.9.2) ----------
+
+def test_SRC_008_methodology_page_states_what_is_used_and_what_is_only_planned(live_server, browser):
+    ctx, page = _page(browser, "w390")
+    page.goto(live_server)
+    home = page.locator("main").inner_text()
+    for work in ("Brihat Parashara", "Phaladeepika", "Saravali", "Pingree", "Horizons"):
+        assert work not in home                                                            # no bibliography on the homepage
+    page.get_by_role("button", name="Methodology").first.click()
+    box = page.locator("#sources-method")
+    box.locator(".source-group").first.wait_for()
+    text = box.inner_text()
+    assert [h.strip() for h in box.locator("h4").all_inner_texts()] == ["Calculation standards", "Validation", "Classical texts", "Interpretation approach", "Historical context"]
+    for work in ("Brihat Parashara Hora Shastra", "Brihat Jataka", "Phaladeepika", "Saravali", "Jataka Parijata", "Uttara Kalamrita"):
+        assert work in text
+    assert text.count("Planned for future research. No edition selected, nothing verified.") == 6
+    assert "does not yet claim to be based on these texts" in text and "0 of its 22 interpretive rules" in text
+    assert "Swiss Ephemeris 2.10.03" in text and "NASA JPL Horizons" in text and text.count("Not yet done.") == 2          # Jagannatha Hora and Parashara's Light
+    assert "None of these shows that astrological prediction is valid." in text
+    for claim in ("PhD", "endorsed", "scientifically validated", "100%", "100 percent accurate"):
+        assert claim not in page.locator("main").inner_text()
+    assert page.evaluate(NO_SIDEWAYS) and page.errors == []
     ctx.close()
