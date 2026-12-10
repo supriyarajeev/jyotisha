@@ -198,3 +198,17 @@ Render's free plan stops the service after about 15 minutes without traffic. The
 ## 7. Not deployed
 
 Nothing in this audit was deployed. The work is on the branch `audit-improvements` and `main` is untouched. Render builds from `main` only, so the live site still runs commit `1688c11` until the branch is reviewed and merged.
+
+## Version 0.7.0 addendum
+
+| Stage | Change | Tests after the stage |
+|---|---|---|
+| 1 | Export check before every PDF, clear file names, ZIP of all three, fingerprint on every report | EXP 001 to 003 |
+| 2 | Plain language layer. Glossary, planet cards, life area introductions, Dasha explainer | PLN 001 to 004 |
+| 3 | Yoga audit with conditions and four classes | YOG 001, YOG 002 |
+| 4 | Beginner questions and depth follow ups in Ask Jyotisha | ASK 004, ASK 005 |
+| 5 | Downloads tab, term help, three level readings, planet cards on phones | E2E 014 to 016, MOB 001 at 11 sizes |
+| 6 | Usage events | GA 001, GA 002 |
+| 7 | Background engine wake up | WAKE 001, WAKE 002 |
+
+No calculation convention changed. Every test that existed before 0.7.0 still passes. Counts are in `END_TO_END_TEST_REPORT.md`.

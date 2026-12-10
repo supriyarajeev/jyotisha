@@ -1182,6 +1182,81 @@ def _fallback(reason: str = "") -> dict:
             "suggested_followups": ["Give me my full reading", "Tell me about my career", "Show my Dasha periods", "What does the next five years look like?"]}
 
 
+def _simple_chart_answer(bundle: dict, now) -> dict:
+    """The whole chart in everyday words. Each line names the chart fact it comes from."""
+    from . import guide
+    g = {x["term"]: x for x in guide.glossary(bundle)}
+    c, run = bundle["analysis"], running(bundle["dasha"], now)
+    ll = c["planets"][c["lagna"]["lord"]]
+    audit = guide.yoga_audit(bundle)
+    present = [y["name"] for y in audit if y["status"] != "not established"]
+    blocks = [
+        {"heading": "Your rising sign", "points": [f"{g['Lagna']['plain']} {g['Lagna']['in_your_chart']}",
+                                                   f"{c['lagna']['sign']} is ruled by {c['lagna']['lord']}, so {c['lagna']['lord']} is the planet an astrologer looks at first. "
+                                                   f"It sits in your {_ordinal(ll['house'])} house, the house of {HOUSE_PLAIN[ll['house']]}."]},
+        {"heading": "Your Moon sign and birth star", "points": [f"{g['Rashi']['plain']} {g['Rashi']['in_your_chart']}", f"{g['Nakshatra']['plain']} {g['Nakshatra']['in_your_chart']}",
+                                                                f"{g['Pada']['plain']} {g['Pada']['in_your_chart']}"]},
+        {"heading": "Your planets", "points": [f"{n} is in {e['sign']}, in your {_ordinal(e['house'])} house of {HOUSE_PLAIN[e['house']]}." for n, e in c["planets"].items()]},
+        {"heading": "The period you are in", "points": [x["text"] for x in guide.dasha_simple(bundle)["cards"][2:3]] or ["No period is running for this date."]},
+        {"heading": "Named combinations", "points": [(f"The rules here find {len(present)} yogas whose conditions are all met. {', '.join(present)}." if present else "The rules here find none of their yogas fully formed.")
+                                                     + " Ask which yogas are actually present to see each condition."]},
+        {"heading": "What to keep in mind", "points": ["These lines describe where things are in your chart and what tradition reads from them. They describe tendencies, never fixed events.",
+                                                       "No single placement decides anything. An astrologer weighs the whole chart."]},
+    ]
+    return {"topic": "simple", "title": "Your birth chart in simple English", "support_category": None,
+            "direct_answer": f"You were born with {c['lagna']['sign']} rising and the Moon in {bundle['record']['birth_identity']['janma_rashi']}, in the star {bundle['record']['birth_identity']['janma_nakshatra']}."
+                             + (f" You are now in the {run['mahadasha']['lord']} major period." if run else ""),
+            "plain_answer": blocks, "sections": [], "evidence": [], "rules": [], "limitations": LIMITS,
+            "suggested_followups": ["What does my Nakshatra mean?", "What does my current Dasha mean in everyday terms?", "Which yogas are actually present?", "How does my chart relate to my career?"]}
+
+
+def _nakshatra_answer(bundle: dict) -> dict:
+    """What the birth Nakshatra is, with the facts of this chart. Trait lists for each Nakshatra are not included, because none has been reviewed."""
+    rec, c = bundle["record"], bundle["analysis"]
+    b, moon = rec["birth_identity"], rec["grahas"]["Moon"]
+    lord = b["nakshatra_lord"]
+    le = c["planets"][lord]
+    nav = RASHIS[bundle["vargas"]["9"]["placements"]["Moon"] - 1][0]
+    blocks = [
+        {"heading": "In simple words", "points": ["Your birth Nakshatra is the star group the Moon was passing through when you were born. There are 27, each a little over 13 degrees wide. "
+                                                  "It adds a finer layer to the Moon sign.", "A Pada is one of four quarters of a Nakshatra."]},
+        {"heading": "In your chart", "points": [f"Your Moon is at {moon['degrees_in_rashi_dms']} of {moon['rashi']}, which falls in {b['janma_nakshatra']}, Pada {b['nakshatra_pada']}.",
+                                                f"{b['janma_nakshatra']} is ruled by {lord}. {lord} stands for {R.STANDS_FOR[lord]}.",
+                                                f"In your chart {lord} sits in {le['sign']}, in your {_ordinal(le['house'])} house of {HOUSE_PLAIN[le['house']]}.",
+                                                f"Pada {b['nakshatra_pada']} places your Moon in {nav} in the Navamsa, the ninth divisional chart."]},
+        {"heading": "Why it matters", "points": [f"The Nakshatra lord sets the first planetary period of your life. Yours began in the {bundle['dasha']['starting_lord']} Mahadasha.",
+                                                 f"An astrologer reads the star's lord, {lord}, and its place in your chart alongside the Moon itself."]},
+        {"heading": "A practical example", "points": [f"Since {lord} sits in the house of {HOUSE_PLAIN[le['house']]}, an astrologer might explore how your emotional needs connect with {HOUSE_PLAIN[le['house']]}. "
+                                                      "This is an illustration of how the reasoning works. It does not say that anything happened or will happen."]},
+        {"heading": "What the chart cannot tell you", "points": ["Lists of personality traits for each Nakshatra vary between authors. None has been reviewed for this application, so none is given here."]},
+    ]
+    return {"topic": "nakshatra", "title": f"Your birth star, {b['janma_nakshatra']}", "support_category": None,
+            "direct_answer": f"Your Janma Nakshatra is {b['janma_nakshatra']}, Pada {b['nakshatra_pada']}, ruled by {lord}.",
+            "plain_answer": blocks, "sections": [], "evidence": [], "rules": [], "limitations": LIMITS,
+            "suggested_followups": [f"Why is {lord} important in my chart?", "What is my current Dasha?", "Explain my birth chart in simple English"]}
+
+
+def _yoga_blocks(bundle: dict) -> list[dict]:
+    from . import guide
+    label = {"fully established": "fully established", "modified": "present, with reducing factors", "disputed": "disputed"}
+    out = []
+    audit = guide.yoga_audit(bundle)
+    for y in audit:
+        if y["status"] == "not established":
+            continue
+        pts = [f"Rule. {y['rule']}"] + [f"{'Met' if k['met'] else 'Not met'}. {k['text']}." for k in y["conditions"]]
+        if y["modifiers"]:
+            pts.append("Reducing factors. " + ". ".join(y["modifiers"]) + ".")
+        if y["disputed"]:
+            pts.append("Why it is disputed. " + y["disputed"])
+        pts.append(f"Source. {y['source']}")
+        out.append({"heading": f"{y['name']}, {label[y['status']]}", "points": pts})
+    absent = [f"{y['name']}. {next(k['text'] for k in y['conditions'] if not k['met'])}." for y in audit if y["status"] == "not established"]
+    if absent:
+        out.append({"heading": "Checked and not established", "points": absent})
+    return out
+
+
 def _clarify(title: str, text: str, follow: list[str]) -> dict:
     """The question was understood but needs one more detail. Nothing is guessed."""
     return {"topic": "clarify", "title": title, "support_category": None, "direct_answer": text, "plain_answer": [], "sections": [],
@@ -1206,6 +1281,8 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
     elif re.search(r"lucky (number|colou?r|day|stone|gem)|gemstone|gem stone|remed|mantra|pooja|puja|numerolog|palm|tarot|compatib|match ?making|horoscope match|kundli match", q):
         ans = _fallback("This application has no verified rules for lucky numbers or colours, gemstones, remedies, mantras or chart matching.")
     else:
+        if re.search(r"technical|traditional interpretation|in detail|more detail|advanced", q):
+            depth = "expert"
         planet = next((p for p in GRAHAS if f" {p.lower()} " in q), None)
         # The area with the most matching keywords wins. Ties go to the earlier area.
         q_words = re.sub(r" (\d{1,2})(?:st|nd|rd|th)? house | house (\d{1,2}) ", " ", q)      # a numbered house is not the home
@@ -1224,7 +1301,11 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
         wants_time = re.search(r" when |timing| active |window", q)
         if wants_time and focus == "all":
             focus = "when"
-        if re.search(r"planetary positions?|planet positions?|positions? of (the |my )?planets|where are my planets", q):
+        if re.search(r"simple english|plain english|explain my (birth )?chart|for a beginner|i am new to", q) and not area and not planet:
+            ans = _simple_chart_answer(bundle, now)
+        elif re.search(r"nakshatra|birth star| pada ", q) and not planet and not area:
+            ans = _nakshatra_answer(bundle)
+        elif re.search(r"planetary positions?|planet positions?|positions? of (the |my )?planets|where are my planets", q):
             ans = _planets_answer(bundle)
             ans.update({"title": "Your planetary positions", "direct_answer": "Here is where each planet stood at your birth.", "plain_answer": []})
         elif re.search(r"which planets?|favou?rable planets?|planets? (are|is) (good|bad|strong|weak|favou?rable|helpful)|exalted|debilitated|strong planets?|weak planets?|benefic|malefic|all (my )?planets|my planets", q) and not planet:
@@ -1233,6 +1314,9 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
             ans = _overview_answer(bundle, now)
         elif re.search(r"yoga", q):
             ans = _yoga_answer(bundle)
+            ans["plain_answer"] = _yoga_blocks(bundle)
+            ans["direct_answer"] = ("Each yoga rule was checked condition by condition. " + str(sum(1 for b in ans["plain_answer"] if b["heading"] != "Checked and not established"))
+                                    + " have every condition met in your chart. Present means the rule is met. It does not promise the result.")
         elif re.search(r"future|next \w+ years|coming years|upcoming|outlook|forecast|years ahead|next year|transit|sade sati|20[2-9][0-9]", q) and not area:
             m = re.search(r"next (\d+|one|two|three|five|ten) years", q)
             n = {"one": 1, "two": 2, "three": 3, "five": 5, "ten": 10}.get(m.group(1), None) if m else None
@@ -1249,14 +1333,17 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
             ans = _navamsa_answer(bundle)
         elif re.search(r"dasha|dasa|mahadasha|antardasha|sudasha|period|bhukti|running", q):
             ans = _dasha_answer(bundle, now)
-        elif context_topic in AREAS and (focus != "all" or wants_time or depth == "teach" or re.search(r" why | more | explain | detail|what kind|what type|which field|suit| this | that | it |elaborate|go on|continue", q)):
+            if re.search(r"everyday|simple|plain|mean", q):
+                from . import guide
+                ans["plain_answer"] = [{"heading": x["heading"], "points": [x["text"]]} for x in guide.dasha_simple(bundle)["cards"]] + ans.get("plain_answer", [])
+        elif context_topic in AREAS and (focus != "all" or wants_time or depth == "teach" or re.search(r" why | more | explain | detail|technical|traditional|what kind|what type|which field|suit| this | that | it |elaborate|go on|continue", q)):
             ans = _area_answer(bundle, context_topic, "expert" if re.search(r" more | detail", q) else depth, focus, now, q)
-        elif context_topic and context_topic.startswith("planet:") and re.search(r" why | more | explain | when |important|matter|this planet| role | it ", q):
+        elif context_topic and context_topic.startswith("planet:") and re.search(r" why | more | explain | when |important|matter|this planet| role | it |technical|traditional", q):
             ans = _planet_answer(bundle, context_topic.split(":", 1)[1], depth, now)
         elif re.search(r"this planet|which planet is|planet important", q):
             ans = _clarify("Which planet do you mean?", "Name the planet, for example Saturn or Venus, and the answer will come from its place in your chart.",
                            ["Why is Saturn important in my chart?", "Tell me about Jupiter", "Which planets are strong for me?"])
-        elif re.search(r"this interpretation|this reading|classical rule|two factors", q):
+        elif re.search(r"this interpretation|this reading|classical rule|two factors|technical interpretation|traditional interpretation", q):
             ans = _clarify("Which reading do you mean?", "Ask about an area of life first, for example career or marriage. A follow up question then refers to that reading.",
                            ["Tell me about my career", "Tell me about marriage", "Give me my full reading"])
         else:

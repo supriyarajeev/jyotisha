@@ -137,3 +137,7 @@ No discrepancy remains unexplained. No application value was changed as a result
 3. Jagannatha Hora was not run. Status Blocked.
 4. Delta T for the fixture is taken from the Swiss Ephemeris in both columns. It is an observed quantity and has no independent formula at this precision.
 5. This validates astronomy and arithmetic. It says nothing about whether astrological interpretation is true.
+
+## Version 0.7.0 addendum
+
+A reported difference in Venus between an older PDF and the current output was examined. The current engine gives the same sidereal sign under all four of its settings, and the older figure equals the tropical position. Details are in `PDF_QA_REPORT.md` section 1. No astronomical code changed in 0.7.0. Dasha dates are stated in UTC with a year of 365.25 days, and every period begins at the instant the previous one ends, which `verify_export` now checks before any report is printed.

@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .birth import BirthInput, calculate_birth_identity
 from .chart import build_bundle
+from . import guide
 from .consult import AREAS, _area_answer, areas_summary, ask
 from .insight import period_profile, profiles, time_sensitivity
 from .learn import lessons
@@ -44,7 +45,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 # Rate limit per client address. Heavy endpoints compute a full chart on every call.
 RATE_LIMIT_PER_MIN = int(os.environ.get("JYOTISHA_RATE_LIMIT_PER_MIN", "40"))
 LIGHT_LIMIT_PER_MIN = RATE_LIMIT_PER_MIN * 6
-_HEAVY = ("/v1/chart", "/v1/ask", "/v1/learn", "/v1/birth-identity", "/v1/report.pdf")
+_HEAVY = ("/v1/chart", "/v1/ask", "/v1/learn", "/v1/birth-identity", "/v1/report.pdf", "/v1/reports.zip")
 _hits: dict = defaultdict(deque)
 
 # Optional visit counting with GoatCounter. Off unless JYOTISHA_GOATCOUNTER_CODE is set to the site code,
@@ -241,6 +242,11 @@ def chart(req: BirthIdentityRequest) -> dict:
     bundle["time_sensitivity"] = _guarded(lambda: time_sensitivity(
         BirthInput(req.birth_date, req.birth_time, req.latitude, req.longitude, req.place_name, req.timezone_id, req.fold),
         CalculationConfig(ayanamsha=req.config.ayanamsha, node_type=req.config.node_type)))
+    for name, prof in bundle["profiles"].items():
+        prof["simple"] = guide.planet_simple(bundle, name)
+    bundle["dasha_simple"] = guide.dasha_simple(bundle)
+    bundle["yogas"] = guide.yoga_audit(bundle)
+    bundle["glossary"] = guide.glossary(bundle)
     return bundle
 
 
@@ -263,6 +269,7 @@ def area(req: AreaRequest) -> dict:
     for b in when:
         b["heading"] = "Dasha timing"
     out["plain_answer"] = rest[:cut] + when + rest[cut:]
+    out["simple"] = guide.area_simple(_bundle(req), req.area, AREAS, out.get("rating") or "Unclear")
     return out
 
 
@@ -299,32 +306,83 @@ def learn(req: BirthIdentityRequest) -> dict:
     return {"lessons": lessons(_bundle(req))}
 
 
+REPORTS = {   # kind -> (file name, title). The three reports a visitor keeps, in the order the Downloads tab shows them.
+    "kundali": ("Janma-Kundali.pdf", "Traditional Janma Kundali"),
+    "essential": ("Janma-Patrika-Essential.pdf", "Essential Janma Patrika"),
+    "comprehensive": ("Janma-Patrika-Comprehensive.pdf", "Comprehensive Janma Patrika"),
+}
+
+
+def _build_report(bundle: dict, kind: str, paper: str, now: datetime) -> bytes:
+    from .report import build_kundali, build_pdf, verify_export
+
+    verify_export(bundle)                       # refuses to print a chart that disagrees with the calculation record
+    return build_kundali(bundle, now, paper) if kind == "kundali" else build_pdf(bundle, now, kind)
+
+
+def _pages(pdf: bytes) -> int:
+    return len(re.findall(rb"/Type\s*/Page[^s]", pdf))
+
+
+def _export_guard(fn):
+    from .report import ExportMismatch
+    try:
+        return fn()
+    except ExportMismatch as exc:
+        raise HTTPException(500, {"error": "export_mismatch", "message": "The report was not created because its chart data did not match the calculation. "
+                                                                        f"Please calculate the chart again. Detail. {exc}"})
+
+
 @app.post("/v1/report.pdf")
 def report_pdf(req: BirthIdentityRequest, kind: str = "kundali", varga: Optional[int] = None, paper: str = "letter") -> Response:
-    """A birth chart PDF. Built in memory and returned. Nothing is stored.
+    """A birth chart PDF. Built in memory from a fresh calculation and returned. Nothing is stored or reused.
 
-    kind      kundali, the one page landscape Janma Rashi Kundali (the default). comprehensive, every divisional chart
-              and the life area readings. essential, two pages with D1, D9, positions and the Dasha summary.
+    kind      kundali, the one page landscape Janma Kundali (the default). essential, two pages with D1, D9, positions
+              and the Dasha reference. comprehensive, every divisional chart, yoga analysis and the life area readings.
     paper     letter or a4, for the one page Kundali.
     varga     when given, returns that one divisional chart alone.
     """
-    from .report import KINDS, PAPERS, build_kundali, build_pdf
+    from .report import PAPERS, build_pdf, verify_export
     from .vargas import VARGAS
 
-    if kind != "kundali" and kind not in KINDS:
+    if kind not in REPORTS:
         raise HTTPException(422, {"error": "unknown_report", "message": "Choose the Kundali, the essential or the comprehensive report."})
     if varga is not None and varga not in VARGAS:
         raise HTTPException(422, {"error": "unknown_varga", "message": "That divisional chart is not available."})
     if paper not in PAPERS:
         raise HTTPException(422, {"error": "unknown_paper", "message": "Choose letter or a4."})
     now = datetime.now(timezone.utc)
+    bundle = _bundle(req)
     if varga is not None:
-        pdf, name = build_pdf(_bundle(req), now, "comprehensive", varga), f"my-janma-patrika-d{varga}.pdf"
-    elif kind == "kundali":
-        pdf, name = build_kundali(_bundle(req), now, paper), "my-janma-kundali.pdf"
+        def one():
+            verify_export(bundle)
+            return build_pdf(bundle, now, "comprehensive", varga)
+        pdf, name = _export_guard(one), f"Janma-Patrika-D{varga}.pdf"
     else:
-        pdf, name = build_pdf(_bundle(req), now, kind), "my-janma-patrika-full-report.pdf" if kind == "comprehensive" else "my-janma-patrika-essential.pdf"
-    return Response(content=pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+        pdf, name = _export_guard(lambda: _build_report(bundle, kind, paper, now)), REPORTS[kind][0]
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "X-Report-Pages": str(_pages(pdf)),
+                             "X-Report-Fingerprint": bundle["record"]["fingerprint"][:16]})
+
+
+@app.post("/v1/reports.zip")
+def reports_zip(req: BirthIdentityRequest, paper: str = "letter") -> Response:
+    """All three reports in one ZIP, built in memory from one calculation. Nothing is stored."""
+    import zipfile
+    from io import BytesIO
+    from .report import PAPERS
+
+    if paper not in PAPERS:
+        raise HTTPException(422, {"error": "unknown_paper", "message": "Choose letter or a4."})
+    now = datetime.now(timezone.utc)
+    bundle = _bundle(req)
+    buf = BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for kind, (name, _) in REPORTS.items():
+            z.writestr(name, _export_guard(lambda k=kind: _build_report(bundle, k, paper, now)))
+    return Response(content=buf.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="Janma-Patrika-Reports.zip"',
+                             "X-Report-Fingerprint": bundle["record"]["fingerprint"][:16]})
 
 
 def _houses_by_sign(bundle: dict) -> dict:

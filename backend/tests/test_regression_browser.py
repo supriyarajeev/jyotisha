@@ -2,6 +2,7 @@
 docs/END_TO_END_TEST_REPORT.md. Skipped when Playwright or a browser is not installed. The birth used is invented.
 """
 import json
+import re
 from io import BytesIO
 
 import pytest
@@ -12,9 +13,9 @@ from jyotisha.api import app
 client = TestClient(app)
 BODY = {"birth_date": "1990-01-15", "birth_time": "06:30:00", "latitude": 12.9716, "longitude": 77.5946, "place_name": "Bengaluru, India"}
 SIZES = {"w320": (320, 640), "w360": (360, 740), "w375": (375, 667), "w390": (390, 800), "w414": (414, 896), "w430": (430, 932),
-         "landscape": (844, 390), "tablet": (820, 1100), "desktop": (1366, 850)}
+         "landscape": (844, 390), "w768": (768, 1024), "tablet": (820, 1100), "w1024": (1024, 768), "desktop": (1366, 850)}
 TABS = [("dashboard", "Overview"), ("kundli", "Birth Chart"), ("planets", "Planets"), ("dasha", "Dasha"), ("areas", "Life Areas"),
-        ("ask", "Ask Jyotisha"), ("learn", "Learn"), ("settings", "Settings")]
+        ("ask", "Ask Jyotisha"), ("learn", "Learn"), ("downloads", "Downloads"), ("settings", "Settings")]
 STORE = "jyotisha.profile.v1"
 NO_SIDEWAYS = "document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"
 
@@ -52,6 +53,16 @@ def _open(page, base, **kw):
 def _tab(page, key):
     page.locator(f'#main-nav [data-tab="{key}"]').click()
     page.wait_for_timeout(250)
+
+
+def _with_counter(page, base):
+    """Serve the page as it is served when visit counting is on, with a recorder in place of GoatCounter."""
+    page.add_init_script("window.__gc = []; window.goatcounter = { count: function (o) { window.__gc.push(o); } };")
+
+    def handle(route):
+        resp = route.fetch()
+        route.fulfill(response=resp, body=resp.text().replace("<head>", '<head>\n<meta name="visit-counter" content="goatcounter">', 1))
+    page.route(base + "/", handle)
 
 
 def _until(page, fn, tries=60):
@@ -231,7 +242,11 @@ def test_E2E_008_sixteen_life_areas_open_chart_specific_readings(live_server, br
         page.locator(f'#area-grid [data-area="{key}"]').click()
         want = client.post("/v1/area", json={**BODY, "area": key}).json()
         _until(page, lambda: want["direct_answer"] in page.locator("#area-reading").inner_text())
+        page.locator("#area-deep > summary").click()                                       # the traditional detail opens on request
         reading = page.locator("#area-reading").inner_text()
+        simple = page.locator("#area-simple").inner_text()
+        assert "IN SIMPLE WORDS" in simple.upper() and "A PRACTICAL EXAMPLE" in simple.upper() and "does not say that anything happened or will happen" in simple
+        assert want["simple"]["what"] in simple and page.locator("#area-chart").get_attribute("open") is not None
         assert want["direct_answer"] in reading, key
         for block in want["plain_answer"]:
             assert block["heading"].lower() in reading.lower(), (key, block["heading"])
@@ -320,7 +335,7 @@ def test_E2E_013_kundali_pdf_downloads_and_agrees_with_the_screen(live_server, b
         page.locator('#downloads-card [data-action="download-kundli"]').click()
     path = tmp_path / d.value.suggested_filename
     d.value.save_as(path)
-    assert d.value.suggested_filename == "my-janma-kundali.pdf"
+    assert d.value.suggested_filename == "Janma-Kundali.pdf"
     page.get_by_text("Saved to your Downloads folder").wait_for()                          # a visible confirmation
     reader, pages = _pdf_pages(path)
     assert len(pages) == 1 and round(float(reader.pages[0].mediabox.width)) == 842 and reader.pages[0].mediabox.width > reader.pages[0].mediabox.height
@@ -331,27 +346,176 @@ def test_E2E_013_kundali_pdf_downloads_and_agrees_with_the_screen(live_server, b
     ctx.close()
 
 
-def test_E2E_014_full_report_and_single_chart_downloads(live_server, browser, tmp_path):
+def test_E2E_014_downloads_tab_gives_all_three_reports_and_a_zip(live_server, browser, chart, tmp_path):
+    import zipfile
     ctx, page = _page(browser)
     _open(page, live_server)
-    _tab(page, "kundli")
+    page.locator('#explore-card, #app').first.wait_for()
+    page.locator('[data-action="open-downloads"]').first.click()                           # reachable from the Overview
+    assert page.get_by_role("heading", name="Your birth chart reports").is_visible()
+    intro = page.locator("#downloads-for").inner_text()
+    fp = re.search(r"fingerprint ([0-9a-f]{16})", intro).group(1)                          # the fingerprint of the chart on screen
+    assert "January 15, 1990" in intro and "Bengaluru" in intro
+    assert page.locator(".dl-card").count() == 3
+    want = {"kundali": ("Janma-Kundali.pdf", 1), "essential": ("Janma-Patrika-Essential.pdf", 2), "comprehensive": ("Janma-Patrika-Comprehensive.pdf", None)}
+    texts = {}
+    for kind, (name, n) in want.items():
+        card = page.locator(f'.dl-card[data-report="{kind}"]')
+        assert "Not generated yet" in card.locator(".dl-status").inner_text() and name in card.inner_text() and "PDF" in card.inner_text()
+        with page.expect_download() as d:
+            card.locator(f'[data-action="download-{kind}"]').click()
+        path = tmp_path / d.value.suggested_filename
+        d.value.save_as(path)
+        assert d.value.suggested_filename == name
+        _until(page, lambda: "Last generated today at" in card.locator(".dl-status").inner_text())
+        _, pages = _pdf_pages(path)
+        assert (len(pages) == n if n else len(pages) >= 14) and f"{len(pages)} page" in card.locator(".dl-status").inner_text()
+        assert fp in card.locator(".dl-status").inner_text()
+        texts[kind] = " ".join(pages)
+        assert card.locator(f'[data-action="view-{kind}"]').count() == 1
+    # The same canonical values in all three files and on the screen.
+    b = chart["record"]["birth_identity"]
+    for kind, text in texts.items():
+        assert fp in text, kind
+        assert b["janma_nakshatra"] in text and b["lagna"] in text and "26°08" in text, kind
+        for name, g in chart["record"]["grahas"].items():
+            assert g["degrees_in_rashi_dms"].split("'")[0] in text, (kind, name)
+    assert "Yoga analysis" in texts["comprehensive"] and "Words used in this report" in texts["comprehensive"] and "IN SIMPLE WORDS" in texts["essential"]
     with page.expect_download() as d:
-        page.locator('[data-action="download-full"]').click()
-    full = tmp_path / "full.pdf"
-    d.value.save_as(full)
-    _, pages = _pdf_pages(full)
-    assert d.value.suggested_filename == "my-janma-patrika-full-report.pdf" and len(pages) >= 12 and "D60 Shashtiamsa" in " ".join(pages).replace("  ", " ")
+        page.locator('[data-action="download-zip"]').click()
+    z = tmp_path / d.value.suggested_filename
+    d.value.save_as(z)
+    assert d.value.suggested_filename == "Janma-Patrika-Reports.zip"
+    assert sorted(zipfile.ZipFile(z).namelist()) == ["Janma-Kundali.pdf", "Janma-Patrika-Comprehensive.pdf", "Janma-Patrika-Essential.pdf"]
+    _until(page, lambda: "Saved to your Downloads folder" in page.locator("#zip-status").inner_text())
+    _tab(page, "kundli")
     page.locator('button[data-varga="10"]').click()
     with page.expect_download() as d:
         page.locator('[data-action="download-chart"]').click()
-    one = tmp_path / "one.pdf"
-    d.value.save_as(one)
-    _, pages = _pdf_pages(one)
-    assert d.value.suggested_filename == "my-janma-patrika-d10.pdf" and len(pages) == 1 and "Dasamsa chart" in pages[0]
+    assert d.value.suggested_filename == "Janma-Patrika-D10.pdf" and page.locator('[data-action="print"]').count() == 1
+    assert page.errors == []
+    ctx.close()
+
+
+def test_E2E_015_a_failed_report_shows_an_error_and_never_a_saved_state(live_server, browser):
+    ctx, page = _page(browser)
+    _open(page, live_server)
+    _tab(page, "downloads")
+    page.route("**/v1/report.pdf**", lambda route: route.fulfill(status=500, content_type="application/json", body='{"detail": {"error": "export_mismatch", "message": "The report was not created."}}'))
+    card = page.locator('.dl-card[data-report="essential"]')
+    card.locator('[data-action="download-essential"]').click()
+    card.locator('.notice.error').wait_for()
+    assert "Nothing was saved" in card.locator(".notice.error").inner_text() and "Not generated yet" in card.locator(".dl-status").inner_text()
+    assert card.locator('[data-action="download-essential"]').inner_text() == "Try again" and card.locator('[data-action="download-essential"]').is_enabled()
+    page.unroute("**/v1/report.pdf**")
+    with page.expect_download():
+        card.locator('[data-action="download-essential"]').click()                         # the retry works
+    _until(page, lambda: "Last generated" in card.locator(".dl-status").inner_text())
+    ctx.close()
+
+
+def test_E2E_016_glossary_term_help_and_three_levels_of_explanation(live_server, browser, chart):
+    ctx, page = _page(browser, "w390")
+    _open(page, live_server)
+    help_btn = page.locator('#identity-card .term-help[data-term="Nakshatra"]')
+    help_btn.click()                                                                       # explained in place, without leaving the page
+    pop = page.locator("#identity-card .term-pop").inner_text()
+    assert "star groups" in pop and chart["record"]["birth_identity"]["janma_nakshatra"] in pop
+    help_btn.click()
+    assert page.locator("#identity-card .term-pop").count() == 0
+    _tab(page, "learn")
+    assert page.locator("#glossary details.gloss").count() == 22
+    terms = page.locator("#glossary details.gloss").evaluate_all("els => els.map(e => e.dataset.term)")
+    for t in ("Rashi", "Lagna", "Nakshatra", "Pada", "Graha", "Bhava", "House lord", "Dispositor", "Drishti", "Conjunction", "Exaltation", "Debilitation", "Retrograde",
+              "Combustion", "Yoga", "Mahadasha", "Antardasha", "Pratyantardasha", "Varga", "Navamsa", "Ayanamsha", "Rahu and Ketu"):
+        assert t in terms, t
+    page.locator('#glossary details[data-term="Dispositor"] > summary').click()
+    body = page.locator('#glossary details[data-term="Dispositor"]').inner_text()
+    assert "In your chart." in body and "Traditional meaning." in body and "Simha" in body
+    _tab(page, "dasha")
+    simple = page.locator("#dasha-simple").inner_text()
+    assert "WHAT A DASHA IS" in simple.upper() and "HOW THE THREE LEVELS WORK TOGETHER" in simple.upper() and "Rahu" in simple and "good or bad" in simple
+    _tab(page, "planets")
+    assert page.locator("#planet-cards .planet-card").count() == 10 and not page.locator(".planets-table-card").first.is_visible()      # cards on a phone, never a squeezed table
+    page.locator('#planet-cards .planet-card[data-planet="Saturn"] > summary').click()
+    card = page.locator('#planet-cards .planet-card[data-planet="Saturn"]').inner_text()
+    assert "IN SIMPLE WORDS" in card.upper() and "IN YOUR CHART" in card.upper() and "A PRACTICAL EXAMPLE" in card.upper() and "Dhanu" in card
+    _tab(page, "areas")
+    assert page.locator("#yoga-card details.yoga").count() == sum(1 for y in chart["yogas"] if y["status"] != "not established")
+    page.locator("#yoga-card details.yoga > summary").first.click()
+    assert "Met." in page.locator("#yoga-card details.yoga").first.inner_text() and "Source." in page.locator("#yoga-card details.yoga").first.inner_text()
+    assert page.evaluate(NO_SIDEWAYS) and page.errors == []
+    ctx.close()
+
+
+def test_GA_001_usage_events_fire_once_per_success_with_fixed_names_only(live_server, browser):
+    """A stand in for GoatCounter records every call. The real dashboard is checked by hand after deployment."""
+    ctx, page = _page(browser)
+    _with_counter(page, live_server)
+    events = lambda: [e["path"] for e in page.evaluate("window.__gc") if e.get("event")]
+    page.goto(live_server)
+    page.locator("#sample-chart .kundli").wait_for()
+    assert events() == []                                                                  # opening the page and seeing the sample count nothing
+    _fill(page, hhmm=None)
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.locator('.notice.error[role="alert"]').wait_for()
+    assert events() == []                                                                  # an invalid form counts nothing
+    page.fill("#btime", "06:30")
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    assert events() == ["birth-chart-generated"]
+    page.get_by_role("button", name="Something is incorrect. Edit my birth details").click()
+    page.fill("#btime", "07:15")
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    assert events() == ["birth-chart-generated"] * 2                                       # an edited chart counts again
+    page.get_by_role("button", name="These are correct. Open my chart").click()
+    page.locator("#area-grid").wait_for()
+    for key in ("kundli", "planets", "dasha", "settings", "downloads"):
+        _tab(page, key)
+    assert events() == ["birth-chart-generated"] * 2                                       # moving between tabs counts nothing
+    for kind in ("kundali", "essential", "comprehensive", "kundali"):
+        with page.expect_download():
+            page.locator(f'[data-action="download-{kind}"]').click()
+        _until(page, lambda: page.locator(f'[data-action="download-{kind}"]').is_enabled())
+    assert events()[2:] == ["pdf-download-kundali", "pdf-download-essential", "pdf-download-comprehensive", "pdf-download-kundali"]
+    page.route("**/v1/report.pdf**", lambda route: route.fulfill(status=500, content_type="application/json", body='{"detail": {"message": "x"}}'))
+    page.locator('[data-action="download-essential"]').click()
+    page.locator('.dl-card[data-report="essential"] .notice.error').wait_for()
+    assert len(events()) == 6                                                              # a failed report counts nothing
+    page.unroute("**/v1/report.pdf**")
+    page.reload()
+    page.wait_for_timeout(1500)
+    sent = page.evaluate("window.__gc")
+    assert [e["path"] for e in sent if e.get("event")] == []                               # a reload of a saved chart is not a new chart
+    ctx.close()
+
+
+def test_GA_002_events_carry_no_birth_detail_and_the_page_works_without_the_counter(live_server, browser):
+    ctx, page = _page(browser)
+    _with_counter(page, live_server)
+    _open(page, live_server)
+    _tab(page, "downloads")
+    with page.expect_download():
+        page.locator('[data-action="download-kundali"]').click()
+    sent = json.dumps(page.evaluate("window.__gc"))
+    for secret in ("1990", "06:30", "6.30", "Bengaluru", "12.97", "77.59", "Dhanu", "Simha", "Purva", "Phalguni"):
+        assert secret not in sent, secret
+    allowed = {"birth-chart-generated", "pdf-download-kundali", "pdf-download-essential", "pdf-download-comprehensive", "pdf-download-all-zip",
+               "pdf-download-single-chart", "question-asked"}
+    for e in page.evaluate("window.__gc"):
+        assert set(e) <= {"path", "title", "referrer", "event", "no_session"}
+        if e.get("event"):
+            assert e["path"] in allowed and e["no_session"] is True and e["title"] == e["path"]
+        else:
+            assert e["path"].startswith("/")
+    ctx.close()
+    ctx, page = _page(browser)                                                             # no counter present at all
+    _open(page, live_server)
+    _tab(page, "downloads")
     with page.expect_download() as d:
-        page.locator('[data-action="download-essential"]').click()
-    assert d.value.suggested_filename == "my-janma-patrika-essential.pdf"
-    assert page.locator('[data-action="print"]').count() == 1
+        page.locator('[data-action="download-kundali"]').click()
+    assert d.value.suggested_filename == "Janma-Kundali.pdf" and page.errors == []
     ctx.close()
 
 
@@ -395,11 +559,20 @@ def test_MOB_001_whole_journey_at_each_viewport(live_server, browser, size, tmp_
     _tab(page, "ask"); page.fill("#chat-input", "Tell me about my 10th house"); page.get_by_role("button", name="Ask", exact=True).click()
     page.locator(".msg.bot .direct").first.wait_for(); check("ask")
     _tab(page, "learn"); check("learn")
+    _tab(page, "downloads"); check("downloads")
+    assert page.locator(".dl-card").count() == 3
+    with page.expect_download() as d:
+        page.locator('[data-action="download-essential"]').click()
+    assert d.value.suggested_filename == "Janma-Patrika-Essential.pdf"
+    if SIZES[size][0] <= 430:
+        _tab(page, "areas")
+        cols = page.locator("#area-grid").evaluate("e => getComputedStyle(e).gridTemplateColumns.split(' ').length")
+        assert cols == 1, f"{size} life area cards are not in one column"
     _tab(page, "settings"); check("settings")
     small = page.evaluate("""() => [...document.querySelectorAll('button:not(.body-chip), select, input:not([type=checkbox]), summary')].filter(e => {
         const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 43.5; }).map(e => (e.className || e.tagName) + ' ' + e.textContent.trim().slice(0, 20))""")
     assert small == [], f"{size} {small}"
-    assert page.errors == [] and len(seen) == 10
+    assert page.errors == [] and len(seen) == 11
     ctx.close()
 
 
@@ -417,4 +590,54 @@ def test_A11Y_001_keyboard_reaches_the_chart_and_text_has_contrast(live_server, 
           while (bg && (col = getComputedStyle(bg).backgroundColor) === 'rgba(0, 0, 0, 0)') bg = bg.parentElement; const a = lum(getComputedStyle(e).color), b = lum(col || 'rgb(246,247,245)');
           return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }); return Math.min(...pairs); }""")
     assert ratio >= 4.5, ratio
+    ctx.close()
+
+
+def test_WAKE_001_engine_is_woken_in_the_background_with_bounded_retries(live_server, browser):
+    ctx, page = _page(browser, "w390")
+    calls = []
+    state = {"fail": True}
+
+    def health(route):
+        calls.append(1)
+        if state["fail"]:
+            route.fulfill(status=503, content_type="application/json", body="{}")
+        else:
+            route.continue_()
+    page.route("**/v1/health", health)
+    page.goto(live_server)
+    assert page.get_by_role("heading", name="Your Vedic birth chart, understood in depth.").is_visible()      # the page never waits for the engine
+    page.locator("#sample-chart .kundli").wait_for()
+    assert page.locator(".engine-note").count() == 0 or not page.locator(".engine-note").is_visible()         # nothing shown on the landing page
+    page.get_by_role("button", name="Create my birth chart").first.click()
+    page.wait_for_timeout(3200)
+    note = page.locator(".engine-note")
+    assert note.is_visible() and "Preparing your birth chart engine" in note.inner_text()
+    assert 1 <= len(calls) <= 3                                                                               # one request at a time, spaced out
+    state["fail"] = False
+    _until(page, lambda: not note.is_visible(), tries=120)                                                     # it recovers without a reload
+    n = len(calls)
+    page.wait_for_timeout(2500)
+    assert len(calls) == n                                                                                    # and stops asking once ready
+    page.fill("#bdate", "1990-01-15"); page.fill("#bplace", "Bengal"); page.locator(".suggestions button", has_text="Bengaluru").first.click(); page.fill("#btime", "06:30")
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    assert page.evaluate("typeof window.goatcounter") == "undefined" and page.errors == [] or all("503" in e for e in page.errors)
+    ctx.close()
+
+
+def test_WAKE_002_one_calculation_per_submit_and_none_while_moving_between_tabs(live_server, browser):
+    ctx, page = _page(browser)
+    seen = []
+    page.on("request", lambda r: seen.append(r.url.split("/v1/")[1].split("?")[0]) if "/v1/" in r.url and r.method == "POST" else None)
+    page.goto(live_server)
+    _fill(page)
+    page.get_by_role("button", name="Calculate my chart").dblclick()                                           # a double press still sends one request
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    assert seen.count("chart") == 1
+    page.get_by_role("button", name="These are correct. Open my chart").click()
+    page.locator("#area-grid").wait_for()
+    for key in ("kundli", "planets", "dasha", "downloads", "settings", "dashboard", "kundli", "planets"):
+        _tab(page, key)
+    assert seen.count("chart") == 1 and "report.pdf" not in seen                                               # ordinary navigation recalculates nothing
     ctx.close()

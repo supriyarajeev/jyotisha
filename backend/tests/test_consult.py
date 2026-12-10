@@ -405,5 +405,5 @@ def test_pdf_report_is_built_from_the_chart():
         assert needed in text, needed
     api_pdf = client.post("/v1/report.pdf", json=BODY)
     assert api_pdf.status_code == 200 and api_pdf.headers["content-type"] == "application/pdf"
-    assert 'filename="my-janma-kundali.pdf"' in api_pdf.headers["content-disposition"] and api_pdf.content[:5] == b"%PDF-"
+    assert 'filename="Janma-Kundali.pdf"' in api_pdf.headers["content-disposition"] and api_pdf.content[:5] == b"%PDF-"
     assert client.post("/v1/report.pdf", json={"birth_date": "1990-01-15"}).status_code == 422

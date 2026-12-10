@@ -3,7 +3,7 @@
  "info": {
   "title": "My Janma Patrika Calculation API",
   "description": "Deterministic Parashari Jyotisha calculations and rule based readings.",
-  "version": "0.6.0"
+  "version": "0.7.0"
  },
  "paths": {
   "/v1/health": {
@@ -411,7 +411,7 @@
   "/v1/report.pdf": {
    "post": {
     "summary": "Report Pdf",
-    "description": "A birth chart PDF. Built in memory and returned. Nothing is stored.\n\nkind      kundali, the one page landscape Janma Rashi Kundali (the default). comprehensive, every divisional chart\n          and the life area readings. essential, two pages with D1, D9, positions and the Dasha summary.\npaper     letter or a4, for the one page Kundali.\nvarga     when given, returns that one divisional chart alone.",
+    "description": "A birth chart PDF. Built in memory from a fresh calculation and returned. Nothing is stored or reused.\n\nkind      kundali, the one page landscape Janma Kundali (the default). essential, two pages with D1, D9, positions\n          and the Dasha reference. comprehensive, every divisional chart, yoga analysis and the life area readings.\npaper     letter or a4, for the one page Kundali.\nvarga     when given, returns that one divisional chart alone.",
     "operationId": "report_pdf_v1_report_pdf_post",
     "parameters": [
      {
@@ -440,6 +440,55 @@
        "title": "Varga"
       }
      },
+     {
+      "name": "paper",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "letter",
+       "title": "Paper"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BirthIdentityRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/reports.zip": {
+   "post": {
+    "summary": "Reports Zip",
+    "description": "All three reports in one ZIP, built in memory from one calculation. Nothing is stored.",
+    "operationId": "reports_zip_v1_reports_zip_post",
+    "parameters": [
      {
       "name": "paper",
       "in": "query",

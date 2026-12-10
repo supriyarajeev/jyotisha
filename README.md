@@ -1,6 +1,6 @@
 # My Janma Patrika
 
-Calculation first Parashari Jyotisha platform. Your Vedic birth chart, understood in depth. Version 0.6.0. Birth chart calculation, 13 divisional charts, Vimshottari Dasha to three levels, chart facts and yogas, transits, a rule based question and answer screen, and lessons, all in a web interface.
+Calculation first Parashari Jyotisha platform. Your Vedic birth chart, understood in depth. Version 0.7.0. Birth chart calculation, 13 divisional charts, Vimshottari Dasha to three levels, chart facts and yogas, transits, a rule based question and answer screen, and lessons, all in a web interface.
 
 Readings come from a deterministic rule engine. No AI model is used and no data leaves the machine. No rule has a verified classical citation yet and no astrologer has reviewed the readings.
 
@@ -114,3 +114,7 @@ Real birth details do not belong in this repository. The golden chart file shoul
 2. Verify sources for the 15 rules and add citations only where verified.
 3. Enter 50 golden charts by hand from reference software.
 4. Sign in, invite only access and a database, then hosting.
+
+## Usage analytics
+
+Optional and off by default. Event names, counting rules and privacy limits are in `docs/ANALYTICS.md`. Keep those names stable so past counts remain comparable.

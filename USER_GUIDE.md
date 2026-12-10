@@ -56,6 +56,16 @@ Answers describe what the tradition expects. Timing windows are periods when a s
 | The page says too many requests | Wait one minute |
 | The first page load is slow | On a free hosting plan the service sleeps when idle and takes a while to wake |
 
+## What changed in version 0.7.0
+
+| Area | Change |
+|---|---|
+| Downloads tab | All three reports in one place, with a ZIP of all three. Files are named `Janma-Kundali.pdf`, `Janma-Patrika-Essential.pdf` and `Janma-Patrika-Comprehensive.pdf` |
+| Plain language | Every planet, life area and Dasha level opens with a simple explanation and a labelled practical example. Traditional detail is one tap away |
+| Glossary | 22 terms on the Learn tab, each tied to your own chart. A "?" beside a term explains it in place |
+| Yogas | Each rule shown with its conditions marked met or not met |
+| Ask Jyotisha | Beginner questions, and "Explain this simply" or "Give me the technical interpretation" under each answer |
+
 ## What changed in version 0.6.0
 
 | Area | Change |

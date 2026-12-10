@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 03.14 UTC from a real run of the complete suite on the branch `refinement`. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 04.04 UTC from a real run of the complete suite on the branch `main`, version 0.7.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 872 |
-| Passed | 871 |
+| Automated tests collected | 897 |
+| Passed | 896 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
-| Blocked, could not be run at all | 6 |
-| Run time | 97 seconds |
+| Blocked, could not be run at all | 8 |
+| Run time | 155 seconds |
 
 ## 2. Result by suite
 
@@ -25,14 +25,14 @@ Generated 10 December 2026, 03.14 UTC from a real run of the complete suite on t
 | `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
 | `test_privacy.py` | 8 | 8 | 0 | 0 |
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
-| `test_refinement.py` | 62 | 62 | 0 | 0 |
+| `test_refinement.py` | 79 | 79 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 24 | 24 | 0 | 0 |
+| `test_regression_browser.py` | 32 | 32 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 872 | 871 | 0 | 1 |
+| Total | 897 | 896 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -97,6 +97,14 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | ASK 001 | Consultation answers the named question types (Will I buy a house?-home-) | As expected | Pass | `tests/test_refinement.py::test_ASK_001_consultation_answers_the_named_question_types[Will I buy a house?-home-]` |
 | ASK 002 | Reasoning can be opened in more detail | As expected | Pass | `tests/test_refinement.py::test_ASK_002_reasoning_can_be_opened_in_more_detail` |
 | ASK 003 | No invented verses or citations | As expected | Pass | `tests/test_refinement.py::test_ASK_003_no_invented_verses_or_citations` |
+| ASK 004 | Beginner and advanced questions (Explain my birth chart in simple English-simple-You were born with Dhanu rising) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[Explain my birth chart in simple English-simple-You were born with Dhanu rising]` |
+| ASK 004 | Beginner and advanced questions (Explain the relationship between my 10th house and career.-career-10th) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[Explain the relationship between my 10th house and career.-career-10th]` |
+| ASK 004 | Beginner and advanced questions (How does my chart relate to my career?-career-career) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[How does my chart relate to my career?-career-career]` |
+| ASK 004 | Beginner and advanced questions (What does my Nakshatra mean?-nakshatra-Purva Phalguni, Pada 2, ruled by Venus) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[What does my Nakshatra mean?-nakshatra-Purva Phalguni, Pada 2, ruled by Venus]` |
+| ASK 004 | Beginner and advanced questions (What does my current Dasha mean in everyday terms?-dasha-Vimshottari Dasha is a traditional system) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[What does my current Dasha mean in everyday terms?-dasha-Vimshottari Dasha is a traditional system]` |
+| ASK 004 | Beginner and advanced questions (Which yogas are actually present?-yogas-4 have every condition met) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[Which yogas are actually present?-yogas-4 have every condition met]` |
+| ASK 004 | Beginner and advanced questions (Why is Jupiter important in my chart?-planet:Jupiter-Jupiter sits in Mithuna in your 7th house) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[Why is Jupiter important in my chart?-planet:Jupiter-Jupiter sits in Mithuna in your 7th house]` |
+| ASK 005 | Technical and simple follow ups keep the subject | As expected | Pass | `tests/test_refinement.py::test_ASK_005_technical_and_simple_follow_ups_keep_the_subject` |
 
 ### Divisional chart rules
 
@@ -166,7 +174,9 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | E2E 011 | Saved details reopen the chart after a reload | As expected | Pass | `tests/test_regression_browser.py::test_E2E_011_saved_details_reopen_the_chart_after_a_reload` |
 | E2E 012 | Methodology and privacy pages | As expected | Pass | `tests/test_regression_browser.py::test_E2E_012_methodology_and_privacy_pages` |
 | E2E 013 | Kundali pdf downloads and agrees with the screen | As expected | Pass | `tests/test_regression_browser.py::test_E2E_013_kundali_pdf_downloads_and_agrees_with_the_screen` |
-| E2E 014 | Full report and single chart downloads | As expected | Pass | `tests/test_regression_browser.py::test_E2E_014_full_report_and_single_chart_downloads` |
+| E2E 014 | Downloads tab gives all three reports and a zip | As expected | Pass | `tests/test_regression_browser.py::test_E2E_014_downloads_tab_gives_all_three_reports_and_a_zip` |
+| E2E 015 | A failed report shows an error and never a saved state | As expected | Pass | `tests/test_regression_browser.py::test_E2E_015_a_failed_report_shows_an_error_and_never_a_saved_state` |
+| E2E 016 | Glossary term help and three levels of explanation | As expected | Pass | `tests/test_regression_browser.py::test_E2E_016_glossary_term_help_and_three_levels_of_explanation` |
 
 ### Browser journey at nine viewports
 
@@ -175,12 +185,14 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | MOB 001 | Whole journey at each viewport (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[desktop]` |
 | MOB 001 | Whole journey at each viewport (landscape) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[landscape]` |
 | MOB 001 | Whole journey at each viewport (tablet) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[tablet]` |
+| MOB 001 | Whole journey at each viewport (w1024) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w1024]` |
 | MOB 001 | Whole journey at each viewport (w320) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w320]` |
 | MOB 001 | Whole journey at each viewport (w360) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w360]` |
 | MOB 001 | Whole journey at each viewport (w375) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w375]` |
 | MOB 001 | Whole journey at each viewport (w390) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w390]` |
 | MOB 001 | Whole journey at each viewport (w414) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w414]` |
 | MOB 001 | Whole journey at each viewport (w430) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w430]` |
+| MOB 001 | Whole journey at each viewport (w768) | As expected | Pass | `tests/test_regression_browser.py::test_MOB_001_whole_journey_at_each_viewport[w768]` |
 
 ### Keyboard and contrast
 
@@ -290,6 +302,44 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 |---|---|---|---|---|
 | REL 001 | Page files are revalidated so a new release shows at once | As expected | Pass | `tests/test_refinement.py::test_REL_001_page_files_are_revalidated_so_a_new_release_shows_at_once` |
 
+### Plain language layer
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| PLN 001 | Glossary has every term in plain words tied to this chart | As expected | Pass | `tests/test_refinement.py::test_PLN_001_glossary_has_every_term_in_plain_words_tied_to_this_chart` |
+| PLN 002 | Every planet is explained simply before any technical detail | As expected | Pass | `tests/test_refinement.py::test_PLN_002_every_planet_is_explained_simply_before_any_technical_detail` |
+| PLN 003 | Each life area opens with a beginner introduction and an illustration | As expected | Pass | `tests/test_refinement.py::test_PLN_003_each_life_area_opens_with_a_beginner_introduction_and_an_illustration` |
+| PLN 004 | Dasha levels are explained without calling a period good or bad | As expected | Pass | `tests/test_refinement.py::test_PLN_004_dasha_levels_are_explained_without_calling_a_period_good_or_bad` |
+
+### Yoga audit
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| YOG 001 | Audit lists every rule with conditions and agrees with the engine | As expected | Pass | `tests/test_refinement.py::test_YOG_001_audit_lists_every_rule_with_conditions_and_agrees_with_the_engine` |
+| YOG 002 | Audit never disagrees with the engine over many charts | As expected | Pass | `tests/test_refinement.py::test_YOG_002_audit_never_disagrees_with_the_engine_over_many_charts` |
+
+### Export consistency
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| EXP 001 | All three reports and the zip carry one fingerprint and one set of values | As expected | Pass | `tests/test_refinement.py::test_EXP_001_all_three_reports_and_the_zip_carry_one_fingerprint_and_one_set_of_values` |
+| EXP 002 | A report is refused when its data disagrees with the calculation | As expected | Pass | `tests/test_refinement.py::test_EXP_002_a_report_is_refused_when_its_data_disagrees_with_the_calculation` |
+| EXP 003 | Fingerprint changes with every material setting | As expected | Pass | `tests/test_refinement.py::test_EXP_003_fingerprint_changes_with_every_material_setting` |
+
+### Usage events
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| GA 001 | Usage events fire once per success with fixed names only | As expected | Pass | `tests/test_regression_browser.py::test_GA_001_usage_events_fire_once_per_success_with_fixed_names_only` |
+| GA 002 | Events carry no birth detail and the page works without the counter | As expected | Pass | `tests/test_regression_browser.py::test_GA_002_events_carry_no_birth_detail_and_the_page_works_without_the_counter` |
+
+### Engine wake up and request economy
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| WAKE 001 | Engine is woken in the background with bounded retries | As expected | Pass | `tests/test_regression_browser.py::test_WAKE_001_engine_is_woken_in_the_background_with_bounded_retries` |
+| WAKE 002 | One calculation per submit and none while moving between tabs | As expected | Pass | `tests/test_regression_browser.py::test_WAKE_002_one_calculation_per_submit_and_none_while_moving_between_tabs` |
+
 ### Astronomical validation, Chennai fixture
 
 | Test ID | Description and expected result | Actual result | Status | Evidence |
@@ -314,6 +364,8 @@ None of these is counted as passed.
 | B 01 | Open the PDFs on a physical iPhone and Android phone | Not run. No physical device. Downloads were verified in Chrome with phone viewports and touch emulation |
 | B 02 | Full journey in Safari and Firefox | Not run. Browsers not installed |
 | B 03 | Verify the deployed site after this change | Not run. The change is not deployed until it is pushed to main |
+| B 08 | See the usage events arrive in the real GoatCounter dashboard | Not run. The dashboard belongs to the owner. Events were verified against a recorder in the browser tests GA 001 and GA 002 |
+| B 09 | Regression fixture for the owner's own birth chart | Not added. The repository is public and the owner asked that no personal birth data be published. The comparison was run privately |
 | B 04 | Compare against the supplied reference image of a Janma Rashi Kundali | Not run. The image did not arrive with the brief, so the layout follows the written description |
 | B 05 | Compare the fixture with Jagannatha Hora | Not run. Windows desktop program not available |
 | B 06 | Review of the interpretive rules by a practicing astrologer | Not run. No reviewer has been engaged |

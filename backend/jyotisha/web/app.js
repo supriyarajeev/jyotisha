@@ -174,15 +174,70 @@
   var COUNTING = !!document.querySelector('meta[name="visit-counter"]');
   function track(name, isEvent) {
     try {
-      if (!COUNTING || !window.goatcounter || !window.goatcounter.count) return;
+      if (!COUNTING || !window.goatcounter || typeof window.goatcounter.count !== "function") return;
       window.goatcounter.count({ path: name, title: "My Janma Patrika", referrer: "", event: !!isEvent });
     } catch (e) { /* counting must never break the page */ }
+  }
+  /* Usage events. Every call is one fixed name from this list and nothing else, so no birth detail can be sent.
+     no_session makes each successful action count, including repeats by the same visitor. */
+  var EVENTS = { chart: "birth-chart-generated", kundali: "pdf-download-kundali", essential: "pdf-download-essential",
+    comprehensive: "pdf-download-comprehensive", zip: "pdf-download-all-zip", single: "pdf-download-single-chart", question: "question-asked" };
+  function trackEvent(key) {
+    try {
+      var name = EVENTS[key];
+      if (!name || !COUNTING || !window.goatcounter || typeof window.goatcounter.count !== "function") return;
+      window.goatcounter.count({ path: name, title: name, referrer: "", event: true, no_session: true });
+    } catch (e) { /* counting must never break the page */ }
+  }
+
+  /* Engine readiness. The free host puts the engine to sleep when idle. A light health request wakes it in the
+     background while the visitor reads the page. One request at a time, longer waits between tries, and a fixed
+     number of tries, so it never pings forever. A health request calculates nothing and counts nothing. */
+  var engine = { ready: false, busy: false, tries: 0, timer: null, note: null };
+  var WAKE_WAITS = [2000, 4000, 8000, 15000, 30000, 30000];          // milliseconds between tries. About 90 seconds in all
+  function engineNote(show, text) {
+    if (!engine.note) {
+      engine.note = el("div", { class: "engine-note", role: "status", hidden: true });
+      document.body.appendChild(engine.note);
+    }
+    engine.note.hidden = !show;
+    if (text) engine.note.textContent = text;
+  }
+  function wakeEngine(visible) {
+    if (visible && !engine.ready && engine.busy) engineNote(true, "Preparing your birth chart engine. This may take a little longer on the first visit.");
+    if (engine.ready || engine.busy) return;
+    engine.busy = true; engine.tries = 0;
+    var noteTimer = window.setTimeout(function () {
+      if (!engine.ready && (visible || state.view === "form")) engineNote(true, "Preparing your birth chart engine. This may take a little longer on the first visit.");
+    }, 2500);
+    (function attempt() {
+      var ctl = window.AbortController ? new AbortController() : null;
+      var stop = window.setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
+      fetch("/v1/health", { cache: "no-store", signal: ctl ? ctl.signal : undefined })
+        .then(function (res) { if (!res.ok) throw new Error("not ready"); return res.json(); })
+        .then(function () {
+          window.clearTimeout(stop); window.clearTimeout(noteTimer);
+          engine.ready = true; engine.busy = false; engineNote(false);
+        })
+        .catch(function () {
+          window.clearTimeout(stop);
+          if (engine.tries >= WAKE_WAITS.length) {
+            engine.busy = false; window.clearTimeout(noteTimer);
+            if (state.view === "form") engineNote(true, "The birth chart engine is taking longer than usual. You can still press Calculate. It will keep trying for you.");
+            else engineNote(false);
+            return;
+          }
+          engine.timer = window.setTimeout(attempt, WAKE_WAITS[engine.tries++]);
+        });
+    })();
   }
 
   function go(view, tab) {
     state.view = view;
     if (tab) state.tab = tab;
     track("/" + view + (view === "app" ? "/" + state.tab : ""));
+    if (view === "form") wakeEngine(true);          // check again when the form opens
+    else if (engine.note) engineNote(false);
     render();
     window.scrollTo(0, 0);
     app.focus({ preventScroll: true });
@@ -209,7 +264,7 @@
       state.bundle = bundle;
       state.record = bundle.record;
       state.lessons = null; state.areas = null; state.areasError = null; state.areaCache = {}; state.periods = {}; state.dsel = null;
-      track("chart-created", true);
+      state.downloads = {};
       return bundle.record;
     });
   }
@@ -227,7 +282,7 @@
   /* ---------- navigation ---------- */
 
   var TABS = [["dashboard", "Overview"], ["kundli", "Birth Chart"], ["planets", "Planets"], ["dasha", "Dasha"],
-    ["areas", "Life Areas"], ["ask", "Ask Jyotisha"], ["learn", "Learn"], ["settings", "Settings"]];
+    ["areas", "Life Areas"], ["ask", "Ask Jyotisha"], ["learn", "Learn"], ["downloads", "Downloads"], ["settings", "Settings"]];
 
   function renderNav() {
     nav.textContent = "";
@@ -488,6 +543,7 @@
       calculate().then(function () {
         state.confirmed = false; state.chat = []; state.varga = 1;
         go("confirm");
+        trackEvent("chart");           // one event for each chart the visitor asked for and was shown. Reloads and settings changes do not count
       }).catch(function (err) {
         submit.disabled = false; submit.textContent = "Calculate my chart";
         if (err.status === 409 && err.detail && err.detail.options) { showFoldChoice(err.detail.options); return; }
@@ -528,18 +584,82 @@
 
   /* ---------- birth identity ---------- */
 
+  function termEntry(term) {
+    var g = (state.bundle && state.bundle.glossary) || [];
+    for (var i = 0; i < g.length; i++) if (g[i].term === term) return g[i];
+    return null;
+  }
+  /* A small "What does this mean?" control. It opens the plain meaning of one term, and where it shows in this chart, right where the reader is. */
+  function termHelp(term, host) {
+    var entry = termEntry(term);
+    if (!entry) return null;
+    return el("button", { class: "term-help", type: "button", "data-term": term, "aria-label": "What does " + term + " mean?", "aria-expanded": "false", text: "?",
+      onclick: function (e) {
+        var btn = e.currentTarget, box = (host || btn.parentNode.parentNode), open = box.querySelector(".term-pop");
+        if (open) { open.remove(); btn.setAttribute("aria-expanded", "false"); return; }
+        btn.setAttribute("aria-expanded", "true");
+        box.appendChild(el("div", { class: "term-pop", role: "note" },
+          el("strong", { text: term + ". " }), el("span", { text: entry.plain }),
+          el("p", { text: entry.in_your_chart }),
+          el("button", { class: "link-btn small", type: "button", text: "More in the glossary", onclick: function () { state.glossTerm = term; go("app", "learn"); } })));
+      } });
+  }
   function identityTiles(rec) {
     var b = rec.birth_identity;
-    function tile(k, v, s) {
-      return el("div", { class: "tile" }, el("div", { class: "k", text: k }), el("div", { class: "v", text: v }), s ? el("div", { class: "s", text: s }) : null);
+    function tile(k, v, s, term) {
+      return el("div", { class: "tile" }, el("div", { class: "k" }, el("span", { text: k }), term ? termHelp(term) : null), el("div", { class: "v", text: v }), s ? el("div", { class: "s", text: s }) : null);
     }
     return el("div", { class: "identity" },
-      tile("Janma Rashi", b.janma_rashi, b.janma_rashi_english + " · Moon sign"),
-      tile("Janma Nakshatra", b.janma_nakshatra, "Birth star"),
-      tile("Pada", String(b.nakshatra_pada), "Quarter of the Nakshatra"),
+      tile("Janma Rashi", b.janma_rashi, b.janma_rashi_english + " · Moon sign", "Rashi"),
+      tile("Janma Nakshatra", b.janma_nakshatra, "Birth star", "Nakshatra"),
+      tile("Pada", String(b.nakshatra_pada), "Quarter of the Nakshatra", "Pada"),
       tile("Nakshatra lord", b.nakshatra_lord, "Lord of the birth star"),
-      tile("Lagna", b.lagna, b.lagna_english + " · " + b.lagna_degrees.split("'")[0] + "′")
+      tile("Lagna", b.lagna, b.lagna_english + " · " + b.lagna_degrees.split("'")[0] + "′", "Lagna")
     );
+  }
+  function simpleCards(cards) {
+    return el("div", { class: "simple-cards" }, (cards || []).map(function (c) {
+      return el("div", { class: "simple-card" + (/example/i.test(c.heading) ? " example" : "") }, el("h4", { text: c.heading }), el("p", { text: c.text }));
+    }));
+  }
+  function disclose(title, open, children, id) {
+    return el("details", { class: "disclose", open: !!open, id: id || null }, el("summary", { text: title }), el("div", { class: "disclose-body" }, children));
+  }
+  function glossaryCard() {
+    var g = (state.bundle && state.bundle.glossary) || [];
+    return el("div", { class: "card", id: "glossary" },
+      el("h3", { text: "Glossary" }),
+      el("p", { class: "small", text: "Each word is explained in everyday language first, then in its traditional sense, then by where it shows in your own chart." }),
+      g.map(function (x) {
+        return el("details", { class: "gloss", "data-term": x.term, open: state.glossTerm === x.term },
+          el("summary", null, el("strong", { text: x.term }), el("span", { class: "gloss-plain", text: " " + x.plain })),
+          el("p", { class: "small", text: "Traditional meaning. " + x.traditional }),
+          el("p", { text: "In your chart. " + x.in_your_chart }),
+          el("button", { class: "link-btn small", type: "button", text: "Show me where", onclick: function () { go("app", x.tab); } }));
+      }));
+  }
+  function yogaCard() {
+    var ys = (state.bundle && state.bundle.yogas) || [];
+    var label = { "fully established": "Fully established", "modified": "Present, with reducing factors", "disputed": "Disputed" };
+    var present = ys.filter(function (y) { return y.status !== "not established"; }), absent = ys.filter(function (y) { return y.status === "not established"; });
+    return el("div", { class: "card", id: "yoga-card" },
+      el("h3", null, el("span", { text: "Yogas checked in your chart " }), termHelp("Yoga", null)),
+      el("p", { class: "small", text: "A yoga is a named combination of planets. It counts only when every condition of its rule is met. " + present.length + " of the " + ys.length +
+        " rules checked are met in your chart. Met means the rule holds. It does not promise the result." }),
+      present.map(function (y) {
+        return el("details", { class: "gloss yoga", "data-yoga": y.rule_id },
+          el("summary", null, el("strong", { text: y.name }), el("span", { class: "pill " + (y.status === "fully established" ? "good" : "mid"), text: label[y.status] })),
+          el("p", { class: "small", text: "Rule. " + y.rule }),
+          list(y.conditions.map(function (c) { return (c.met ? "Met. " : "Not met. ") + c.text + "."; })),
+          y.modifiers.length ? el("p", { class: "small", text: "Reducing factors. " + y.modifiers.join(". ") + "." }) : null,
+          y.disputed ? el("p", { class: "small", text: "Why it is disputed. " + y.disputed }) : null,
+          el("p", { class: "small", text: "Traditional reading. " + y.traditional_result }),
+          el("p", { class: "small muted", text: "Source. " + y.source }));
+      }),
+      disclose("Checked and not established (" + absent.length + ")", false, list(absent.map(function (y) {
+        var miss = y.conditions.filter(function (c) { return !c.met; })[0];
+        return y.name + ". " + (miss ? miss.text + "." : "");
+      })), "yogas-absent"));
   }
 
   function birthSummary(rec) {
@@ -684,20 +804,20 @@
       el("span", { class: "profile-glyph", "aria-hidden": "true", text: ABBR[name] || name }),
       el("div", null, el("div", { class: "sk", text: name === "Lagna" ? "Lagna" : p.sanskrit + " · " + name }),
         el("div", { class: "en", text: p.summary }))));
+    if (p.simple) box.appendChild(simpleCards(p.simple));
     var dl = el("dl", { class: "kv" });
     p.facts.forEach(function (f) { dl.appendChild(el("dt", { text: f[0] })); dl.appendChild(el("dd", { text: f[1] })); });
-    box.appendChild(dl);
-    box.appendChild(h4(name === "Lagna" ? "What the Lagna does" : "Its role in your chart"));
-    box.appendChild(list(p.role));
-    if (p.timing.length) { box.appendChild(h4("Dasha periods")); box.appendChild(list(p.timing)); }
+    var deep = [dl, h4(name === "Lagna" ? "What the Lagna does" : "Its role in your chart"), list(p.role)];
+    if (p.timing.length) { deep.push(h4("Dasha periods")); deep.push(list(p.timing)); }
+    deep.push(dataTable({ title: "In each divisional chart", columns: p.vargas.columns, rows: p.vargas.rows,
+      note: "D1 is the birth chart. Every other row is a division of it, not a separate chart of another moment." }));
+    box.appendChild(disclose("Explore the traditional interpretation", window.innerWidth >= 900, deep, "profile-deep"));
     if (p.areas.length) {
       box.appendChild(h4("Areas of life it bears on"));
       box.appendChild(el("div", { class: "chips" }, p.areas.map(function (a) {
         return el("button", { class: "chip", type: "button", title: a.why, text: a.label, onclick: function () { openArea(a.key); } });
       })));
     }
-    box.appendChild(dataTable({ title: "In each divisional chart", columns: p.vargas.columns, rows: p.vargas.rows,
-      note: "D1 is the birth chart. Every other row is a division of it, not a separate chart of another moment." }));
     if (name !== "Lagna") {
       box.appendChild(el("div", { class: "actions no-print" }, el("button", { class: "btn quiet", type: "button", text: "Ask about " + name,
         onclick: function () { askAbout("Why is " + name + " important in my chart?"); } })));
@@ -812,7 +932,7 @@
           el("div", { class: "kundli-wrap" }, kundli(rec, function (n) { state.selected = n; go("app", "kundli"); }, 1, null, { selected: null })),
           el("div", { class: "actions", style: "justify-content:center" },
             el("button", { class: "btn", type: "button", text: "Open the birth chart", onclick: function () { go("app", "kundli"); } }),
-            downloadButton("btn quiet"))
+            allDownloadsButton("btn quiet"))
         ),
         el("div", { class: "stack" },
           runningCard(),
@@ -887,9 +1007,18 @@
     function draw() {
       holder.textContent = "";
       append(holder, [
-        el("div", { class: "card" }, planetTable(rec, function (n) { state.selected = n; draw(); var t = document.getElementById("profile"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); })),
-        el("div", { class: "card", "aria-live": "polite" }, profilePanel(state.selected)),
-        el("div", { class: "card" }, el("h3", { text: "Terms used on this page" }), glossary())
+        el("div", { class: "planet-cards", id: "planet-cards" }, Object.keys(state.bundle.profiles).map(function (n) {
+          var pr = state.bundle.profiles[n];
+          return el("details", { class: "card planet-card", "data-planet": n },
+            el("summary", null, el("span", { class: "profile-glyph", "aria-hidden": "true", text: ABBR[n] || n }),
+              el("span", null, el("strong", { text: n === "Lagna" ? "Lagna" : n + " · " + pr.sanskrit }), el("span", { class: "small muted", text: pr.summary }))),
+            simpleCards(pr.simple),
+            disclose("Explore the traditional interpretation", false, el("dl", { class: "kv" }, pr.facts.map(function (f) { return [el("dt", { text: f[0] }), el("dd", { text: f[1] })]; }))));
+        })),
+        el("div", { class: "card planets-table-card" }, planetTable(rec, function (n) { state.selected = n; draw(); var t = document.getElementById("profile"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); })),
+        el("div", { class: "card planets-table-card", "aria-live": "polite" }, profilePanel(state.selected)),
+        el("div", { class: "card" }, el("h3", { text: "Terms used on this page" }), glossary(),
+          el("div", { class: "actions" }, el("button", { class: "btn quiet", type: "button", text: "Open the full glossary", onclick: function () { go("app", "learn"); } })))
       ]);
     }
     draw();
@@ -996,6 +1125,8 @@
     return [
       el("div", { class: "section-title" }, el("h2", { text: "Vimshottari Dasha" }),
         el("span", { class: "muted small", text: "Year of " + d.year_days + " days. Dates are calculated boundaries, not events." })),
+      (state.bundle.dasha_simple ? el("div", { class: "card", id: "dasha-simple", style: "margin-bottom:1.25rem" },
+        disclose("Explain this simply", true, simpleCards(state.bundle.dasha_simple.cards.map(function (c) { return { heading: c.heading, text: c.text }; })), "dasha-explain")) : null),
       r ? el("div", { class: "card", id: "now-card" }, el("div", { class: "kind-label", text: "Running now" }),
         el("div", { class: "identity" }, nowTile("Mahadasha", r.mahadasha), nowTile("Antardasha", r.antardasha), nowTile("Pratyantardasha", r.pratyantardasha)))
         : el("div", { class: "card" }, el("p", { class: "muted", text: "Today falls outside the 120 year cycle calculated for this chart." })),
@@ -1050,7 +1181,35 @@
     var key = state.areaKey;
     function fill(a) {
       slot.textContent = "";
-      var node = readingNode(a, { cls: "card reading" });
+      var sm = a.simple || {}, by = {};
+      (a.plain_answer || []).forEach(function (blk) { by[blk.heading] = blk; });
+      function blockNode(blk) {
+        return el("div", { class: "plain-block" }, el("h3", { text: blk.heading }), blk.points.length === 1 ? el("p", { text: blk.points[0] }) : list(blk.points));
+      }
+      function pick(names) { return names.map(function (n) { return by[n] ? blockNode(by[n]) : null; }); }
+      var known = ["In your chart", "What supports it", "What strains it", "Taken together", "Divisional chart evidence", "Dasha timing", "What the chart cannot tell you"];
+      var extra = (a.plain_answer || []).filter(function (blk) { return known.indexOf(blk.heading) < 0; }).map(blockNode);
+      var node = el("div", { class: "card reading" },
+        el("div", { class: "msg-head" }, el("strong", { text: a.title }), ratingPill(a.rating)),
+        el("div", { class: "level", id: "area-simple" },
+          el("div", { class: "kind-label", text: "In simple words" }),
+          el("p", { text: sm.what || "" }),
+          el("p", { class: "direct", text: a.direct_answer }),
+          el("p", { class: "small", text: sm.rating_meaning || "" }),
+          sm.example ? el("div", { class: "simple-card example" }, el("h4", { text: "A practical example" }), el("p", { text: sm.example })) : null),
+        disclose("How does this appear in my chart?", true, [
+          el("p", { text: sm.why_houses || "" }), sm.in_chart ? list(sm.in_chart) : null,
+          pick(["In your chart", "What supports it", "What strains it", "Taken together"]),
+          (a.tables || []).map(function (t) { return dataTable(t); })], "area-chart"),
+        disclose("Explore the traditional interpretation", false, [
+          extra, pick(["Divisional chart evidence", "Dasha timing"]),
+          (a.windows && a.windows.length) ? dataTable({ title: "Dasha periods tied to this area", columns: ["Period", "From", "To", "Age", "Strength", "Status"],
+            rows: a.windows.map(function (w) {
+              return [w.mahadasha + " · " + w.antardasha, fmtDay(w.start), fmtDay(w.end), w.age_from + " to " + w.age_to, w.strength, w.status === "now" ? "Now" : w.status === "past" ? "Past" : "Ahead"];
+            }), note: "These periods are listed because their lords rule or occupy the houses of this area. They mark emphasis, not dated events." }) : null], "area-deep"),
+        by["What the chart cannot tell you"] ? el("div", { class: "plain-block limits" }, el("h3", { text: "What the chart cannot tell you" }), list(by["What the chart cannot tell you"].points)) : null,
+        a.topic === "health" ? el("p", { class: "small muted answer-note", text: "This is not medical advice and nothing here diagnoses a condition. Please see a doctor for any health concern." }) : null,
+        a.topic === "wealth" ? el("p", { class: "small muted answer-note", text: "This is not financial or investment advice." }) : null);
       node.appendChild(el("div", { class: "actions no-print" },
         el("button", { class: "btn quiet", type: "button", "data-action": "explain", text: "Explain the reasoning", onclick: function () { askAbout("Explain the rule and reasoning behind this", key); } }),
         el("button", { class: "btn quiet", type: "button", text: "Navamsa evidence", onclick: function () { askAbout("How does my Navamsa bear on this?", key); } }),
@@ -1072,71 +1231,163 @@
       el("div", { class: "section-title" }, el("h2", { text: "Life Areas" }),
         el("span", { class: "muted small", text: "Sixteen areas, each read from your own chart." })),
       el("div", { class: "no-print" }, areaGrid(false)),
-      el("div", { style: "margin-top:1.25rem" }, slot)
+      el("div", { style: "margin-top:1.25rem" }, slot),
+      el("div", { style: "margin-top:1.25rem" }, yogaCard())
     ];
   }
 
   /* ---------- export ---------- */
 
-  // One of three reports. query picks it, file names the download. The server builds every page.
-  function downloadPdf(btn, query, file, busy) {
-    if (!state.lastBody || btn.disabled) return;
-    var label = btn.textContent;
-    btn.disabled = true; btn.textContent = busy || "Preparing your report";
-    fetch("/v1/report.pdf" + (query || ""), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state.lastBody) })
-      .then(function (res) { if (!res.ok) throw new Error("The PDF could not be prepared (" + res.status + "). Please try again."); return res.blob(); })
-      .then(function (blob) {
-        var url = URL.createObjectURL(blob);
-        var a = el("a", { href: url, download: file });
-        document.body.appendChild(a); a.click(); a.remove();
-        window.setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-        track("kundli-downloaded", true);
-        btn.textContent = "Saved to your Downloads folder";
-        window.setTimeout(function () { btn.disabled = false; btn.textContent = label; }, 3500);
-      })
-      .catch(function (err) {
-        btn.textContent = err.message;
-        window.setTimeout(function () { btn.disabled = false; btn.textContent = label; }, 4000);
-      });
-  }
-  // US Letter where it is the usual paper, A4 elsewhere. The choice can be changed beside the button.
+  var REPORTS = [
+    { kind: "kundali", title: "Traditional Janma Kundali", sub: "One-page chart", file: "Janma-Kundali.pdf", pages: "1 page, landscape",
+      desc: "Your traditional one-page birth chart. A quick reference you can save, print or share with an astrologer.",
+      holds: ["D1 Rāśi chart with degrees", "Birth details and birth identity", "Planetary positions with Nakshatra and Pada", "Mahadasha and Antardasha tables"] },
+    { kind: "essential", title: "Essential Janma Patrika", sub: "Quick reference", file: "Janma-Patrika-Essential.pdf", pages: "2 pages",
+      desc: "A compact report explaining your birth chart, planetary positions and major life periods. Ideal for regular reference.",
+      holds: ["Rashi, Nakshatra, Pada and Lagna, explained simply", "D1 and D9 charts", "Planetary positions", "Complete Mahadasha reference"] },
+    { kind: "comprehensive", title: "Comprehensive Janma Patrika", sub: "Full report", file: "Janma-Patrika-Comprehensive.pdf", pages: "About 20 pages",
+      desc: "Your detailed personal astrology report, with explanations of your chart, life areas, planetary relationships and Dasha periods.",
+      holds: ["All 13 divisional charts", "All 16 life areas with practical examples", "Yoga analysis, condition by condition", "Dasha periods, method, limits and a glossary"] }
+  ];
   function paperSize() {
     if (state.paper) return state.paper;
     var lang = (navigator.language || "").toLowerCase();
     return /^(en-us|en-ca|es-us|es-mx|fr-ca)/.test(lang) ? "letter" : "a4";
   }
+  /* Ask the server for a file. Resolves only when the whole file has arrived, so nothing is reported as done before it is. */
+  function fetchFile(path) {
+    return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state.lastBody) })
+      .then(function (res) {
+        if (!res.ok) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            throw new Error((j.detail && j.detail.message) || ("The file could not be prepared (" + res.status + "). Please try again."));
+          });
+        }
+        var pages = res.headers.get("X-Report-Pages"), fp = res.headers.get("X-Report-Fingerprint");
+        return res.blob().then(function (blob) {
+          if (!blob.size) throw new Error("The file arrived empty. Please try again.");
+          return { blob: blob, pages: pages ? +pages : null, fingerprint: fp };
+        });
+      });
+  }
+  function saveBlob(blob, file, view) {
+    var url = URL.createObjectURL(blob);
+    var a = view ? el("a", { href: url, target: "_blank", rel: "noopener" }) : el("a", { href: url, download: file });
+    document.body.appendChild(a); a.click(); a.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, view ? 60000 : 4000);
+  }
+  // Used by every download button. eventKey names the usage event, sent only after the file has been handed to the browser.
+  function downloadPdf(btn, query, file, busy, eventKey, done) {
+    if (!state.lastBody || btn.disabled) return;
+    var label = btn.getAttribute("data-label") || btn.textContent;
+    btn.setAttribute("data-label", label);
+    btn.disabled = true; btn.textContent = busy || "Preparing your report";
+    fetchFile("/v1/report.pdf" + (query || "")).then(function (r) {
+      saveBlob(r.blob, file, false);
+      trackEvent(eventKey || "kundali");
+      btn.textContent = "Saved to your Downloads folder";
+      if (done) done(r);
+      window.setTimeout(function () { btn.disabled = false; btn.textContent = label; }, 3000);
+    }).catch(function (err) {
+      btn.disabled = false; btn.textContent = "Try again";
+      if (done) done(null, err); else btn.title = err.message;
+    });
+  }
   function downloadButton(cls) {
     return el("button", { class: cls || "btn", type: "button", "data-action": "download-kundli", text: "Download Kundali (PDF)",
       title: "One landscape page. The Rāśi chart, planetary positions, Moon and Lagna details and the Vimshottari Dasha.",
-      onclick: function (e) { downloadPdf(e.currentTarget, "?paper=" + paperSize(), "my-janma-kundali.pdf", "Preparing your Kundali"); } });
+      onclick: function (e) { downloadPdf(e.currentTarget, "?paper=" + paperSize(), "Janma-Kundali.pdf", "Preparing your Kundali", "kundali"); } });
   }
-  function fullReportButton(cls) {
-    return el("button", { class: cls || "btn quiet", type: "button", "data-action": "download-full", text: "Full report, all charts (PDF)",
-      title: "Every divisional chart with its purpose and birth time limits, the Dasha periods and all sixteen life areas.",
-      onclick: function (e) { downloadPdf(e.currentTarget, "?kind=comprehensive", "my-janma-patrika-full-report.pdf", "Preparing your full report"); } });
-  }
-  function essentialButton(cls) {
-    return el("button", { class: cls || "btn quiet", type: "button", "data-action": "download-essential", text: "Rāśi and Navamsa, two pages (PDF)",
-      title: "Two portrait pages. Rāśi and Navamsa charts, planetary positions, birth identity and the Dasha summary.",
-      onclick: function (e) { downloadPdf(e.currentTarget, "?kind=essential", "my-janma-patrika-essential.pdf"); } });
+  function allDownloadsButton(cls, text) {
+    return el("button", { class: cls || "btn quiet", type: "button", "data-action": "open-downloads", text: text || "Download your birth chart",
+      onclick: function () { go("app", "downloads"); } });
   }
   function paperChoice() {
-    var sel = el("select", { id: "paper-size", "aria-label": "Paper size for the Kundali PDF", onchange: function (e) { state.paper = e.target.value; } },
+    var sel = el("select", { id: "paper-size", "aria-label": "Paper size for the one page Kundali", onchange: function (e) { state.paper = e.target.value; } },
       el("option", { value: "letter", text: "US Letter" }), el("option", { value: "a4", text: "A4" }));
     sel.value = paperSize();
-    return el("label", { class: "paper-choice small" }, el("span", { text: "Kundali paper size" }), sel);
+    return el("label", { class: "paper-choice small" }, el("span", { text: "Paper size for the one page Kundali" }), sel);
   }
   function downloadsCard() {
     return el("div", { class: "card no-print", id: "downloads-card" },
       el("h3", { text: "Download" }),
-      el("p", { class: "small", text: "The Kundali is one landscape page made for printing and sharing. It opens in the PDF viewer of your phone or computer." }),
-      el("div", { class: "actions" }, downloadButton("btn"), fullReportButton("btn quiet"), essentialButton("btn quiet")),
+      el("p", { class: "small", text: "The Kundali is one landscape page made for printing and sharing. The Downloads tab holds all three reports." }),
+      el("div", { class: "actions" }, downloadButton("btn"), allDownloadsButton("btn quiet", "All three reports")),
       paperChoice());
   }
   function chartButton(n, name) {
     return el("button", { class: "btn quiet", type: "button", "data-action": "download-chart", "data-chart": String(n), text: "This chart only, D" + n + " (PDF)",
       title: "One page with the " + name + " chart, what it is used for and its birth time limits.",
-      onclick: function (e) { downloadPdf(e.currentTarget, "?varga=" + n, "my-janma-patrika-d" + n + ".pdf"); } });
+      onclick: function (e) { downloadPdf(e.currentTarget, "?varga=" + n, "Janma-Patrika-D" + n + ".pdf", null, "single"); } });
+  }
+  function clockNow() {
+    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    return (h % 12 === 0 ? 12 : h % 12) + "." + (m < 10 ? "0" : "") + m + (h < 12 ? " am" : " pm");
+  }
+  function tabDownloads(rec) {
+    state.downloads = state.downloads || {};
+    var b = rec.birth_identity;
+    function card(r) {
+      var status = el("p", { class: "small dl-status", role: "status", "data-status": r.kind });
+      var problem = el("div", { class: "notice error", role: "alert", hidden: true });
+      function show() {
+        var d = state.downloads[r.kind];
+        status.textContent = d ? "Last generated today at " + d.at + ". " + d.pages + (d.pages === 1 ? " page" : " pages") + ". Fingerprint " + d.fingerprint + "."
+          : "Not generated yet in this visit. It is built fresh from your current chart when you press the button.";
+      }
+      function done(res, err) {
+        if (err) { problem.hidden = false; problem.textContent = err.message + " Nothing was saved. Press Try again."; return; }
+        problem.hidden = true;
+        state.downloads[r.kind] = { at: clockNow(), pages: res.pages || 1, fingerprint: res.fingerprint || rec.fingerprint.slice(0, 16) };
+        show();
+      }
+      var q = "?kind=" + r.kind + "&paper=" + paperSize();
+      var view = el("button", { class: "btn quiet", type: "button", "data-action": "view-" + r.kind, text: "View",
+        onclick: function (e) {
+          var btn = e.currentTarget; btn.disabled = true; btn.textContent = "Opening";
+          fetchFile("/v1/report.pdf?kind=" + r.kind + "&paper=" + paperSize()).then(function (res) { saveBlob(res.blob, r.file, true); done(res); })
+            .catch(function (err) { done(null, err); }).then(function () { btn.disabled = false; btn.textContent = "View"; });
+        } });
+      show();
+      return el("div", { class: "card dl-card", "data-report": r.kind },
+        el("div", { class: "kind-label", text: r.sub }),
+        el("h3", { text: r.title }),
+        el("p", { text: r.desc }),
+        list(r.holds),
+        el("p", { class: "small muted", text: "PDF · " + r.pages + " · " + r.file }),
+        status, problem,
+        el("div", { class: "actions" },
+          el("button", { class: "btn", type: "button", "data-action": "download-" + r.kind, text: "Download PDF",
+            onclick: function (e) { downloadPdf(e.currentTarget, "?kind=" + r.kind + "&paper=" + paperSize(), r.file, "Preparing " + r.title, r.kind, done); } }),
+          view));
+    }
+    var zipStatus = el("p", { class: "small", role: "status", id: "zip-status" });
+    return [
+      el("div", { class: "section-title" }, el("h2", { text: "Your birth chart reports" }),
+        el("span", { class: "muted small", text: "Download and keep your birth chart. You can save these reports for personal reference or share them with an astrologer." })),
+      el("div", { class: "card", id: "downloads-for" },
+        el("p", { style: "margin:0", text: "These reports are for the chart of " + niceDate(rec.input.birth_date) + ", " + niceTime(rec.input.birth_time) + ", " + (rec.input.place_name || "the place entered") + "." }),
+        el("p", { class: "small muted", style: "margin:.4rem 0 0", text: "Lagna " + b.lagna + ". Janma Rashi " + b.janma_rashi + ". " + b.janma_nakshatra + ", Pada " + b.nakshatra_pada +
+          ". Calculation fingerprint " + rec.fingerprint.slice(0, 16) + ". All three reports are built from this one calculation each time you download, so a report can never be out of date. If you edit your birth details or settings, download again." }),
+        paperChoice()),
+      el("div", { class: "dl-grid", style: "margin-top:1.25rem" }, REPORTS.map(card)),
+      el("div", { class: "card", id: "zip-card", style: "margin-top:1.25rem" },
+        el("h3", { text: "All three together" }),
+        el("p", { class: "small", text: "One ZIP file holding the Kundali, the Essential report and the Comprehensive report. The three buttons above always work by themselves." }),
+        zipStatus,
+        el("div", { class: "actions" }, el("button", { class: "btn quiet", type: "button", "data-action": "download-zip", text: "Download all three (ZIP)",
+          onclick: function (e) {
+            var btn = e.currentTarget; btn.disabled = true; btn.textContent = "Preparing all three reports";
+            fetchFile("/v1/reports.zip?paper=" + paperSize()).then(function (res) {
+              saveBlob(res.blob, "Janma-Patrika-Reports.zip", false); trackEvent("zip");
+              zipStatus.textContent = "Saved to your Downloads folder at " + clockNow() + ".";
+              btn.disabled = false; btn.textContent = "Download all three (ZIP)";
+            }).catch(function (err) {
+              zipStatus.textContent = err.message + " Nothing was saved. The three PDF buttons above still work.";
+              btn.disabled = false; btn.textContent = "Try again";
+            });
+          } })))
+    ];
   }
 
   /* ---------- consultation ---------- */
@@ -1153,7 +1404,7 @@
     render();
     post("/v1/ask", { question: text.slice(0, 400), depth: "detailed", context_topic: last }).then(function (a) {
       state.chat.push({ role: "bot", answer: a });
-      track("question-asked", true);
+      trackEvent("question");
     }).catch(function (err) {
       state.chat.push({ role: "bot", error: err.message + " No answer was produced." });
     }).then(function () {
@@ -1165,7 +1416,8 @@
   }
 
   function tabAsk() {
-    var starters = ["What does my current Mahadasha indicate?", "Tell me about my career", "When is my marriage window and what kind of partner?",
+    var starters = ["Explain my birth chart in simple English", "What does my Nakshatra mean?", "What does my current Dasha mean in everyday terms?", "Which yogas are actually present?",
+      "How does my chart relate to my career?", "When is my marriage window and what kind of partner?",
       "Why is Saturn important in my chart?", "How does my Navamsa compare with my birth chart?", "Tell me about my 10th house", "Which yogas are in my chart?", "Give me my full reading"];
     var lastAnswer = null;
     state.chat.forEach(function (m) { if (m.role === "bot" && m.answer) lastAnswer = m.answer; });
@@ -1181,7 +1433,13 @@
           state.chat.length ? state.chat.map(function (m) {
             if (m.role === "user") return el("div", { class: "msg user", text: m.text });
             if (m.error) return el("div", { class: "msg bot" }, el("div", { class: "notice error", text: m.error }));
-            return readingNode(m.answer);
+            var node = readingNode(m.answer);
+            if (m.answer.topic !== "clarify" && m.answer.topic !== "unknown" && m.answer.topic !== "declined") {
+              node.appendChild(el("div", { class: "actions no-print depth-actions" },
+                el("button", { class: "btn quiet", type: "button", "data-action": "ask-simple", text: "Explain this simply", onclick: function () { sendQuestion("Explain this simply", m.answer.topic); } }),
+                el("button", { class: "btn quiet", type: "button", "data-action": "ask-technical", text: "Give me the technical interpretation", onclick: function () { sendQuestion("Give me the technical interpretation", m.answer.topic); } })));
+            }
+            return node;
           }) : el("p", { class: "muted", text: "Ask about any part of your chart, or begin with one of the questions below. Follow up questions refer to the last answer." })),
         el("div", { class: "chips", style: "margin:1rem 0" }, chips.map(function (c) {
           return el("button", { class: "chip", type: "button", text: c, onclick: function () { sendQuestion(c); } });
@@ -1213,6 +1471,8 @@
     return [
       el("div", { class: "section-title" }, el("h2", { text: "Learn Jyotisha" }),
         el("span", { class: "muted small", text: "Each principle is shown through your own chart." })),
+      glossaryCard(),
+      el("div", { class: "section-title", style: "margin-top:1.5rem" }, el("h2", { text: "Lessons from your chart" })),
       el("div", { class: "profile" }, holder),
       el("div", { class: "actions" }, el("button", { class: "btn quiet", type: "button", text: "Ask Jyotisha", onclick: function () { go("app", "ask"); } }))
     ];
@@ -1339,6 +1599,7 @@
     if (state.tab === "areas") return tabAreas();
     if (state.tab === "ask") return tabAsk();
     if (state.tab === "learn") return tabLearn();
+    if (state.tab === "downloads") return tabDownloads(rec);
     if (state.tab === "settings") return tabSettings(rec);
     return tabDashboard(rec);
   }
@@ -1397,4 +1658,5 @@
   }).catch(function () { /* boxes without planets stay unlabelled until the engine answers */ });
 
   openSaved();
+  wakeEngine(false);          // start waking the engine while the landing page is read. Never blocks the page
 })();

@@ -1,5 +1,19 @@
 # Known issues and limits
 
+Version 0.7.0 note. Open items by severity.
+
+| ID | Severity | Item | Detail in |
+|---|---|---|---|
+| N 01 | High | No practicing astrologer has reviewed the readings, the yoga rules or the plain language text. No rule carries a verified classical citation | `YOGA_VALIDATION.md`, `PLAIN_LANGUAGE_AUDIT.md` |
+| N 02 | Medium | Usage events have not been seen in the real GoatCounter dashboard | `ANALYTICS.md` |
+| N 03 | Medium | The first visit after a quiet spell waits for the free host to start. The fix is the static site split, proposed and not yet done | `PERFORMANCE_REPORT.md` |
+| N 04 | Medium | Not tested on a physical phone, or in Safari or Firefox | `UX_MOBILE_AUDIT.md` |
+| N 05 | Medium | Cancellation rules and grading of yoga strength are not implemented. Area ratings count factors without weighting | `INTERPRETATION_AUDIT.md` |
+| N 06 | Medium | The owner's own chart is not a regression fixture, because the repository is public | `PDF_QA_REPORT.md` |
+| N 07 | Low | Love and Children share the 5th house, so some factor lines coincide | `INTERPRETATION_AUDIT.md` |
+| N 08 | Low | Trait descriptions for the 27 Nakshatras are not included | `PLAIN_LANGUAGE_AUDIT.md` |
+| N 09 | Low | The site carries no link to its source code, which the Swiss Ephemeris licence asks an operator to offer | Section 1, K 07 |
+
 Version 0.6.0 note. The current list of open items is section 6 of `REFINEMENT_REPORT.md`. Items K 08 and K 11 below were addressed in 0.6.0 (phone layout, measured contrast). The remaining entries still stand.
 
 Audit date 9 December 2026. Branch `audit-improvements`. These items are open after the audit. None affects a calculated chart value. Ranked by importance.

@@ -24,12 +24,17 @@ GROUP = OrderedDict([
     ("E2E", ("Browser journey, desktop", "tests/test_regression_browser.py")), ("MOB", ("Browser journey at nine viewports", "tests/test_regression_browser.py")),
     ("A11Y", ("Keyboard and contrast", "tests/test_regression_browser.py")), ("REG", ("API regression from the earlier audit", "tests/test_regression_api.py")),
     ("REL", ("Release behaviour", "tests/test_refinement.py")),
+    ("PLN", ("Plain language layer", "tests/test_refinement.py")), ("YOG", ("Yoga audit", "tests/test_refinement.py")),
+    ("EXP", ("Export consistency", "tests/test_refinement.py")), ("GA", ("Usage events", "tests/test_regression_browser.py")),
+    ("WAKE", ("Engine wake up and request economy", "tests/test_regression_browser.py")),
     ("AST", ("Astronomical validation, Chennai fixture", "tests/test_fixture_chennai.py")),
 ])
 BLOCKED = [
     ("B 01", "Open the PDFs on a physical iPhone and Android phone", "Not run. No physical device. Downloads were verified in Chrome with phone viewports and touch emulation"),
     ("B 02", "Full journey in Safari and Firefox", "Not run. Browsers not installed"),
     ("B 03", "Verify the deployed site after this change", "Not run. The change is not deployed until it is pushed to main"),
+    ("B 08", "See the usage events arrive in the real GoatCounter dashboard", "Not run. The dashboard belongs to the owner. Events were verified against a recorder in the browser tests GA 001 and GA 002"),
+    ("B 09", "Regression fixture for the owner's own birth chart", "Not added. The repository is public and the owner asked that no personal birth data be published. The comparison was run privately"),
     ("B 04", "Compare against the supplied reference image of a Janma Rashi Kundali", "Not run. The image did not arrive with the brief, so the layout follows the written description"),
     ("B 05", "Compare the fixture with Jagannatha Hora", "Not run. Windows desktop program not available"),
     ("B 06", "Review of the interpretive rules by a practicing astrologer", "Not run. No reviewer has been engaged"),
@@ -65,7 +70,7 @@ def main(path: str) -> None:
     passed, failed, skipped = (sum(v[i] for v in per_suite.values()) for i in (1, 2, 3))
     seconds = sum(float(t.get("time", 0)) for t in root.iter("testsuite"))
     out = ["# End to end test report\n",
-           f"Generated {datetime.now(timezone.utc).strftime('%d %B %Y, %H.%M UTC')} from a real run of the complete suite on the branch `refinement`. "
+           f"Generated {datetime.now(timezone.utc).strftime('%d %B %Y, %H.%M UTC')} from a real run of the complete suite on the branch `main`, version 0.7.0. "
            "Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.\n",
            "## 1. Summary\n", "| Measure | Count |\n|---|---|",
            f"| Automated tests collected | {total} |", f"| Passed | {passed} |", f"| Failed | {failed} |", f"| Blocked, automated but skipped | {skipped} |",

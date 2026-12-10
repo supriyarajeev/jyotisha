@@ -30,7 +30,13 @@ def test_frontend_talks_to_no_third_party():
     css = (WEB / "styles.css").read_text()
     assert set(re.findall(r"url\(([^)]*)\)", css)) <= {'"/static/fonts/source-serif-4-latin-wght-normal.woff2"', '"/static/fonts/source-serif-4-latin-ext-wght-normal.woff2"'}
     assert sorted(x.name for x in (WEB / "fonts").iterdir()) == ["OFL.txt", "source-serif-4-latin-ext-wght-normal.woff2", "source-serif-4-latin-wght-normal.woff2"]
-    assert set(re.findall(r'fetch\("(/[^"?]*)', js)) <= {"/v1/report.pdf"}
+    assert set(re.findall(r'fetch\("(/[^"?]*)', js)) <= {"/v1/report.pdf", "/v1/reports.zip", "/v1/health"}
+    assert set(re.findall(r'fetchFile\("(/[^"?]*)', js)) == {"/v1/report.pdf", "/v1/reports.zip"}
+    # Usage events are fixed names. Nothing built from the chart or the form can reach the counter.
+    names = re.search(r"var EVENTS = \{(.*?)\};", js, re.S).group(1)
+    assert set(re.findall(r'"([a-z-]+)"', names)) == {"birth-chart-generated", "pdf-download-kundali", "pdf-download-essential", "pdf-download-comprehensive",
+                                                      "pdf-download-all-zip", "pdf-download-single-chart", "question-asked"}
+    assert js.count("goatcounter.count(") == 2 and js.count("no_session: true") == 1
     assert "document.cookie" not in js
 
 
@@ -60,6 +66,9 @@ def test_calculating_a_chart_writes_nothing_to_the_project_folder():
     client.post("/v1/area", json={**body, "area": "career"})
     client.post("/v1/areas", json=body)
     client.post("/v1/period", json={**body, "mahadasha": "Saturn"})
+    assert client.post("/v1/reports.zip", json=body).status_code == 200
+    for kind in ("kundali", "essential", "comprehensive"):
+        assert client.post("/v1/report.pdf", params={"kind": kind}, json=body).status_code == 200
     assert client.post("/v1/report.pdf", json=body).status_code == 200
     assert _snapshot(ROOT) == before
 
@@ -150,10 +159,9 @@ def test_visit_counting_is_off_by_default_and_sends_fixed_names_only():
     assert 'data-goatcounter="https://mysite-1.goatcounter.com/count"' in page
     # Every call passes a literal name or the screen name. No birth field, chart or question text.
     js = (WEB / "app.js").read_text()
-    calls = re.findall(r"track\(([^;]*)\);", js)
-    assert len(calls) == 4
-    for c in calls:
-        code_only = re.sub(r'"[^"]*"', '""', c)          # drop the fixed names, keep any variables
-        assert set(re.findall(r"[A-Za-z_.]+", code_only)) <= {"view", "state.tab", "true"}, c
-    body = js[js.index("function track("):js.index("function go(")]
-    assert "state." not in body and "localStorage" not in body
+    calls = re.findall(r"[^a-zA-Z]track\(([^;]*)\);", js)
+    assert calls == ['"/" + view + (view === "app" ? "/" + state.tab : "")']          # page views send the screen name only
+    events = re.findall(r"trackEvent\(([^)]*)\)", js)
+    assert len(events) >= 5
+    for c in events:                                                                    # every event is a fixed key or a key held in a variable set from fixed keys
+        assert re.fullmatch(r'"[a-z]+"|key|eventKey \|\| "kundali"|r\.kind', c.strip()), c

@@ -243,7 +243,7 @@ def test_PDF_001_four_downloads_and_refusals():
     full = client.post("/v1/report.pdf", params={"kind": "comprehensive"}, json=BODY)
     ess = client.post("/v1/report.pdf", params={"kind": "essential"}, json=BODY)
     one = client.post("/v1/report.pdf", params={"varga": 10}, json=BODY)
-    for r, name in ((kundali, "my-janma-kundali.pdf"), (full, "my-janma-patrika-full-report.pdf"), (ess, "my-janma-patrika-essential.pdf"), (one, "my-janma-patrika-d10.pdf")):
+    for r, name in ((kundali, "Janma-Kundali.pdf"), (full, "Janma-Patrika-Comprehensive.pdf"), (ess, "Janma-Patrika-Essential.pdf"), (one, "Janma-Patrika-D10.pdf")):
         assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and r.content[:5] == b"%PDF-"
         assert f'filename="{name}"' in r.headers["content-disposition"] and r.headers["cache-control"] == "no-store"
     assert client.post("/v1/report.pdf", params={"kind": "deluxe"}, json=BODY).status_code == 422
@@ -313,7 +313,7 @@ def test_PDF_002_comprehensive_report_holds_every_chart_with_matching_placements
     reader = PdfReader(BytesIO(content))
     pages = _pdf_text(content)
     text = " ".join(pages)
-    assert 12 <= len(pages) <= 18
+    assert 14 <= len(pages) <= 24
     assert all(len(p) > 250 for p in pages), [len(p) for p in pages]                 # no empty or near empty page
     outline = [o.title for o in reader.outline if not isinstance(o, list)] + [o.title for grp in reader.outline if isinstance(grp, list) for o in grp]
     for n in ORDER:
@@ -321,7 +321,7 @@ def test_PDF_002_comprehensive_report_holds_every_chart_with_matching_placements
         sanskrit, english, examines, relation, _ = VARGA_GUIDE[n]
         assert sanskrit in text and english in text and examines in text, n
     for needed in ("Contents", "Birth identity", "Planetary positions", "Vimshottari Dasha", "Divisional charts", "Sixteen areas of life", "Method and limits",
-                   "Comprehensive Jyotisha report", "Born January 15, 1990, 6.30 am, Bengaluru, India", "Developed by Supriya Rajeev", "Purva Phalguni, Pada 2, lord Venus",
+                   "Comprehensive Janma Patrika", "Yoga analysis", "Words used in this report", "A practical example.", "Born January 15, 1990, 6.30 am, Bengaluru, India", "Developed by Supriya Rajeev", "Purva Phalguni, Pada 2, lord Venus",
                    "D27, D40 and D45 are not implemented", "Unless the birth time is exact to the minute", "What it examines.", "Relation to the birth chart.",
                    "How it is calculated.", "Birth time."):
         assert needed in text, needed
@@ -339,7 +339,7 @@ def test_PDF_003_essential_report_is_two_pages_with_the_five_required_parts():
     pages = _pdf_text(client.post("/v1/report.pdf", params={"kind": "essential"}, json=BODY).content)
     text = " ".join(pages)
     assert len(pages) == 2
-    for needed in ("Essential birth chart", "Birth identity", "Rāśi and Navamsa charts", "BIRTH CHART", "DIVISIONAL CHART", "Planetary positions",
+    for needed in ("Essential Janma Patrika", "In simple words".upper(), "Birth identity", "Rāśi and Navamsa charts", "BIRTH CHART", "DIVISIONAL CHART", "Planetary positions",
                    "Vimshottari Dasha", "Dhanu (Sagittarius) 26°08'20.61\"", "Simha (Leo)", "Purva Phalguni, Pada 2, lord Venus", "Rahu (now)"):
         assert needed in text, needed
     assert "D60" not in text and "Sixteen areas of life" not in text
@@ -364,8 +364,9 @@ def test_PDF_005_report_differs_by_birth_and_never_reuses_another_chart():
 
 def test_PDF_006_page_offers_all_three_downloads():
     js = (WEB / "app.js").read_text()
-    for needed in ("Download Kundali (PDF)", "Full report, all charts (PDF)", "Rāśi and Navamsa, two pages (PDF)", "This chart only, D", '"?kind=comprehensive"',
-                   '"?kind=essential"', '"?varga=" + n', '"?paper=" + paperSize()', "US Letter", "A4"):
+    for needed in ("Download Kundali (PDF)", "Your birth chart reports", "Traditional Janma Kundali", "Essential Janma Patrika", "Comprehensive Janma Patrika",
+                   "Download all three (ZIP)", "This chart only, D", '"?varga=" + n', '"?paper=" + paperSize()', "US Letter", "A4",
+                   "Janma-Kundali.pdf", "Janma-Patrika-Essential.pdf", "Janma-Patrika-Comprehensive.pdf"):
         assert needed in js, needed
 
 
@@ -376,3 +377,153 @@ def test_REL_001_page_files_are_revalidated_so_a_new_release_shows_at_once():
     js = client.get("/static/app.js")
     assert client.get("/static/app.js", headers={"If-None-Match": js.headers["etag"]}).status_code == 304
     assert "immutable" in client.get("/static/fonts/source-serif-4-latin-wght-normal.woff2").headers["cache-control"]
+
+
+# ---------- plain language, yoga audit, export integrity (version 0.7.0) ----------
+
+TERMS = ["Rashi", "Lagna", "Nakshatra", "Pada", "Graha", "Bhava", "House lord", "Dispositor", "Drishti", "Conjunction", "Exaltation", "Debilitation",
+         "Retrograde", "Combustion", "Yoga", "Mahadasha", "Antardasha", "Pratyantardasha", "Varga", "Navamsa", "Ayanamsha", "Rahu and Ketu"]
+
+
+def test_PLN_001_glossary_has_every_term_in_plain_words_tied_to_this_chart(chart):
+    g = chart["glossary"]
+    assert [x["term"] for x in g] == TERMS
+    tabs = {"dashboard", "kundli", "planets", "dasha", "areas", "settings"}
+    for x in g:
+        assert x["plain"].count(".") >= 1 and len(x["plain"]) < 170 and x["traditional"] and x["in_your_chart"] and x["tab"] in tabs, x["term"]
+    by = {x["term"]: x for x in g}
+    assert "Dhanu" in by["Lagna"]["in_your_chart"] and "Purva Phalguni" in by["Nakshatra"]["in_your_chart"] and "Pada 2" in by["Pada"]["in_your_chart"]
+    assert "Jupiter is your Lagna lord" in by["House lord"]["in_your_chart"] and "Rahu Mahadasha" in by["Mahadasha"]["in_your_chart"]
+    assert "Mercury, Jupiter, Venus" in by["Retrograde"]["in_your_chart"] and "Vrishchika" in by["Navamsa"]["in_your_chart"]
+
+
+def test_PLN_002_every_planet_is_explained_simply_before_any_technical_detail(chart):
+    for name, prof in chart["profiles"].items():
+        heads = [c["heading"] for c in prof["simple"]]
+        assert heads[0] == "In simple words" and heads[1] == "In your chart" and heads[-1] == "What else needs to be considered", name
+        assert prof["simple"][1]["text"].count("house") >= 1, name
+    sat = {c["heading"]: c["text"] for c in chart["profiles"]["Saturn"]["simple"]}
+    assert "Saturn is in Dhanu, in your 1st house" in sat["In your chart"] and "does not say that anything happened or will happen" in sat["A practical example"]
+    assert "combustion" in sat["What else needs to be considered"]
+
+
+def test_PLN_003_each_life_area_opens_with_a_beginner_introduction_and_an_illustration():
+    seen = set()
+    for key in [a["key"] for a in client.post("/v1/areas", json=BODY).json()["areas"]]:
+        sm = client.post("/v1/area", json={**BODY, "area": key}).json()["simple"]
+        assert set(sm) == {"what", "why_houses", "in_chart", "rating_meaning", "example"}, key
+        assert sm["what"].startswith("This area is about ") and "house" in sm["why_houses"] and sm["in_chart"], key
+        assert "It does not say that anything happened or will happen." in sm["example"] and "It is not a forecast." in sm["rating_meaning"], key
+        assert sm["what"] not in seen                                           # no two areas share an introduction
+        seen.add(sm["what"])
+    love = client.post("/v1/area", json={**BODY, "area": "love"}).json()["simple"]
+    assert "romance" in love["what"] and "romance" in love["why_houses"].lower() and "affection" in love["example"]
+
+
+def test_PLN_004_dasha_levels_are_explained_without_calling_a_period_good_or_bad(chart):
+    cards = {c["heading"]: c["text"] for c in chart["dasha_simple"]["cards"]}
+    assert list(cards) == ["What a Dasha is", "How the three levels work together", "What is happening in your chart", "Upcoming changes"]
+    assert "Rahu sits in Makara in your 2nd house" in cards["What is happening in your chart"] and "Neither period is good or bad" in cards["What is happening in your chart"]
+    assert "September 14, 2028" in cards["Upcoming changes"] and "365.25" in cards["Upcoming changes"] and "UTC" in cards["Upcoming changes"]
+
+
+@pytest.mark.parametrize("question,topic,needle", [
+    ("Explain my birth chart in simple English", "simple", "You were born with Dhanu rising"),
+    ("What does my Nakshatra mean?", "nakshatra", "Purva Phalguni, Pada 2, ruled by Venus"),
+    ("Why is Jupiter important in my chart?", "planet:Jupiter", "Jupiter sits in Mithuna in your 7th house"),
+    ("What does my current Dasha mean in everyday terms?", "dasha", "Vimshottari Dasha is a traditional system"),
+    ("How does my chart relate to my career?", "career", "career"),
+    ("Which yogas are actually present?", "yogas", "4 have every condition met"),
+    ("Explain the relationship between my 10th house and career.", "career", "10th"),
+])
+def test_ASK_004_beginner_and_advanced_questions(question, topic, needle):
+    j = client.post("/v1/ask", json={**BODY, "question": question}).json()
+    assert j["topic"] == topic, (question, j["topic"])
+    assert needle in j["direct_answer"] + " " + " ".join(p for b in j["plain_answer"] for p in b["points"]), question
+
+
+def test_ASK_005_technical_and_simple_follow_ups_keep_the_subject():
+    tech = client.post("/v1/ask", json={**BODY, "question": "Give me the technical interpretation", "context_topic": "career"}).json()
+    assert tech["topic"] == "career" and tech["depth"] == "expert"
+    simple = client.post("/v1/ask", json={**BODY, "question": "Explain this simply", "context_topic": "planet:Saturn"}).json()
+    assert simple["topic"] == "planet:Saturn" and simple["depth"] == "simple"
+    assert client.post("/v1/ask", json={**BODY, "question": "Give me the technical interpretation"}).json()["topic"] == "clarify"
+
+
+def test_YOG_001_audit_lists_every_rule_with_conditions_and_agrees_with_the_engine(chart):
+    audit = chart["yogas"]
+    assert len(audit) == 13 and {y["status"] for y in audit} <= {"fully established", "modified", "disputed", "not established"}
+    fired = {r["rule_id"] for r in chart["rules"]}
+    for y in audit:
+        met = all(c["met"] for c in y["conditions"])
+        assert (y["status"] != "not established") == met == (y["rule_id"] in fired), y["name"]
+        assert y["rule"] and y["conditions"] and y["source"].startswith(y["rule_id"]) and "not yet verified" in y["source"]
+        assert y["status"] != "modified" or y["modifiers"]
+        assert y["status"] != "disputed" or y["disputed"]
+    by = {y["name"]: y for y in audit}
+    assert by["Raja Yoga"]["status"] == "fully established" and by["Dhana Yoga"]["status"] == "modified" and any("Venus is combust" in m for m in by["Dhana Yoga"]["modifiers"])
+    assert by["Budhaditya Yoga"]["status"] == "not established" and by["Hamsa Yoga"]["status"] == "not established"
+    assert [c["met"] for c in by["Hamsa Yoga"]["conditions"]] == [False, True]             # Jupiter is in a kendra but not strong by sign
+
+
+def test_YOG_002_audit_never_disagrees_with_the_engine_over_many_charts():
+    import random
+    from datetime import date, time, timedelta
+    from jyotisha import guide
+    from jyotisha.birth import BirthInput
+    from jyotisha.chart import build_bundle
+    random.seed(11)
+    seen = set()
+    for _ in range(60):
+        d = date(1930, 1, 1) + timedelta(days=random.randrange(0, 33000))
+        b = build_bundle(BirthInput(d, time(random.randrange(24), random.randrange(60)), 12.9716, 77.5946, "x", "Asia/Kolkata", None))
+        for y in guide.yoga_audit(b):                                                       # raises if the audit and the engine differ
+            seen.add(y["status"])
+        assert len(guide.glossary(b)) == 22
+    assert seen == {"fully established", "modified", "disputed", "not established"}
+
+
+def test_EXP_001_all_three_reports_and_the_zip_carry_one_fingerprint_and_one_set_of_values(chart):
+    import zipfile
+    fp = chart["record"]["fingerprint"][:16]
+    z = client.post("/v1/reports.zip", json=BODY)
+    assert z.status_code == 200 and z.headers["content-type"] == "application/zip" and z.headers["x-report-fingerprint"] == fp
+    assert 'filename="Janma-Patrika-Reports.zip"' in z.headers["content-disposition"] and z.headers["cache-control"] == "no-store"
+    files = zipfile.ZipFile(BytesIO(z.content))
+    assert sorted(files.namelist()) == ["Janma-Kundali.pdf", "Janma-Patrika-Comprehensive.pdf", "Janma-Patrika-Essential.pdf"]
+    for kind, name in (("kundali", "Janma-Kundali.pdf"), ("essential", "Janma-Patrika-Essential.pdf"), ("comprehensive", "Janma-Patrika-Comprehensive.pdf")):
+        r = client.post("/v1/report.pdf", params={"kind": kind}, json=BODY)
+        pages = _pdf_text(r.content)
+        assert r.headers["x-report-fingerprint"] == fp and int(r.headers["x-report-pages"]) == len(pages)
+        for text in (" ".join(pages), " ".join(_pdf_text(files.read(name)))):
+            assert fp in text, kind
+            for g in chart["record"]["grahas"].values():
+                assert g["degrees_in_rashi_dms"].split("'")[0] in text, kind
+            assert "Purva Phalguni" in text and "26°08" in text and "September 14, 2028" in text, kind
+
+
+def test_EXP_002_a_report_is_refused_when_its_data_disagrees_with_the_calculation():
+    import copy
+    from datetime import date, datetime, time, timezone
+    from jyotisha.birth import BirthInput
+    from jyotisha.chart import build_bundle
+    from jyotisha.report import ExportMismatch, build_kundali, verify_export
+    good = build_bundle(BirthInput(date(1990, 1, 15), time(6, 30), 12.9716, 77.5946, "Bengaluru, India", "Asia/Kolkata", None))
+    verify_export(good)
+    for change in (lambda b: b["vargas"]["1"]["placements"].__setitem__("Venus", 9),          # a planet moved to another sign
+                   lambda b: b["vargas"]["9"]["placements"].__setitem__("Moon", 1),
+                   lambda b: b["record"]["birth_identity"].__setitem__("nakshatra_pada", 3),
+                   lambda b: b["dasha"]["mahadashas"][3].__setitem__("end", "2026-01-05T00:00:00+00:00")):
+        bad = copy.deepcopy(good)
+        change(bad)
+        with pytest.raises(ExportMismatch):
+            verify_export(bad)
+    assert build_kundali(good, datetime(2026, 12, 9, tzinfo=timezone.utc))[:5] == b"%PDF-"
+
+
+def test_EXP_003_fingerprint_changes_with_every_material_setting():
+    seen = set()
+    for extra in ({}, {"config": {"node_type": "true"}}, {"config": {"ayanamsha": "raman"}}, {"birth_time": "06:31:00"}, {"latitude": 12.98}, {"birth_date": "1990-01-16"}):
+        seen.add(client.post("/v1/chart", json={**BODY, **extra}).json()["record"]["fingerprint"])
+    assert len(seen) == 6
+    assert client.post("/v1/chart", json=BODY).json()["record"]["fingerprint"] == client.post("/v1/chart", json=BODY).json()["record"]["fingerprint"]
