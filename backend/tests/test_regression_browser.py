@@ -97,7 +97,7 @@ def test_E2E_001_landing_states_the_product_and_shows_a_calculated_sample(live_s
     sample = client.get("/v1/sample").json()
     lagna = sample["vargas"]["1"]["placements"]["Lagna"]
     assert page.locator(f'#sample-chart .sign[data-rashi="{lagna}"]').get_attribute("class").split().count("lagna") == 1
-    body = page.locator("body").inner_text()
+    body = page.locator("body").inner_text().replace("South Indian Rashi chart", "").replace("South Indian birth chart", "")      # the layout may be named
     for banned in ("South Indian", "Beta", "beta", "Ask My Astrologer", "prototype", "experimental", "AI"):
         assert banned not in body.split() and f" {banned} " not in body, banned
     credit = page.locator("p.credit")
@@ -486,7 +486,7 @@ def test_GA_001_usage_events_fire_once_per_success_with_fixed_names_only(live_se
         with page.expect_download():
             page.locator(f'[data-action="download-{kind}"]').click()
         _until(page, lambda: page.locator(f'[data-action="download-{kind}"]').is_enabled())
-    assert events()[2:] == ["pdf-download-kundali", "pdf-download-essential", "pdf-download-comprehensive", "pdf-download-kundali"]
+    assert events()[2:] == ["pdf-download-option-1", "pdf-download-option-2", "pdf-download-option-3", "pdf-download-option-1"]
     page.route("**/v1/report.pdf**", lambda route: route.fulfill(status=500, content_type="application/json", body='{"detail": {"message": "x"}}'))
     page.locator('[data-action="download-essential"]').click()
     page.locator('.dl-card[data-report="essential"] .notice.error').wait_for()
@@ -509,7 +509,7 @@ def test_GA_002_events_carry_no_birth_detail_and_the_page_works_without_the_coun
     sent = json.dumps(page.evaluate("window.__gc"))
     for secret in ("1990", "06:30", "6.30", "Bengaluru", "12.97", "77.59", "Dhanu", "Simha", "Purva", "Phalguni"):
         assert secret not in sent, secret
-    allowed = {"birth-chart-generated", "pdf-download-kundali", "pdf-download-essential", "pdf-download-comprehensive", "pdf-download-all-zip",
+    allowed = {"birth-chart-generated", "pdf-download-option-1", "pdf-download-option-2", "pdf-download-option-3", "pdf-download-all-zip",
                "pdf-download-single-chart", "question-asked"}
     for e in page.evaluate("window.__gc"):
         assert set(e) <= {"path", "title", "referrer", "event", "no_session"}
@@ -687,4 +687,135 @@ def test_HOME_001_understanding_jyotisha_introduction(live_server, browser, size
     page.get_by_role("button", name="Calculate my chart").click()
     page.get_by_role("heading", name="Verify your birth identity").wait_for()               # chart creation still works
     assert page.errors == []
+    ctx.close()
+
+
+@pytest.mark.parametrize("size", ["w390", "desktop"])
+def test_HOME_002_sample_caption_and_three_free_reports(live_server, browser, size):
+    ctx, page = _page(browser, size)
+    page.goto(live_server)
+    page.locator("#sample-chart .kundli").wait_for()
+    cap = page.locator(".sample-caption").inner_text()
+    assert "Explore a sample Janma Kundali" in cap
+    assert "See how birth details translate into a South Indian Rashi chart, with planetary placements, Lagna, Rashi, Nakshatra and Dasha." in cap
+    assert "Illustrative birth details, calculated by the same engine used for your chart." in cap and "invented birth" in cap
+    centre = page.locator("#sample-chart .center").inner_text()
+    assert "Lagna" in centre and "Moon in" in centre                                           # the chart itself is still the real one
+    sec = page.locator("#free-reports")
+    assert sec.get_by_role("heading", name="Three free PDF reports. One complete birth chart.").is_visible()
+    text = sec.inner_text()
+    assert "Download, save and revisit your Janma Patrika with three reports designed for different levels of detail." in text
+    assert sec.locator("h3").all_inner_texts() == ["Traditional One-Page Janma Kundali", "Essential Janma Patrika", "Comprehensive Janma Patrika"]
+    for line in ("A compact reference with your South Indian birth chart, planetary positions, birth details and Dasha information.",
+                 "A concise overview of your birth identity, Rashi and Navamsa charts, planetary placements and major planetary periods.",
+                 "An in-depth report covering divisional charts, all 16 areas of life, Yoga analysis, Dasha timing and detailed chart interpretations."):
+        assert line in text
+    assert sec.locator(".free-tag").count() == 3 and sec.locator(".card, button").count() == 0      # resources, not pricing cards
+    order = page.evaluate("[...document.querySelectorAll('#app > section')].map(s => s.id || s.className || s.getAttribute('aria-labelledby'))")
+    assert order.index("free-reports") == [i for i, o in enumerate(order) if o == "what-title"][0] + 1
+    assert page.locator(".feature").count() == 6 and page.locator(".hero").get_by_role("button", name="Create my birth chart").is_visible()
+    assert page.evaluate(NO_SIDEWAYS) and page.errors == []
+    ctx.close()
+
+
+def test_HOME_003_sample_chart_opens_in_full_without_saving_or_counting(live_server, browser, tmp_path):
+    ctx, page = _page(browser)
+    _with_counter(page, live_server)
+    page.goto(live_server)
+    page.locator('[data-action="open-sample"]').click()
+    page.locator("#area-grid").wait_for()
+    banner = page.locator("#sample-banner").inner_text()
+    assert "Sample chart." in banner and "Illustrative birth details" in banner and "Nothing here describes you." in banner
+    sample = client.get("/v1/sample").json()["record"]["birth_identity"]
+    assert sample["janma_nakshatra"] in page.locator("#identity-card").inner_text()
+    assert page.locator('#main-nav [data-tab="settings"]').count() == 0
+    for key in ("kundli", "planets", "dasha", "areas", "downloads"):
+        _tab(page, key)
+        assert page.locator("#sample-banner").is_visible(), key                                # every screen says it is a sample
+    _tab(page, "areas")
+    page.locator('#area-grid [data-area="career_profession_purpose"]').click()
+    page.locator("#area-reading .direct").wait_for()
+    _tab(page, "downloads")
+    with page.expect_download() as d:
+        page.locator('[data-action="download-kundali"]').click()
+    assert d.value.suggested_filename == "Janma-Kundali.pdf"
+    assert page.evaluate(f"localStorage.getItem('{STORE}')") is None                           # nothing saved
+    assert [e["path"] for e in page.evaluate("window.__gc") if e.get("event")] == []           # nothing counted as a chart or a download
+    page.locator('[data-action="sample-create"]').click()
+    assert page.locator("#bdate").input_value() == "" and page.locator("#sample-banner").count() == 0      # the form opens empty, not prefilled with the sample
+    page.fill("#bdate", "1985-03-02"); page.fill("#bplace", "Chenn"); page.locator(".suggestions button", has_text="Chennai").first.click(); page.fill("#btime", "09:15")
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    assert [e["path"] for e in page.evaluate("window.__gc") if e.get("event")] == ["birth-chart-generated"]
+    assert page.errors == []
+    ctx.close()
+
+
+def test_HOME_004_closing_the_sample_returns_to_the_landing_page(live_server, browser):
+    ctx, page = _page(browser, "w390")
+    page.goto(live_server)
+    page.locator('[data-action="open-sample"]').click()
+    page.locator("#area-grid").wait_for()
+    assert page.evaluate(NO_SIDEWAYS)
+    page.locator('[data-action="sample-close"]').click()
+    page.get_by_role("heading", name="Your Vedic birth chart, understood in depth.").wait_for()
+    assert page.locator("#sample-banner").count() == 0 and page.locator("#main-nav").is_hidden()
+    assert page.evaluate(f"localStorage.getItem('{STORE}')") is None and page.errors == []
+    page.reload()
+    page.get_by_role("heading", name="Your Vedic birth chart, understood in depth.").wait_for()      # a reload does not reopen the sample as if it were the visitor's chart
+    ctx.close()
+
+
+def test_GA_003_the_six_step_counting_sequence_in_one_browser_session(live_server, browser):
+    """The sequence set out for acceptance. Counts are read from a recorder standing in for GoatCounter."""
+    ctx, page = _page(browser)
+    _with_counter(page, live_server)
+    charts = lambda: [e for e in page.evaluate("window.__gc") if e.get("event") and e["path"] == "birth-chart-generated"]
+    page.goto(live_server)
+
+    def generate(date, hhmm, typed, pick, first=False):
+        if first:
+            page.get_by_role("button", name="Create my birth chart").first.click()
+        page.fill("#bdate", date)
+        if page.locator("#bplace").count():
+            page.fill("#bplace", typed)
+            page.locator(".suggestions button", has_text=pick).first.click()
+        page.fill("#btime", hhmm)
+        page.get_by_role("button", name="Calculate my chart").click()
+        page.get_by_role("heading", name="Verify your birth identity").wait_for()
+
+    generate("1990-01-15", "06:30", "Bengal", "Bengaluru", first=True)
+    assert len(charts()) == 1                                                              # first successful generation
+    page.get_by_role("button", name="Something is incorrect. Edit my birth details").click()
+    generate("1985-03-02", "09:15", "Bengal", "Bengaluru")
+    assert len(charts()) == 2                                                              # different birth details
+    page.get_by_role("button", name="Something is incorrect. Edit my birth details").click()
+    generate("1990-01-15", "06:30", "Bengal", "Bengaluru")
+    assert len(charts()) == 3                                                              # the first details again. Counted again, never deduplicated
+    page.get_by_role("button", name="Something is incorrect. Edit my birth details").click()
+    page.fill("#bdate", "2999-01-01")
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.locator('.notice.error[role="alert"]').wait_for()
+    assert len(charts()) == 3                                                              # an invalid generation
+    page.fill("#bdate", "1990-01-15")
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("heading", name="Verify your birth identity").wait_for()
+    assert len(charts()) == 4
+    page.get_by_role("button", name="These are correct. Open my chart").click()
+    page.locator("#area-grid").wait_for()
+    page.reload()                                                                          # refresh, which also reopens the saved chart
+    page.locator("#area-grid").wait_for()
+    assert [e["path"] for e in page.evaluate("window.__gc") if e.get("event")] == []       # a fresh page load. No chart event from the refresh or the reopen
+    assert all(e["no_session"] is True and e["event"] is True for e in page.evaluate("window.__gc") if e.get("event"))
+    _tab(page, "ask")
+    page.fill("#chat-input", "Tell me about my career"); page.get_by_role("button", name="Ask", exact=True).click()
+    page.locator(".msg.bot .direct").first.wait_for()
+    _tab(page, "downloads")
+    with page.expect_download():
+        page.locator('[data-action="download-zip"]').click()
+    _until(page, lambda: "Saved" in page.locator("#zip-status").inner_text())
+    sent = page.evaluate("window.__gc")
+    assert [e["path"] for e in sent if e.get("event")] == ["question-asked", "pdf-download-all-zip"]
+    views = [e["path"] for e in sent if not e.get("event")]
+    assert views and all(v.startswith("/") for v in views)                                 # page views stay separate from events
     ctx.close()

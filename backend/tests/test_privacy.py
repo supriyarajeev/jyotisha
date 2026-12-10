@@ -34,7 +34,7 @@ def test_frontend_talks_to_no_third_party():
     assert set(re.findall(r'fetchFile\("(/[^"?]*)', js)) == {"/v1/report.pdf", "/v1/reports.zip"}
     # Usage events are fixed names. Nothing built from the chart or the form can reach the counter.
     names = re.search(r"var EVENTS = \{(.*?)\};", js, re.S).group(1)
-    assert set(re.findall(r'"([a-z-]+)"', names)) == {"birth-chart-generated", "pdf-download-kundali", "pdf-download-essential", "pdf-download-comprehensive",
+    assert set(re.findall(r'"([a-z0-9-]+)"', names)) == {"birth-chart-generated", "pdf-download-option-1", "pdf-download-option-2", "pdf-download-option-3",
                                                       "pdf-download-all-zip", "pdf-download-single-chart", "question-asked"}
     assert js.count("goatcounter.count(") == 2 and js.count("no_session: true") == 1
     assert "document.cookie" not in js

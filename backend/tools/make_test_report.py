@@ -28,7 +28,7 @@ GROUP = OrderedDict([
     ("REP", ("Repetition in the full report", "tests/test_refinement.py")),
     ("PLN", ("Plain language layer", "tests/test_refinement.py")), ("YOG", ("Yoga audit", "tests/test_refinement.py")),
     ("EXP", ("Export consistency", "tests/test_refinement.py")), ("GA", ("Usage events", "tests/test_regression_browser.py")),
-    ("HOME", ("Landing page introduction", "tests/test_regression_browser.py")),
+    ("HOME", ("Landing page. Introduction, sample chart, free reports", "tests/test_regression_browser.py")),
     ("WAKE", ("Engine wake up and request economy", "tests/test_regression_browser.py")),
     ("AST", ("Astronomical validation, Chennai fixture", "tests/test_fixture_chennai.py")),
 ])

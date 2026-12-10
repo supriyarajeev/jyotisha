@@ -460,3 +460,14 @@ details.gloss.yoga > summary { display: flex; flex-wrap: wrap; gap: .4rem .7rem;
 .key-elements ul { margin: .5rem 0 .9rem; padding-left: 1.2rem; }
 .key-elements li { margin: .35rem 0; }
 .key-elements li strong { font-family: var(--serif); color: var(--indigo); }
+
+/* Sample chart caption, sample mode banner and the three reports on the landing page */
+.sample-caption { text-align: center; margin-top: .9rem; }
+.sample-caption .sample-title { font-size: 1.15rem; margin: 0 0 .3rem; }
+.sample-caption p { margin: 0 0 .3rem; }
+.sample-link { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
+.sample-banner { border: 1px solid var(--gold); border-left: 4px solid var(--gold); background: var(--card); border-radius: 8px; padding: .8rem 1rem; margin-bottom: 1.25rem; display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; justify-content: space-between; }
+.sample-banner p { margin: 0; flex: 1 1 18rem; }
+.sample-banner .actions { margin: 0; }
+.free-reports .reports-lead { text-align: center; max-width: 40rem; margin: 0 auto 1.4rem; color: var(--slate); }
+.free-tag { display: inline-block; margin-top: .5rem; font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: var(--jade); }

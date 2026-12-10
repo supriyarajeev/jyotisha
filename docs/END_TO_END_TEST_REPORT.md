@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 06.16 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 06.31 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 913 |
-| Passed | 912 |
+| Automated tests collected | 918 |
+| Passed | 917 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 161 seconds |
+| Run time | 171 seconds |
 
 ## 2. Result by suite
 
@@ -27,12 +27,12 @@ Generated 10 December 2026, 06.16 UTC from a real run of the complete suite on t
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 92 | 92 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 35 | 35 | 0 | 0 |
+| `test_regression_browser.py` | 40 | 40 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 913 | 912 | 0 | 1 |
+| Total | 918 | 917 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -360,14 +360,19 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 |---|---|---|---|---|
 | GA 001 | Usage events fire once per success with fixed names only | As expected | Pass | `tests/test_regression_browser.py::test_GA_001_usage_events_fire_once_per_success_with_fixed_names_only` |
 | GA 002 | Events carry no birth detail and the page works without the counter | As expected | Pass | `tests/test_regression_browser.py::test_GA_002_events_carry_no_birth_detail_and_the_page_works_without_the_counter` |
+| GA 003 | The six step counting sequence in one browser session | As expected | Pass | `tests/test_regression_browser.py::test_GA_003_the_six_step_counting_sequence_in_one_browser_session` |
 
-### Landing page introduction
+### Landing page. Introduction, sample chart, free reports
 
 | Test ID | Description and expected result | Actual result | Status | Evidence |
 |---|---|---|---|---|
 | HOME 001 | Understanding jyotisha introduction (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_HOME_001_understanding_jyotisha_introduction[desktop]` |
 | HOME 001 | Understanding jyotisha introduction (w320) | As expected | Pass | `tests/test_regression_browser.py::test_HOME_001_understanding_jyotisha_introduction[w320]` |
 | HOME 001 | Understanding jyotisha introduction (w390) | As expected | Pass | `tests/test_regression_browser.py::test_HOME_001_understanding_jyotisha_introduction[w390]` |
+| HOME 002 | Sample caption and three free reports (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_HOME_002_sample_caption_and_three_free_reports[desktop]` |
+| HOME 002 | Sample caption and three free reports (w390) | As expected | Pass | `tests/test_regression_browser.py::test_HOME_002_sample_caption_and_three_free_reports[w390]` |
+| HOME 003 | Sample chart opens in full without saving or counting | As expected | Pass | `tests/test_regression_browser.py::test_HOME_003_sample_chart_opens_in_full_without_saving_or_counting` |
+| HOME 004 | Closing the sample returns to the landing page | As expected | Pass | `tests/test_regression_browser.py::test_HOME_004_closing_the_sample_returns_to_the_landing_page` |
 
 ### Engine wake up and request economy
 

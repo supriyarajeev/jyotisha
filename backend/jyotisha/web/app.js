@@ -38,6 +38,7 @@
     sample: null,
     startError: null,
     showDeg: true,
+    sampleMode: false,
     showHouse: true,
     areas: null,
     areaKey: null,
@@ -130,6 +131,7 @@
     } catch (e) { return null; }
   }
   function save() {
+    if (state.sampleMode) return;                    // the sample chart never touches the visitor's saved details
     try {
       window.localStorage.setItem(STORE_KEY, JSON.stringify({
         form: state.form, config: state.config, confirmed: state.confirmed
@@ -137,6 +139,7 @@
     } catch (e) { /* storage unavailable, the session still works */ }
   }
   function clearSaved() {
+    if (state.sampleMode) return;
     try { window.localStorage.removeItem(STORE_KEY); } catch (e) { /* nothing to clear */ }
   }
 
@@ -180,11 +183,12 @@
   }
   /* Usage events. Every call is one fixed name from this list and nothing else, so no birth detail can be sent.
      no_session makes each successful action count, including repeats by the same visitor. */
-  var EVENTS = { chart: "birth-chart-generated", kundali: "pdf-download-kundali", essential: "pdf-download-essential",
-    comprehensive: "pdf-download-comprehensive", zip: "pdf-download-all-zip", single: "pdf-download-single-chart", question: "question-asked" };
+  var EVENTS = { chart: "birth-chart-generated", kundali: "pdf-download-option-1", essential: "pdf-download-option-2",
+    comprehensive: "pdf-download-option-3", zip: "pdf-download-all-zip", single: "pdf-download-single-chart", question: "question-asked" };
   function trackEvent(key) {
     try {
       var name = EVENTS[key];
+      if (state.sampleMode) return;                  // looking at the sample chart is not usage of one's own chart
       if (!name || !COUNTING || !window.goatcounter || typeof window.goatcounter.count !== "function") return;
       window.goatcounter.count({ path: name, title: name, referrer: "", event: true, no_session: true });
     } catch (e) { /* counting must never break the page */ }
@@ -290,6 +294,7 @@
     nav.hidden = !show;
     if (!show) return;
     TABS.forEach(function (t) {
+      if (state.sampleMode && t[0] === "settings") return;       // the sample has no settings of its own
       nav.appendChild(el("button", {
         type: "button", text: t[1], "data-tab": t[0], "aria-current": state.tab === t[0] ? "page" : null,
         onclick: function () { go("app", t[0]); }
@@ -369,7 +374,11 @@
         ),
         el("div", { class: "hero-chart", id: "sample" },
           sampleSlot,
-          el("p", { class: "muted small caption", text: (state.sample ? state.sample.label + ". " : "") + "An invented birth, drawn by the same engine that will calculate yours." }))
+          el("div", { class: "sample-caption" },
+            el("h2", { class: "sample-title", text: "Explore a sample Janma Kundali" }),
+            el("p", { class: "small", text: "See how birth details translate into a South Indian Rashi chart, with planetary placements, Lagna, Rashi, Nakshatra and Dasha." }),
+            el("p", { class: "muted small", id: "sample-disclosure", text: "Illustrative birth details, calculated by the same engine used for your chart." + (state.sample ? " " + state.sample.label + ", an invented birth." : "") }),
+            state.sample ? el("button", { class: "link-btn sample-link", type: "button", "data-action": "open-sample", text: "Explore sample chart \u2192", onclick: openSample }) : null))
       ),
       el("hr", { class: "rule-gold" }),
       el("section", { class: "about-jyotisha", id: "understanding-jyotisha", "aria-labelledby": "about-title" },
@@ -404,7 +413,17 @@
           feature("Ask Jyotisha", "Ask your own questions. Every answer cites the placements in your chart that it rests on.")
         )
       ),
-      el("hr", { class: "rule-gold" }),
+            el("section", { class: "free-reports", id: "free-reports", "aria-labelledby": "reports-title" },
+        el("h2", { id: "reports-title", class: "center-title", text: "Three free PDF reports. One complete birth chart." }),
+        el("p", { class: "reports-lead", text: "Download, save and revisit your Janma Patrika with three reports designed for different levels of detail." }),
+        el("ol", { class: "steps reports" },
+          [["Traditional One-Page Janma Kundali", "A compact reference with your South Indian birth chart, planetary positions, birth details and Dasha information."],
+           ["Essential Janma Patrika", "A concise overview of your birth identity, Rashi and Navamsa charts, planetary placements and major planetary periods."],
+           ["Comprehensive Janma Patrika", "An in-depth report covering divisional charts, all 16 areas of life, Yoga analysis, Dasha timing and detailed chart interpretations."]].map(function (r, i) {
+            return el("li", { class: "step" }, el("span", { class: "step-n", "aria-hidden": "true", text: "0" + (i + 1) }),
+              el("h3", { text: r[0] }), el("p", { text: r[1] }), el("span", { class: "free-tag", text: "Free PDF download" }));
+          }))),
+el("hr", { class: "rule-gold" }),
       el("section", { class: "grid two", id: "explore" },
         el("div", { class: "card" },
           el("h2", { text: "Calculation method" }),
@@ -552,6 +571,7 @@
       submit.disabled = true;
       submit.textContent = "";
       append(submit, [el("span", { class: "spinner", "aria-hidden": "true" }), "Calculating"]);
+      state.sampleMode = false;
       calculate().then(function () {
         state.confirmed = false; state.chat = []; state.varga = 1;
         go("confirm");
@@ -929,10 +949,10 @@
 
   function runningCard() {
     var r = state.bundle.running;
-    if (!r) return el("div", { class: "card" }, el("h3", { text: "Current Dasha" }), el("p", { class: "small muted", text: "Today falls outside the 120 year cycle calculated for this chart." }));
+    if (!r) return el("div", { class: "card" }, el("h3", { text: "Current periods" }), el("p", { class: "small muted", text: "Today falls outside the 120 year cycle calculated for this chart." }));
     function row(k, x) { return [el("dt", { text: k }), el("dd", { text: x.lord + ", until " + fmtDay(x.end) })]; }
     return el("div", { class: "card", id: "running-card" },
-      el("h3", { text: "Current Dasha" }),
+      el("h3", { text: "Current periods" }),
       el("dl", { class: "kv" }, row("Mahadasha", r.mahadasha), row("Antardasha", r.antardasha), row("Pratyantardasha", r.pratyantardasha)),
       el("div", { class: "actions", style: "margin-top:1rem" },
         el("button", { class: "btn quiet", type: "button", text: "Open the Dasha timeline", onclick: function () { go("app", "dasha"); } })));
@@ -941,7 +961,7 @@
   function tabDashboard(rec) {
     loadAreas();
     return [
-      el("div", { class: "section-title" }, el("h2", { text: "Your Janma Patrika" }),
+      el("div", { class: "section-title" }, el("h2", { text: state.sampleMode ? "Sample Janma Patrika" : "Your Janma Patrika" }),
         el("span", { class: "muted small", text: niceDate(rec.input.birth_date) + " · " + (rec.input.place_name || "") })),
       el("div", { class: "card", id: "identity-card" }, identityTiles(rec)),
       el("div", { class: "grid two", style: "margin-top:1.25rem" },
@@ -1504,6 +1524,43 @@
 
   /* ---------- settings ---------- */
 
+  /* Sample chart. The invented birth shown on the landing page, opened in the full application. It is calculated by the
+     same engine through the same request as a visitor's chart. Nothing is saved and nothing is counted. */
+  function openSample() {
+    if (!state.sample) return;
+    var inp = state.sample.record.input;
+    var body = { birth_date: inp.birth_date, birth_time: inp.birth_time, latitude: inp.latitude, longitude: inp.longitude,
+      place_name: inp.place_name, timezone_id: inp.timezone_id || null, config: { ayanamsha: "lahiri", node_type: "mean" } };
+    state.view = "loading"; render();
+    state.lastBody = body;
+    api("/v1/chart", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (bundle) {
+      state.bundle = bundle; state.record = bundle.record;
+      state.lessons = null; state.areas = null; state.areasError = null; state.areaCache = {}; state.periods = {}; state.dsel = null; state.downloads = {};
+      state.chat = []; state.varga = 1; state.selected = "Moon"; state.areaKey = null;
+      state.sampleMode = true; state.confirmed = true;
+      go("app", "dashboard");
+    }).catch(function (err) {
+      state.record = null; state.view = "landing"; state.startError = "The sample chart could not be opened just now. " + err.message; render();
+    });
+  }
+  function exitSample(toForm) {
+    var keep = state.form;
+    state.sampleMode = false;
+    resetChart();
+    state.form = keep;
+    if (toForm) { go("form"); return; }
+    state.view = "landing"; render();
+    openSaved();                                     // a visitor who had a chart of their own gets it back
+  }
+  function sampleBanner() {
+    return el("div", { class: "sample-banner", id: "sample-banner", role: "note" },
+      el("p", null, el("strong", { text: "Sample chart. " }),
+        "Illustrative birth details, calculated by the same engine used for your chart. Nothing here describes you."),
+      el("div", { class: "actions" },
+        el("button", { class: "btn", type: "button", "data-action": "sample-create", text: "Create my birth chart", onclick: function () { exitSample(true); } }),
+        el("button", { class: "btn quiet", type: "button", "data-action": "sample-close", text: "Close the sample", onclick: function () { exitSample(false); } })));
+  }
+
   function resetChart() {
     state.record = null; state.bundle = null; state.chat = []; state.lessons = null; state.lastBody = null; state.varga = 1;
     state.confirmed = false; state.selected = "Moon"; state.areas = null; state.areaCache = {}; state.areaKey = null; state.periods = {}; state.dsel = null;
@@ -1641,6 +1698,7 @@
       : state.view === "confirm" ? viewConfirm()
       : state.view === "app" ? viewApp()
       : viewLanding();
+    if (state.view === "app" && state.sampleMode) app.appendChild(sampleBanner());
     append(app, view);
   }
 
@@ -1649,6 +1707,7 @@
   document.getElementById("privacy-link").addEventListener("click", function () { go("privacy"); });
   document.getElementById("method-link").addEventListener("click", function () { go("method"); });
   document.getElementById("brand").addEventListener("click", function () {
+    if (state.sampleMode) { exitSample(false); return; }
     state.record && state.confirmed ? go("app", "dashboard") : go("landing");
   });
 

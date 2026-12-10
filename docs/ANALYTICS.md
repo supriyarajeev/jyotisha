@@ -8,10 +8,10 @@ Every event is sent by one function, `trackEvent` in `web/app.js`, with `event: 
 
 | Event name | Sent when | Not sent when |
 |---|---|---|
-| `birth-chart-generated` | The birth form was submitted, the engine returned a valid chart and the birth identity screen was shown | Opening the site, the sample chart, an invalid form, a failed calculation, a reload of a saved chart, a change of settings, moving between tabs |
-| `pdf-download-kundali` | The one page Kundali arrived in full and was handed to the browser | The request failed |
-| `pdf-download-essential` | Same, for the Essential report | Same |
-| `pdf-download-comprehensive` | Same, for the Comprehensive report | Same |
+| `birth-chart-generated` | The birth form was submitted, the engine returned a valid chart and the birth identity screen was shown | Opening the site, the sample chart, an invalid form, a failed calculation, the sample chart experience, a reload of a saved chart, a change of settings, moving between tabs |
+| `pdf-download-option-1` | Option 1, the Traditional Janma Kundali, arrived in full and was handed to the browser | The request failed |
+| `pdf-download-option-2` | Option 2, the Essential Janma Patrika. Same rule | Same |
+| `pdf-download-option-3` | Option 3, the Comprehensive Janma Patrika. Same rule | Same |
 | `pdf-download-all-zip` | The ZIP of all three arrived | Same |
 | `pdf-download-single-chart` | A single divisional chart PDF arrived | Same |
 | `question-asked` | A question was answered in Ask Jyotisha | |
