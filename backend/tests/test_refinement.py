@@ -367,8 +367,10 @@ def test_PDF_005_report_differs_by_birth_and_never_reuses_another_chart():
 
 def test_PDF_006_page_offers_all_three_downloads():
     js = (WEB / "app.js").read_text()
-    for needed in ("Download Kundali (PDF)", "Your birth chart reports", "Traditional Janma Kundali", "Essential Janma Patrika", "Comprehensive Janma Patrika",
-                   "Download all three (ZIP)", "This chart only, D", '"?varga=" + n', '"?paper=" + paperSize()', "US Letter", "A4",
+    for gone in ("Download Kundali (PDF)", "This chart only, D", "Download your birth chart", "Print this page"):
+        assert gone not in js, gone                                    # one place for files. No direct download elsewhere
+    for needed in ("View downloads", "Your PDF reports", "Traditional Janma Kundali", "Essential Janma Patrika", "Comprehensive Janma Patrika",
+                   "Download all three (ZIP)", '"?varga=" + n', '"&paper=" + paperSize()', "US Letter", "A4",
                    "Janma-Kundali.pdf", "Janma-Patrika-Essential.pdf", "Janma-Patrika-Comprehensive.pdf"):
         assert needed in js, needed
 

@@ -15,8 +15,8 @@ client = TestClient(app)
 BODY = {"birth_date": "1990-01-15", "birth_time": "06:30:00", "latitude": 12.9716, "longitude": 77.5946, "place_name": "Bengaluru, India"}
 SIZES = {"w320": (320, 640), "w360": (360, 740), "w375": (375, 667), "w390": (390, 800), "w414": (414, 896), "w430": (430, 932),
          "landscape": (844, 390), "w768": (768, 1024), "tablet": (820, 1100), "w1024": (1024, 768), "desktop": (1366, 850)}
-TABS = [("dashboard", "Overview"), ("kundli", "Birth Chart"), ("planets", "Planets"), ("dasha", "Dasha"), ("areas", "Life Areas"),
-        ("ask", "Ask Jyotisha"), ("learn", "Learn"), ("downloads", "Downloads"), ("settings", "Settings")]
+TABS = [("dashboard", "Overview"), ("kundli", "Birth Chart"), ("areas", "Life Areas"), ("ask", "Ask Jyotisha"), ("dasha", "Dasha"),
+        ("planets", "Planets"), ("learn", "Learn"), ("downloads", "Downloads"), ("settings", "Settings")]
 STORE = "jyotisha.profile.v1"
 NO_SIDEWAYS = "document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"
 
@@ -340,9 +340,10 @@ def test_E2E_013_kundali_pdf_downloads_and_agrees_with_the_screen(live_server, b
     ctx, page = _page(browser)
     _open(page, live_server)
     _tab(page, "kundli")
+    page.locator('#app [data-action="open-downloads"]').click()                            # the chart page sends the reader to the one place for files
     page.select_option("#paper-size", "a4")
     with page.expect_download() as d:
-        page.locator('#downloads-card [data-action="download-kundli"]').click()
+        page.locator('[data-action="download-kundali"]').click()
     path = tmp_path / d.value.suggested_filename
     d.value.save_as(path)
     assert d.value.suggested_filename == "Janma-Kundali.pdf"
@@ -362,29 +363,29 @@ def test_E2E_014_downloads_tab_gives_all_three_reports_and_a_zip(live_server, br
     _open(page, live_server)
     page.locator('#explore-card, #app').first.wait_for()
     page.locator('[data-action="open-downloads"]').first.click()                           # reachable from the Overview
-    assert page.get_by_role("heading", name="Your birth chart reports").is_visible()
+    assert page.get_by_role("heading", name="Your PDF reports").is_visible()
+    assert "Three reports. Choose the level of detail you need." in page.locator(".section-title").inner_text()
     intro = page.locator("#downloads-for").inner_text()
-    fp = re.search(r"fingerprint ([0-9a-f]{16})", intro).group(1)                          # the fingerprint of the chart on screen
     assert "January 15, 1990" in intro and "Bengaluru" in intro
     assert page.locator(".dl-card").count() == 3
     want = {"kundali": ("Janma-Kundali.pdf", 1), "essential": ("Janma-Patrika-Essential.pdf", 3), "comprehensive": ("Janma-Patrika-Comprehensive.pdf", None)}
     texts = {}
     for kind, (name, n) in want.items():
         card = page.locator(f'.dl-card[data-report="{kind}"]')
-        assert "Not generated yet" in card.locator(".dl-status").inner_text() and name in card.inner_text() and "PDF" in card.inner_text()
+        assert not card.locator(".dl-status").is_visible() and "PDF" in card.inner_text() and card.get_by_role("button", name="Download PDF").count() == 1
         with page.expect_download() as d:
             card.locator(f'[data-action="download-{kind}"]').click()
         path = tmp_path / d.value.suggested_filename
         d.value.save_as(path)
         assert d.value.suggested_filename == name
-        _until(page, lambda: "Last generated today at" in card.locator(".dl-status").inner_text())
+        _until(page, lambda: "Downloaded today at" in card.locator(".dl-status").inner_text())
         _, pages = _pdf_pages(path)
         assert (len(pages) == n if n else len(pages) >= 14) and f"{len(pages)} page" in card.locator(".dl-status").inner_text()
-        assert fp in card.locator(".dl-status").inner_text()
         texts[kind] = " ".join(pages)
         assert card.locator(f'[data-action="view-{kind}"]').count() == 1
     # The same canonical values in all three files and on the screen.
     b = chart["record"]["birth_identity"]
+    fp = re.search(r"Fingerprint ([0-9a-f]{16})", texts["kundali"]).group(1)                # one calculation behind all three files
     for kind, text in texts.items():
         assert fp in text, kind
         assert b["janma_nakshatra"] in text and b["lagna"] in text and "26°08" in text, kind
@@ -400,9 +401,11 @@ def test_E2E_014_downloads_tab_gives_all_three_reports_and_a_zip(live_server, br
     _until(page, lambda: "Saved to your Downloads folder" in page.locator("#zip-status").inner_text())
     _tab(page, "kundli")
     page.locator('button[data-varga="10"]').click()
+    page.locator('#app [data-action="open-downloads"]').click()                            # the chart being viewed is carried over as the selection
+    assert page.input_value("#single-chart") == "10" and "dl-focus" in page.locator("#more-downloads").get_attribute("class")
     with page.expect_download() as d:
         page.locator('[data-action="download-chart"]').click()
-    assert d.value.suggested_filename == "Janma-Patrika-D10.pdf" and page.locator('[data-action="print"]').count() == 1
+    assert d.value.suggested_filename == "Janma-Patrika-D10.pdf"
     assert page.errors == []
     ctx.close()
 
@@ -415,12 +418,12 @@ def test_E2E_015_a_failed_report_shows_an_error_and_never_a_saved_state(live_ser
     card = page.locator('.dl-card[data-report="essential"]')
     card.locator('[data-action="download-essential"]').click()
     card.locator('.notice.error').wait_for()
-    assert "Nothing was saved" in card.locator(".notice.error").inner_text() and "Not generated yet" in card.locator(".dl-status").inner_text()
+    assert "Nothing was saved" in card.locator(".notice.error").inner_text() and not card.locator(".dl-status").is_visible()
     assert card.locator('[data-action="download-essential"]').inner_text() == "Try again" and card.locator('[data-action="download-essential"]').is_enabled()
     page.unroute("**/v1/report.pdf**")
     with page.expect_download():
         card.locator('[data-action="download-essential"]').click()                         # the retry works
-    _until(page, lambda: "Last generated" in card.locator(".dl-status").inner_text())
+    _until(page, lambda: "Downloaded today" in card.locator(".dl-status").inner_text())
     ctx.close()
 
 
@@ -561,8 +564,9 @@ def test_MOB_001_whole_journey_at_each_viewport(live_server, browser, size, tmp_
     page.locator('#main-chart [data-point="Moon"]').click(); check("planet panel")
     assert "Chandra" in page.locator("#profile").inner_text()
     page.locator('button[data-varga="9"]').click(); check("navamsa")
+    page.locator('#app [data-action="open-downloads"]').click(); check("downloads from the chart")
     with page.expect_download() as d:
-        page.locator('#downloads-card [data-action="download-kundli"]').click()
+        page.locator('[data-action="download-kundali"]').click()
     path = tmp_path / "k.pdf"
     d.value.save_as(path)
     assert path.read_bytes()[:5] == b"%PDF-"
@@ -586,7 +590,7 @@ def test_MOB_001_whole_journey_at_each_viewport(live_server, browser, size, tmp_
     small = page.evaluate("""() => [...document.querySelectorAll('button:not(.body-chip), select, input:not([type=checkbox]), summary')].filter(e => {
         const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 43.5; }).map(e => (e.className || e.tagName) + ' ' + e.textContent.trim().slice(0, 20))""")
     assert small == [], f"{size} {small}"
-    assert page.errors == [] and len(seen) == 11
+    assert page.errors == [] and len(seen) == 12
     ctx.close()
 
 
@@ -1179,4 +1183,93 @@ def test_FORM_002_dates_future_leap_and_old_and_correction_after_a_mistake(live_
     button.click()
     page.get_by_role("heading", name="Verify your birth identity").wait_for()
     assert page.posts[0].post_data_json["birth_time"].startswith("06:30")                 # the clock time goes as entered, not shifted to this device's zone
+    ctx.close()
+
+
+# ---------- Tab order and one place for downloads (version 0.8.4) ----------
+
+def _reports_seen(page):
+    seen = []
+    page.on("request", lambda r: seen.append(r.url.split("/v1/")[1]) if "/v1/report" in r.url else None)
+    return seen
+
+
+@pytest.mark.parametrize("size", ["w320", "w390", "desktop"])
+def test_NAV_001_tab_order_follows_the_reader_and_the_active_tab_is_marked(live_server, browser, size):
+    ctx, page = _page(browser, size)
+    _open(page, live_server)
+    shown = [(b.get_attribute("data-tab"), b.inner_text().strip()) for b in page.locator("#main-nav button").all()]
+    assert [t[1] for t in shown] == ["Overview", "Birth Chart", "Life Areas", "Ask Jyotisha", "Dasha", "Planets", "Learn", "Downloads", "Settings"]
+    for key, _ in shown:
+        _tab(page, key)
+        current = page.locator('#main-nav [aria-current="page"]')
+        assert current.count() == 1 and current.get_attribute("data-tab") == key and page.url.endswith("#" + key)
+        assert page.evaluate(NO_SIDEWAYS), key
+    assert page.errors == []
+    ctx.close()
+
+
+def test_NAV_002_back_forward_and_a_direct_link_open_the_right_tab(live_server, browser):
+    ctx, page = _page(browser)
+    seen = _reports_seen(page)
+    _open(page, live_server)
+    for key in ("kundli", "areas", "downloads"):
+        _tab(page, key)
+    page.go_back(); _until(page, lambda: page.locator('#main-nav [aria-current="page"]').get_attribute("data-tab") == "areas")
+    page.go_back(); _until(page, lambda: page.locator('#main-nav [aria-current="page"]').get_attribute("data-tab") == "kundli")
+    assert page.locator("#main-chart .kundli").is_visible()
+    page.go_forward(); page.go_forward()
+    _until(page, lambda: page.locator('#main-nav [aria-current="page"]').get_attribute("data-tab") == "downloads")
+    assert page.get_by_role("heading", name="Your PDF reports").is_visible()
+    page.goto(live_server + "/#downloads")                                                # a saved link, opened fresh
+    page.reload()
+    page.get_by_role("heading", name="Your PDF reports").wait_for()
+    assert page.locator(".dl-card").count() == 3
+    page.goto(live_server + "/#nonsense"); page.reload()
+    page.locator("#identity-card").wait_for()                                             # an unknown name falls back to the Overview
+    assert seen == [] and page.errors == []                                               # moving about built no report
+    ctx.close()
+
+
+def test_DL_001_every_page_points_to_downloads_and_only_downloads_saves_files(live_server, browser, tmp_path):
+    ctx, page = _page(browser, "w390")
+    seen = _reports_seen(page)
+    saved = []
+    page.on("download", lambda d: saved.append(d.suggested_filename))
+    _open(page, live_server)
+    outside = {}
+    for key, _ in TABS:
+        if key == "downloads":
+            continue
+        _tab(page, key)
+        page.wait_for_timeout(300)
+        buttons = page.locator("#app button, #app a")
+        labels = [t.strip() for t in buttons.all_inner_texts()]
+        assert not [t for t in labels if re.search(r"\bPDF\b|Download|ZIP", t) and t != "View downloads"], (key, labels)
+        assert page.locator('#app [data-action^="download-"], #app [data-action^="view-"], #app a[download]').count() == 0, key
+        outside[key] = page.locator('#app [data-action="open-downloads"]').count()
+        for i in range(outside[key]):
+            link = page.locator('#app [data-action="open-downloads"]').nth(i)
+            assert link.inner_text().strip() == "View downloads"
+            link.click()
+            assert page.get_by_role("heading", name="Your PDF reports").is_visible() and page.url.endswith("#downloads")
+            _tab(page, key)
+    assert outside["dashboard"] == 1 and outside["kundli"] == 1 and sum(outside.values()) == 2
+    assert seen == [] and saved == []                                                     # going to Downloads, by any route, builds and saves nothing
+    _tab(page, "downloads")
+    assert [t.strip() for t in page.locator(".dl-card h3").all_inner_texts()] == ["Traditional Janma Kundali", "Essential Janma Patrika", "Comprehensive Janma Patrika"]
+    text = page.locator(".dl-grid").inner_text()
+    for line in ("Your one-page birth chart reference.", "Key chart details, planetary placements and current Dasha.",
+                 "Detailed chart analysis and interpretations across 16 areas of life."):
+        assert line in text
+    assert page.locator(".dl-card ul").count() == 0 and page.evaluate(NO_SIDEWAYS)
+    for kind, name in (("kundali", "Janma-Kundali.pdf"), ("essential", "Janma-Patrika-Essential.pdf"), ("comprehensive", "Janma-Patrika-Comprehensive.pdf")):
+        for _ in range(2):                                                                # repeated downloads work and are counted once each
+            with page.expect_download() as d:
+                page.locator(f'[data-action="download-{kind}"]').click()
+            path = tmp_path / d.value.suggested_filename
+            d.value.save_as(path)
+            assert d.value.suggested_filename == name and path.read_bytes()[:5] == b"%PDF-"
+            _until(page, lambda: page.locator(f'[data-action="download-{kind}"]').is_enabled())
+    assert len([u for u in seen if u.startswith("report.pdf")]) == 6 and page.errors == []
     ctx.close()

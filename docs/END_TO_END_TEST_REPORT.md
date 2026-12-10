@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 07.21 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 08.03 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 970 |
-| Passed | 969 |
+| Automated tests collected | 975 |
+| Passed | 974 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 197 seconds |
+| Run time | 232 seconds |
 
 ## 2. Result by suite
 
@@ -28,12 +28,12 @@ Generated 10 December 2026, 07.21 UTC from a real run of the complete suite on t
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 63 | 63 | 0 | 0 |
+| `test_regression_browser.py` | 68 | 68 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 970 | 969 | 0 | 1 |
+| Total | 975 | 974 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -431,6 +431,21 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 |---|---|---|---|---|
 | FORM 001 | Calculate is enabled only when every detail is valid | As expected | Pass | `tests/test_regression_browser.py::test_FORM_001_calculate_is_enabled_only_when_every_detail_is_valid` |
 | FORM 002 | Dates future leap and old and correction after a mistake | As expected | Pass | `tests/test_regression_browser.py::test_FORM_002_dates_future_leap_and_old_and_correction_after_a_mistake` |
+
+### Tab order, history and direct links
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| NAV 001 | Tab order follows the reader and the active tab is marked (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_NAV_001_tab_order_follows_the_reader_and_the_active_tab_is_marked[desktop]` |
+| NAV 001 | Tab order follows the reader and the active tab is marked (w320) | As expected | Pass | `tests/test_regression_browser.py::test_NAV_001_tab_order_follows_the_reader_and_the_active_tab_is_marked[w320]` |
+| NAV 001 | Tab order follows the reader and the active tab is marked (w390) | As expected | Pass | `tests/test_regression_browser.py::test_NAV_001_tab_order_follows_the_reader_and_the_active_tab_is_marked[w390]` |
+| NAV 002 | Back forward and a direct link open the right tab | As expected | Pass | `tests/test_regression_browser.py::test_NAV_002_back_forward_and_a_direct_link_open_the_right_tab` |
+
+### One place for downloads
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| DL 001 | Every page points to downloads and only downloads saves files | As expected | Pass | `tests/test_regression_browser.py::test_DL_001_every_page_points_to_downloads_and_only_downloads_saves_files` |
 
 ### Place data, region names and time zones
 

@@ -255,6 +255,11 @@
   function go(view, tab) {
     state.view = view;
     if (tab) state.tab = tab;
+    // The open tab is kept in the address, as a tab name and nothing else, so Back, Forward and a saved link work.
+    try {
+      var want = view === "app" ? "#" + state.tab : "";
+      if ((window.location.hash || "") !== want) window.history.pushState(null, "", want || window.location.pathname);
+    } catch (e) { /* the page works without history */ }
     track("/" + view + (view === "app" ? "/" + state.tab : ""));
     if (engine.note) engineNote(false);
     render();
@@ -300,8 +305,14 @@
 
   /* ---------- navigation ---------- */
 
-  var TABS = [["dashboard", "Overview"], ["kundli", "Birth Chart"], ["planets", "Planets"], ["dasha", "Dasha"],
-    ["areas", "Life Areas"], ["ask", "Ask Jyotisha"], ["learn", "Learn"], ["downloads", "Downloads"], ["settings", "Settings"]];
+  // Ordered as a reader's journey. Identity, the chart, what it means, questions, timing, then the technical detail.
+  var TABS = [["dashboard", "Overview"], ["kundli", "Birth Chart"], ["areas", "Life Areas"], ["ask", "Ask Jyotisha"],
+    ["dasha", "Dasha"], ["planets", "Planets"], ["learn", "Learn"], ["downloads", "Downloads"], ["settings", "Settings"]];
+  function tabFromAddress() {
+    var h = (window.location.hash || "").replace(/^#/, "");
+    for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === h) return h;
+    return null;
+  }
 
   function renderNav() {
     nav.textContent = "";
@@ -1119,7 +1130,7 @@
           el("div", { class: "kundli-wrap" }, kundli(rec, function (n) { state.selected = n; go("app", "kundli"); }, 1, null, { selected: null })),
           el("div", { class: "actions", style: "justify-content:center" },
             el("button", { class: "btn", type: "button", text: "Open the birth chart", onclick: function () { go("app", "kundli"); } }),
-            allDownloadsButton("btn quiet"))
+            viewDownloads("btn quiet"))
         ),
         el("div", { class: "stack" },
           runningCard(),
@@ -1162,14 +1173,12 @@
             el("div", { class: "kundli-wrap" + (state.zoom ? " zoomed" : ""), id: "main-chart" }, kundli(rec, function (n) { state.selected = n; draw(); }, state.varga)),
             chartToggles(draw), chartLegend(),
             el("p", { class: "small muted", style: "text-align:center;margin:.75rem 0 0", text: "The tinted box with the corner mark is the Lagna. The small number in each box is its house. R marks a retrograde planet." }),
-            el("div", { class: "actions no-print", style: "justify-content:center" }, downloadButton("btn"),
-              chartButton(state.varga, state.varga === 1 ? "Rāśi" : v.name),
-              el("button", { class: "btn quiet", type: "button", "data-action": "print", text: "Print this page", onclick: function () { window.print(); } })),
+            el("div", { class: "actions no-print", style: "justify-content:center" }, viewDownloads("btn", state.varga === 1 ? null : "single")),
+            el("p", { class: "small muted no-print", style: "text-align:center;margin:.5rem 0 0", text: "All three PDF reports are in the Downloads tab." }),
             null
           ),
           el("div", { class: "stack" },
             el("div", { class: "card", "aria-live": "polite" }, inVarga, profilePanel(sel)),
-            downloadsCard(),
             el("div", { class: "card", id: "varga-info" },
               el("h3", { text: state.varga === 1 ? "Rāśi chart (D1)" : v.name + " (D" + state.varga + ")" }),
               el("p", { class: "small", text: "Used for. " + v.area + "." }),
@@ -1434,13 +1443,13 @@
 
   var REPORTS = [
     { kind: "kundali", title: "Traditional Janma Kundali", sub: "One-page chart", file: "Janma-Kundali.pdf", pages: "1 page, landscape",
-      desc: "Your traditional one-page birth chart. A quick reference you can save, print or share with an astrologer.",
+      desc: "Your one-page birth chart reference.",
       holds: ["D1 Rāśi chart with degrees", "Birth details and birth identity", "Planetary positions with Nakshatra and Pada", "Mahadasha and Antardasha tables"] },
     { kind: "essential", title: "Essential Janma Patrika", sub: "Quick reference", file: "Janma-Patrika-Essential.pdf", pages: "3 pages",
-      desc: "A compact report explaining your birth chart, planetary positions and major life periods. Ideal for regular reference.",
+      desc: "Key chart details, planetary placements and current Dasha.",
       holds: ["Rashi, Nakshatra, Pada and Lagna, explained simply", "D1 and D9 charts and planetary positions", "Your current planetary periods, read from your chart", "Upcoming periods and the complete Mahadasha reference"] },
     { kind: "comprehensive", title: "Comprehensive Janma Patrika", sub: "Full report", file: "Janma-Patrika-Comprehensive.pdf", pages: "About 20 pages",
-      desc: "Your detailed personal astrology report, with explanations of your chart, life areas, planetary relationships and Dasha periods.",
+      desc: "Detailed chart analysis and interpretations across 16 areas of life.",
       holds: ["All 13 divisional charts", "All 16 life areas with practical examples", "Yoga analysis, condition by condition", "Dasha periods, method, limits and a glossary"] }
   ];
   function paperSize() {
@@ -1487,32 +1496,16 @@
       if (done) done(null, err); else btn.title = err.message;
     });
   }
-  function downloadButton(cls) {
-    return el("button", { class: cls || "btn", type: "button", "data-action": "download-kundli", text: "Download Kundali (PDF)",
-      title: "One landscape page. The Rāśi chart, planetary positions, Moon and Lagna details and the Vimshottari Dasha.",
-      onclick: function (e) { downloadPdf(e.currentTarget, "?paper=" + paperSize(), "Janma-Kundali.pdf", "Preparing your Kundali", "kundali"); } });
-  }
-  function allDownloadsButton(cls, text) {
-    return el("button", { class: cls || "btn quiet", type: "button", "data-action": "open-downloads", text: text || "Download your birth chart",
-      onclick: function () { go("app", "downloads"); } });
+  /* The one way to reach reports from any other tab. It only opens the Downloads tab. Nothing is built or saved by it. */
+  function viewDownloads(cls, focus) {
+    return el("button", { class: cls || "btn quiet", type: "button", "data-action": "open-downloads", text: "View downloads",
+      onclick: function () { state.dlFocus = focus || null; go("app", "downloads"); } });
   }
   function paperChoice() {
     var sel = el("select", { id: "paper-size", "aria-label": "Paper size for the one page Kundali", onchange: function (e) { state.paper = e.target.value; } },
       el("option", { value: "letter", text: "US Letter" }), el("option", { value: "a4", text: "A4" }));
     sel.value = paperSize();
     return el("label", { class: "paper-choice small" }, el("span", { text: "Paper size for the one page Kundali" }), sel);
-  }
-  function downloadsCard() {
-    return el("div", { class: "card no-print", id: "downloads-card" },
-      el("h3", { text: "Download" }),
-      el("p", { class: "small", text: "The Kundali is one landscape page made for printing and sharing. The Downloads tab holds all three reports." }),
-      el("div", { class: "actions" }, downloadButton("btn"), allDownloadsButton("btn quiet", "All three reports")),
-      paperChoice());
-  }
-  function chartButton(n, name) {
-    return el("button", { class: "btn quiet", type: "button", "data-action": "download-chart", "data-chart": String(n), text: "This chart only, D" + n + " (PDF)",
-      title: "One page with the " + name + " chart, what it is used for and its birth time limits.",
-      onclick: function (e) { downloadPdf(e.currentTarget, "?varga=" + n, "Janma-Patrika-D" + n + ".pdf", null, "single"); } });
   }
   function clockNow() {
     var d = new Date(), h = d.getHours(), m = d.getMinutes();
@@ -1526,8 +1519,8 @@
       var problem = el("div", { class: "notice error", role: "alert", hidden: true });
       function show() {
         var d = state.downloads[r.kind];
-        status.textContent = d ? "Last generated today at " + d.at + ". " + d.pages + (d.pages === 1 ? " page" : " pages") + ". Fingerprint " + d.fingerprint + "."
-          : "Not generated yet in this visit. It is built fresh from your current chart when you press the button.";
+        status.textContent = d ? "Downloaded today at " + d.at + ". " + d.pages + (d.pages === 1 ? " page." : " pages.") : "";
+        status.hidden = !d;
       }
       function done(res, err) {
         if (err) { problem.hidden = false; problem.textContent = err.message + " Nothing was saved. Press Try again."; return; }
@@ -1543,44 +1536,55 @@
             .catch(function (err) { done(null, err); }).then(function () { btn.disabled = false; btn.textContent = "View"; });
         } });
       show();
-      return el("div", { class: "card dl-card", "data-report": r.kind },
-        el("div", { class: "kind-label", text: r.sub }),
+      return el("div", { class: "card dl-card" + (state.dlFocus === r.kind ? " dl-focus" : ""), "data-report": r.kind },
         el("h3", { text: r.title }),
         el("p", { text: r.desc }),
-        list(r.holds),
-        el("p", { class: "small muted", text: "PDF · " + r.pages + " · " + r.file }),
+        el("p", { class: "small muted", text: "PDF · " + r.pages }),
         status, problem,
         el("div", { class: "actions" },
           el("button", { class: "btn", type: "button", "data-action": "download-" + r.kind, text: "Download PDF",
             onclick: function (e) { downloadPdf(e.currentTarget, "?kind=" + r.kind + "&paper=" + paperSize(), r.file, "Preparing " + r.title, r.kind, done); } }),
           view));
     }
-    var zipStatus = el("p", { class: "small", role: "status", id: "zip-status" });
+    var zipStatus = el("p", { class: "small", role: "status", id: "zip-status", hidden: true });
+    // One divisional chart by itself. A different file from the three reports, so it has its own small row here and nowhere else.
+    var pick = el("select", { id: "single-chart", "aria-label": "Divisional chart" }, Object.keys(state.bundle.vargas).map(Number).sort(function (x, y) { return x - y; }).map(function (n) {
+      return el("option", { value: String(n), text: "D" + n + " · " + (n === 1 ? "Rāśi" : state.bundle.vargas[String(n)].name) });
+    }));
+    pick.value = String(state.varga || 1);
+    var focus = state.dlFocus; state.dlFocus = null;                       // used once, for this opening of the tab
+    if (focus) window.setTimeout(function () {
+      var target = focus === "single" ? document.getElementById("more-downloads") : document.querySelector('[data-report="' + focus + '"]');
+      if (target && target.scrollIntoView) target.scrollIntoView({ block: "center" });
+    }, 0);
     return [
-      el("div", { class: "section-title" }, el("h2", { text: "Your birth chart reports" }),
-        el("span", { class: "muted small", text: "Download and keep your birth chart. You can save these reports for personal reference or share them with an astrologer." })),
-      el("div", { class: "card", id: "downloads-for" },
-        el("p", { style: "margin:0", text: "These reports are for the chart of " + niceDate(rec.input.birth_date) + ", " + niceTime(rec.input.birth_time) + ", " + (rec.input.place_name || "the place entered") + "." }),
-        el("p", { class: "small muted", style: "margin:.4rem 0 0", text: "Lagna " + b.lagna + ". Janma Rashi " + b.janma_rashi + ". " + b.janma_nakshatra + ", Pada " + b.nakshatra_pada +
-          ". Calculation fingerprint " + rec.fingerprint.slice(0, 16) + ". All three reports are built from this one calculation each time you download, so a report can never be out of date. If you edit your birth details or settings, download again." }),
-        paperChoice()),
-      el("div", { class: "dl-grid", style: "margin-top:1.25rem" }, REPORTS.map(card)),
-      el("div", { class: "card", id: "zip-card", style: "margin-top:1.25rem" },
-        el("h3", { text: "All three together" }),
-        el("p", { class: "small", text: "One ZIP file holding the Kundali, the Essential report and the Comprehensive report. The three buttons above always work by themselves." }),
+      el("div", { class: "section-title" }, el("h2", { text: "Your PDF reports" }),
+        el("span", { class: "muted small", text: "Three reports. Choose the level of detail you need." })),
+      el("p", { class: "small muted", id: "downloads-for", style: "margin:0 0 1rem", text: "For the chart of " + niceDate(rec.input.birth_date) + ", " + niceTime(rec.input.birth_time) + ", " + (rec.input.place_name || "the place entered") +
+        ". Each report is built from your current chart when you press Download PDF." }),
+      el("div", { class: "dl-grid" }, REPORTS.map(card)),
+      el("div", { class: "card" + (focus === "single" ? " dl-focus" : ""), id: "more-downloads", style: "margin-top:1.25rem" },
+        el("h3", { text: "Other files" }),
+        el("div", { class: "more-row" },
+          el("label", { class: "small", for: "single-chart", text: "One divisional chart, one page" }), pick,
+          el("button", { class: "btn quiet", type: "button", "data-action": "download-chart", text: "Download PDF",
+            onclick: function (e) { var n = pick.value; downloadPdf(e.currentTarget, "?varga=" + n, "Janma-Patrika-D" + n + ".pdf", null, "single"); } })),
+        el("div", { class: "more-row" },
+          el("span", { class: "small", text: "All three reports in one ZIP file" }),
+          el("button", { class: "btn quiet", type: "button", "data-action": "download-zip", text: "Download all three (ZIP)",
+            onclick: function (e) {
+              var btn = e.currentTarget; btn.disabled = true; btn.textContent = "Preparing all three reports"; zipStatus.hidden = false; zipStatus.textContent = "";
+              fetchFile("/v1/reports.zip?paper=" + paperSize()).then(function (res) {
+                saveBlob(res.blob, "Janma-Patrika-Reports.zip", false); trackEvent("zip");
+                zipStatus.textContent = "Saved to your Downloads folder at " + clockNow() + ".";
+                btn.disabled = false; btn.textContent = "Download all three (ZIP)";
+              }).catch(function (err) {
+                zipStatus.textContent = err.message + " Nothing was saved. The three PDF buttons above still work.";
+                btn.disabled = false; btn.textContent = "Try again";
+              });
+            } })),
         zipStatus,
-        el("div", { class: "actions" }, el("button", { class: "btn quiet", type: "button", "data-action": "download-zip", text: "Download all three (ZIP)",
-          onclick: function (e) {
-            var btn = e.currentTarget; btn.disabled = true; btn.textContent = "Preparing all three reports";
-            fetchFile("/v1/reports.zip?paper=" + paperSize()).then(function (res) {
-              saveBlob(res.blob, "Janma-Patrika-Reports.zip", false); trackEvent("zip");
-              zipStatus.textContent = "Saved to your Downloads folder at " + clockNow() + ".";
-              btn.disabled = false; btn.textContent = "Download all three (ZIP)";
-            }).catch(function (err) {
-              zipStatus.textContent = err.message + " Nothing was saved. The three PDF buttons above still work.";
-              btn.disabled = false; btn.textContent = "Try again";
-            });
-          } })))
+        paperChoice())
     ];
   }
 
@@ -1866,11 +1870,13 @@
     if (saved && saved.form && saved.form.place && saved.form.birth_date && saved.form.birth_time) {
       state.form = saved.form;
       if (saved.config) state.config = saved.config;
+      var linked = tabFromAddress();
       state.view = "loading";
       // Results are never read from storage. The chart is recalculated by the engine every time.
       calculate().then(function () {
         state.confirmed = !!saved.confirmed;
         state.view = state.confirmed ? "app" : "confirm";
+        if (state.confirmed && linked) state.tab = linked;                 // a link such as #downloads opens that tab
         render();
       }).catch(function (err) {
         state.record = null; state.view = "landing";
@@ -1890,6 +1896,12 @@
     if (c && c.rashis) { state.signNames = {}; c.rashis.forEach(function (r) { state.signNames[r.number] = r.name; }); if (state.view !== "form") render(); }
   }).catch(function () { /* boxes without planets stay unlabelled until the engine answers */ });
 
+  window.addEventListener("popstate", function () {
+    var t = tabFromAddress();
+    if (state.record && state.confirmed && (state.view === "app" || t)) {
+      state.view = "app"; state.tab = t || "dashboard"; render(); window.scrollTo(0, 0);
+    }
+  });
   openSaved();
   wakeEngine(false);          // start waking the engine while the landing page is read. Never blocks the page
 })();

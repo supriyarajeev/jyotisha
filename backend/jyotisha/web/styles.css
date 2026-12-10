@@ -504,3 +504,14 @@ input.is-valid { border-color: var(--jade); }
 .btn[disabled] { opacity: .5; cursor: not-allowed; }
 .suggestions button { white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .chosen-place strong { overflow-wrap: anywhere; }
+
+/* Downloads tab. Compact cards, and a soft ring on the report a reader was sent to. */
+.dl-card h3 { margin-bottom: .35rem; }
+.dl-card p { margin: 0 0 .5rem; }
+.dl-focus { box-shadow: 0 0 0 2px var(--gold); }
+.more-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; padding: .55rem 0; border-top: 1px solid var(--line, #E4E0D6); }
+.more-row:first-of-type { border-top: 0; }
+.more-row select { min-height: 44px; max-width: 100%; }
+.more-row .btn { margin-left: auto; }
+@media (max-width: 560px) { .more-row .btn { margin-left: 0; width: 100%; } .more-row select { width: 100%; } }
+@media (min-width: 561px) { .more-row select { width: auto; flex: 0 1 18rem; } }
