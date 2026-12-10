@@ -100,9 +100,10 @@ def test_MODE_005_the_mode_travels_through_the_api_and_is_never_guessed():
     again = client.post("/v1/ask", json={**BODY, "question": "x", "context_topic": "planet:Rahu", "mode": "technical"}).json()
     assert again["plain_answer"] == got["technical"]["plain_answer"]                         # asking twice gives the same view, never the other one
     assert client.post("/v1/ask", json={**BODY, "question": "x", "context_topic": "planet:Rahu", "mode": "expert"}).status_code == 422
-    r = client.post("/v1/ask", json={**BODY, "question": "x", "context_topic": "yogas", "mode": "simple"})
+    r = client.post("/v1/ask", json={**BODY, "question": "x", "context_topic": "nakshatra", "mode": "simple"})
     assert r.status_code == 422 and r.json()["detail"]["error"] == "no_such_mode"
-    for q in ("Which yogas are in my chart?", "Give me my full reading", "Tell me about my 10th house"):
+    assert client.post("/v1/ask", json={**BODY, "question": "Which yogas are in my chart?"}).json()["modes"] == ["simple", "technical"]
+    for q in ("Give me my full reading", "Tell me about my 10th house"):
         assert client.post("/v1/ask", json={**BODY, "question": q}).json()["modes"] == []     # no switch where there is only one answer
     for key in AREAS:
         assert modes.supports(key)

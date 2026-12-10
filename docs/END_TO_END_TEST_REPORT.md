@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 19.12 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 20.39 UTC from a real run of the complete suite on the branch `main`, version 0.10.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 1166 |
-| Passed | 1165 |
+| Automated tests collected | 1199 |
+| Passed | 1198 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 379 seconds |
+| Run time | 394 seconds |
 
 ## 2. Result by suite
 
@@ -23,6 +23,7 @@ Generated 10 December 2026, 19.12 UTC from a real run of the complete suite on t
 | `test_consult.py` | 47 | 47 | 0 | 0 |
 | `test_dasha.py` | 120 | 120 | 0 | 0 |
 | `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
+| `test_interpret.py` | 31 | 31 | 0 | 0 |
 | `test_life_areas.py` | 53 | 53 | 0 | 0 |
 | `test_modes.py` | 44 | 44 | 0 | 0 |
 | `test_places.py` | 22 | 22 | 0 | 0 |
@@ -30,13 +31,13 @@ Generated 10 December 2026, 19.12 UTC from a real run of the complete suite on t
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 150 | 150 | 0 | 0 |
+| `test_regression_browser.py` | 152 | 152 | 0 | 0 |
 | `test_sources.py` | 12 | 12 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 1166 | 1165 | 0 | 1 |
+| Total | 1199 | 1198 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -107,7 +108,7 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | ASK 004 | Beginner and advanced questions (How does my chart relate to my career?-career-career) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[How does my chart relate to my career?-career-career]` |
 | ASK 004 | Beginner and advanced questions (What does my Nakshatra mean?-nakshatra-Purva Phalguni, Pada 2, ruled by Venus) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[What does my Nakshatra mean?-nakshatra-Purva Phalguni, Pada 2, ruled by Venus]` |
 | ASK 004 | Beginner and advanced questions (What does my current Dasha mean in everyday terms?-dasha-Vimshottari Dasha is a traditional system) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[What does my current Dasha mean in everyday terms?-dasha-Vimshottari Dasha is a traditional system]` |
-| ASK 004 | Beginner and advanced questions (Which yogas are actually present?-yogas-4 are established under the rule selected here) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[Which yogas are actually present?-yogas-4 are established under the rule selected here]` |
+| ASK 004 | Beginner and advanced questions (Which yogas are actually present?-yogas-4 combinations are established in your chart) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[Which yogas are actually present?-yogas-4 combinations are established in your chart]` |
 | ASK 004 | Beginner and advanced questions (Why is Jupiter important in my chart?-planet:Jupiter-Jupiter sits in Mithuna in your 7th house) | As expected | Pass | `tests/test_refinement.py::test_ASK_004_beginner_and_advanced_questions[Why is Jupiter important in my chart?-planet:Jupiter-Jupiter sits in Mithuna in your 7th house]` |
 | ASK 005 | Technical and simple follow ups keep the subject | As expected | Pass | `tests/test_refinement.py::test_ASK_005_technical_and_simple_follow_ups_keep_the_subject` |
 | ASK 006 | Ordinary questions reach the canonical areas (How will my career and finances develop during Rahu Mahadasha?-career) | As expected | Pass | `tests/test_refinement.py::test_ASK_006_ordinary_questions_reach_the_canonical_areas[How will my career and finances develop during Rahu Mahadasha?-career]` |
@@ -292,7 +293,7 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | REG 048 | Follow up questions keep the topic and give a different focused answer | As expected | Pass | `tests/test_regression_api.py::test_REG_048_follow_up_questions_keep_the_topic_and_give_a_different_focused_answer` |
 | REG 049 | A follow up with no earlier topic is not guessed | As expected | Pass | `tests/test_regression_api.py::test_REG_049_a_follow_up_with_no_earlier_topic_is_not_guessed` |
 | REG 050 | Unsupported and refused questions say so | As expected | Pass | `tests/test_regression_api.py::test_REG_050_unsupported_and_refused_questions_say_so` |
-| REG 051 | Yoga answer shows each condition beside the chart evidence | As expected | Pass | `tests/test_regression_api.py::test_REG_051_yoga_answer_shows_each_condition_beside_the_chart_evidence` |
+| REG 051 | Yoga answer explains each yoga for this chart with the conditions one level down | As expected | Pass | `tests/test_regression_api.py::test_REG_051_yoga_answer_explains_each_yoga_for_this_chart_with_the_conditions_one_level_down` |
 | REG 052 | Sample chart is real engine output for the invented birth | As expected | Pass | `tests/test_regression_api.py::test_REG_052_sample_chart_is_real_engine_output_for_the_invented_birth` |
 | REG 053 | Security headers no caching and no cross origin access | As expected | Pass | `tests/test_regression_api.py::test_REG_053_security_headers_no_caching_and_no_cross_origin_access` |
 | REG 054 | Errors never leak paths stack traces or library names | As expected | Pass | `tests/test_regression_api.py::test_REG_054_errors_never_leak_paths_stack_traces_or_library_names` |
@@ -617,6 +618,44 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | HZN 001 | Positions agree with nasa jpl horizons (when0) | As expected | Pass | `tests/test_sources.py::test_HZN_001_positions_agree_with_nasa_jpl_horizons[when0]` |
 | HZN 001 | Positions agree with nasa jpl horizons (when1) | As expected | Pass | `tests/test_sources.py::test_HZN_001_positions_agree_with_nasa_jpl_horizons[when1]` |
 | HZN 001 | Positions agree with nasa jpl horizons (when2) | As expected | Pass | `tests/test_sources.py::test_HZN_001_positions_agree_with_nasa_jpl_horizons[when2]` |
+
+### One interpretation across every feature
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| INT 001 | One interpretation object with a version and every part (0) | As expected | Pass | `tests/test_interpret.py::test_INT_001_one_interpretation_object_with_a_version_and_every_part[0]` |
+| INT 001 | One interpretation object with a version and every part (1) | As expected | Pass | `tests/test_interpret.py::test_INT_001_one_interpretation_object_with_a_version_and_every_part[1]` |
+| INT 001 | One interpretation object with a version and every part (2) | As expected | Pass | `tests/test_interpret.py::test_INT_001_one_interpretation_object_with_a_version_and_every_part[2]` |
+| INT 001 | One interpretation object with a version and every part (3) | As expected | Pass | `tests/test_interpret.py::test_INT_001_one_interpretation_object_with_a_version_and_every_part[3]` |
+| INT 001 | One interpretation object with a version and every part (4) | As expected | Pass | `tests/test_interpret.py::test_INT_001_one_interpretation_object_with_a_version_and_every_part[4]` |
+| INT 002 | Every established yoga is explained for this chart from real placements (0) | As expected | Pass | `tests/test_interpret.py::test_INT_002_every_established_yoga_is_explained_for_this_chart_from_real_placements[0]` |
+| INT 002 | Every established yoga is explained for this chart from real placements (1) | As expected | Pass | `tests/test_interpret.py::test_INT_002_every_established_yoga_is_explained_for_this_chart_from_real_placements[1]` |
+| INT 002 | Every established yoga is explained for this chart from real placements (2) | As expected | Pass | `tests/test_interpret.py::test_INT_002_every_established_yoga_is_explained_for_this_chart_from_real_placements[2]` |
+| INT 002 | Every established yoga is explained for this chart from real placements (3) | As expected | Pass | `tests/test_interpret.py::test_INT_002_every_established_yoga_is_explained_for_this_chart_from_real_placements[3]` |
+| INT 002 | Every established yoga is explained for this chart from real placements (4) | As expected | Pass | `tests/test_interpret.py::test_INT_002_every_established_yoga_is_explained_for_this_chart_from_real_placements[4]` |
+| INT 003 | The same yoga reads differently in different charts | As expected | Pass | `tests/test_interpret.py::test_INT_003_the_same_yoga_reads_differently_in_different_charts` |
+| INT 004 | Strength follows the condition of the planets and never the name alone | As expected | Pass | `tests/test_interpret.py::test_INT_004_strength_follows_the_condition_of_the_planets_and_never_the_name_alone` |
+| INT 005 | The synthesis treats a shared planet as one strength | As expected | Pass | `tests/test_interpret.py::test_INT_005_the_synthesis_treats_a_shared_planet_as_one_strength` |
+| INT 006 | Partly formed and unevaluated yogas say what is missing (0) | As expected | Pass | `tests/test_interpret.py::test_INT_006_partly_formed_and_unevaluated_yogas_say_what_is_missing[0]` |
+| INT 006 | Partly formed and unevaluated yogas say what is missing (1) | As expected | Pass | `tests/test_interpret.py::test_INT_006_partly_formed_and_unevaluated_yogas_say_what_is_missing[1]` |
+| INT 006 | Partly formed and unevaluated yogas say what is missing (2) | As expected | Pass | `tests/test_interpret.py::test_INT_006_partly_formed_and_unevaluated_yogas_say_what_is_missing[2]` |
+| INT 006 | Partly formed and unevaluated yogas say what is missing (3) | As expected | Pass | `tests/test_interpret.py::test_INT_006_partly_formed_and_unevaluated_yogas_say_what_is_missing[3]` |
+| INT 006 | Partly formed and unevaluated yogas say what is missing (4) | As expected | Pass | `tests/test_interpret.py::test_INT_006_partly_formed_and_unevaluated_yogas_say_what_is_missing[4]` |
+| INT 007 | Life areas answer their own question (0) | As expected | Pass | `tests/test_interpret.py::test_INT_007_life_areas_answer_their_own_question[0]` |
+| INT 007 | Life areas answer their own question (1) | As expected | Pass | `tests/test_interpret.py::test_INT_007_life_areas_answer_their_own_question[1]` |
+| INT 007 | Life areas answer their own question (2) | As expected | Pass | `tests/test_interpret.py::test_INT_007_life_areas_answer_their_own_question[2]` |
+| INT 008 | Different charts give different readings of the same area | As expected | Pass | `tests/test_interpret.py::test_INT_008_different_charts_give_different_readings_of_the_same_area` |
+| INT 009 | Website ask and both reports say the same thing (0) | As expected | Pass | `tests/test_interpret.py::test_INT_009_website_ask_and_both_reports_say_the_same_thing[0]` |
+| INT 009 | Website ask and both reports say the same thing (1) | As expected | Pass | `tests/test_interpret.py::test_INT_009_website_ask_and_both_reports_say_the_same_thing[1]` |
+| INT 009 | Website ask and both reports say the same thing (2) | As expected | Pass | `tests/test_interpret.py::test_INT_009_website_ask_and_both_reports_say_the_same_thing[2]` |
+| INT 010 | Warnings are said once and not under every reading (0) | As expected | Pass | `tests/test_interpret.py::test_INT_010_warnings_are_said_once_and_not_under_every_reading[0]` |
+| INT 010 | Warnings are said once and not under every reading (1) | As expected | Pass | `tests/test_interpret.py::test_INT_010_warnings_are_said_once_and_not_under_every_reading[1]` |
+| INT 010 | Warnings are said once and not under every reading (2) | As expected | Pass | `tests/test_interpret.py::test_INT_010_warnings_are_said_once_and_not_under_every_reading[2]` |
+| INT 011 | A follow up keeps the subject already under discussion | As expected | Pass | `tests/test_interpret.py::test_INT_011_a_follow_up_keeps_the_subject_already_under_discussion` |
+| INT 012 | The three ways of explaining agree | As expected | Pass | `tests/test_interpret.py::test_INT_012_the_three_ways_of_explaining_agree` |
+| INT 013 | Same chart same interpretation and plain careful wording | As expected | Pass | `tests/test_interpret.py::test_INT_013_same_chart_same_interpretation_and_plain_careful_wording` |
+| INT 014 | Overview shows the synthesis and leads to the yoga readings (desktop) | As expected | Pass | `tests/test_interpret.py::test_INT_014_overview_shows_the_synthesis_and_leads_to_the_yoga_readings[desktop]` |
+| INT 014 | Overview shows the synthesis and leads to the yoga readings (w390) | As expected | Pass | `tests/test_interpret.py::test_INT_014_overview_shows_the_synthesis_and_leads_to_the_yoga_readings[w390]` |
 
 ### Life areas. Three part reading and weighed label
 

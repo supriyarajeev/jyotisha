@@ -143,7 +143,7 @@ def test_AREA_001_sixteen_areas_with_the_ten_part_structure():
         r = client.post("/v1/area", json={**BODY, "area": a["key"]})
         assert r.status_code == 200, a["key"]
         j = r.json()
-        assert [b["heading"] for b in j["plain_answer"]] == ["What this area represents", "What your chart suggests", "What to take away"], a["key"]
+        assert [b["heading"] for b in j["plain_answer"]] == ["What this area represents", "Personal interpretation", "Strengths and opportunities", "Challenges and their significance", "How this may show up in everyday life", "Timing and life phases", "Overall assessment"], a["key"]
         m = j["main"]
         assert m["represents"] and len(m["suggests"]) >= 2 and m["takeaway"] and m["takeaway"] not in m["suggests"]
         heads = [x["heading"] for x in j["reasoning"]]
@@ -164,7 +164,8 @@ def test_AREA_002_career_reading_cites_this_chart():
     assert j["rating"] == "Supporting indications" and j["area_id"] == "career_profession_purpose"
     text = " ".join(j["main"]["suggests"])
     assert "Mercury, the planet governing your 10th house of career and public standing, is placed in the 1st house" in text
-    assert "Saturn also influences the 10th house" in text and "delay and added responsibility" in text
+    hard = " ".join(j["main"]["challenges"])
+    assert "Saturn also influences the 10th house" in hard and "delay and added responsibility" in hard
     deep = " ".join(p for x in j["reasoning"] for p in x["points"])
     assert "Kanya" in deep and "Dasamsa" in deep and "weighed" in j["principles_behind"]["derivation"]
 
@@ -322,7 +323,7 @@ def test_PDF_002_comprehensive_report_holds_every_chart_with_matching_placements
     reader = PdfReader(BytesIO(content))
     pages = _pdf_text(content)
     text = " ".join(pages)
-    assert 14 <= len(pages) <= 31
+    assert 14 <= len(pages) <= 38
     assert all(len(p) > 250 for p in pages), [len(p) for p in pages]                 # no empty or near empty page
     outline = [o.title for o in reader.outline if not isinstance(o, list)] + [o.title for grp in reader.outline if isinstance(grp, list) for o in grp]
     for n in ORDER:
@@ -330,7 +331,7 @@ def test_PDF_002_comprehensive_report_holds_every_chart_with_matching_placements
         sanskrit, english, examines, relation, _ = VARGA_GUIDE[n]
         assert sanskrit in text and english in text and examines in text, n
     for needed in ("Contents", "Birth identity", "Planetary positions", "Vimshottari Dasha", "Divisional charts", "Sixteen areas of life", "Method and limits",
-                   "Comprehensive Janma Patrika", "Yoga analysis", "Words used in this report", "Details are under", "LIFE PHASES, TURNING POINTS & TIMING", "PyJHora", "selected subset of the classical sixteen", "Born January 15, 1990, 6.30 am, Bengaluru, India", "Developed by Supriya Rajeev", "Purva Phalguni, Pada 2, lord Venus",
+                   "Comprehensive Janma Patrika", "Yogas in your chart", "Your horoscope at a glance", "KEY STRENGTHS", "Words used in this report", "Details are under", "LIFE PHASES, TURNING POINTS & TIMING", "PyJHora", "selected subset of the classical sixteen", "Born January 15, 1990, 6.30 am, Bengaluru, India", "Developed by Supriya Rajeev", "Purva Phalguni, Pada 2, lord Venus",
                    "D27, D40 and D45 are not implemented", "Unless the birth time is exact to the minute", "What it examines.", "Relation to the birth chart.",
                    "How it is calculated.", "Birth time."):
         assert needed in text, needed
@@ -347,7 +348,7 @@ def test_PDF_002_comprehensive_report_holds_every_chart_with_matching_placements
 def test_PDF_003_essential_report_is_two_pages_with_the_five_required_parts():
     pages = _pdf_text(client.post("/v1/report.pdf", params={"kind": "essential"}, json=BODY).content)
     text = " ".join(pages)
-    assert len(pages) in (4, 5)
+    assert len(pages) in (5, 6)
     for needed in ("Sixteen areas of life, in brief", "Essential Janma Patrika", "Your Current Planetary Periods", "MAHADASHA · MAJOR PERIOD", "ANTARDASHA · SUB PERIOD", "PRATYANTARDASHA · SUB SUB PERIOD",
                    "Upcoming periods".upper(), "Vimshottari Dasha, the full sequence", "In simple words".upper(), "Birth identity", "Rāśi and Navamsa charts", "BIRTH CHART", "DIVISIONAL CHART", "Planetary positions",
                    "Vimshottari Dasha", "Dhanu (Sagittarius) 26°08'20.61\"", "Simha (Leo)", "Purva Phalguni, Pada 2, lord Venus", "Rahu (now)"):
@@ -453,7 +454,7 @@ def test_PLN_004_dasha_levels_are_explained_without_calling_a_period_good_or_bad
     ("Why is Jupiter important in my chart?", "planet:Jupiter", "Jupiter sits in Mithuna in your 7th house"),
     ("What does my current Dasha mean in everyday terms?", "dasha", "Vimshottari Dasha is a traditional system"),
     ("How does my chart relate to my career?", "career", "career"),
-    ("Which yogas are actually present?", "yogas", "4 are established under the rule selected here"),
+    ("Which yogas are actually present?", "yogas", "4 combinations are established in your chart"),
     ("Explain the relationship between my 10th house and career.", "career", "10th"),
 ])
 def test_ASK_004_beginner_and_advanced_questions(question, topic, needle):
@@ -661,7 +662,7 @@ def test_REP_001_full_report_explains_a_fact_once_and_shows_no_empty_heading():
     body = text[text.index("SELF, HEALTH & VITALITY"):text.index("LIFE PHASES, TURNING POINTS & TIMING")]
     for fact in re.findall(r"The \d+(?:st|nd|rd|th) house falls in \w+\. Its lord \w+ is at [^.]+\.", body):
         assert body.count(fact) == 1, fact                                                  # a house and its lord are set out once
-    assert body.count("Details are under") >= 3 and body.count("What to take away.") == 15 and body.count("The traditional reasoning") == 15
+    assert body.count("Details are under") >= 3 and body.count("Overall assessment.") == 15 and body.count("The traditional reasoning") == 15
     assert text.count("A house is judged first through its lord") == 1                    # shared principles printed once, after the areas
     assert text.count("These readings reflect traditional Jyotisha interpretations") == 1
     assert "An illustration." not in body and "explained under" not in body and "Tradition expects" not in text and "tradition would read" not in text

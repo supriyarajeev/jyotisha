@@ -3,7 +3,7 @@
  "info": {
   "title": "My Janma Patrika Calculation API",
   "description": "Deterministic Parashari Jyotisha calculations and rule based readings.",
-  "version": "0.8.0"
+  "version": "0.10.0"
  },
  "paths": {
   "/v1/health": {
@@ -19,6 +19,27 @@
          "additionalProperties": true,
          "type": "object",
          "title": "Response Health V1 Health Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/sources": {
+   "get": {
+    "summary": "Sources Register",
+    "description": "What the engine actually uses. Libraries loaded by this running process, the rule register and the verification status of each rule.",
+    "operationId": "sources_register_v1_sources_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Sources Register V1 Sources Get"
         }
        }
       }
@@ -738,6 +759,19 @@
        }
       ],
       "title": "Context Topic"
+     },
+     "mode": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^(simple|technical)$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mode",
+      "description": "Explain the answer named by context_topic in this mode, in place of answering a new question"
      }
     },
     "type": "object",

@@ -253,9 +253,11 @@ def test_E2E_008_sixteen_life_areas_open_chart_specific_readings(live_server, br
         want = client.post("/v1/area", json={**BODY, "area": key}).json()
         _until(page, lambda: want["main"]["takeaway"] in page.locator("#area-reading").inner_text())
         card = page.locator("#area-reading .card")
-        assert [h.strip() for h in card.locator("#area-main h3").all_inner_texts()] == ["What this area represents", "What your chart suggests", "What to take away"]
+        assert [h.strip() for h in card.locator("#area-main h3").all_inner_texts()] == ["What this area represents", "Personal interpretation", "Strengths and opportunities", "Challenges and their significance", "How this may show up in everyday life", "Timing and life phases", "Overall assessment"]
         assert page.locator("#area-represents").inner_text() == want["main"]["represents"]
-        assert [p.strip() for p in page.locator("#area-suggests p").all_inner_texts()] == want["main"]["suggests"]
+        assert [p.strip() for p in page.locator("#area-interpretation p").all_inner_texts()] == want["main"]["interpretation"]
+        for part in ("strengths", "challenges", "everyday", "timing"):
+            assert [p.strip() for p in page.locator(f"#area-{part} p").all_inner_texts()] == want["main"][part] and want["main"][part]
         deep = page.locator("#area-reasoning")
         assert deep.get_attribute("open") is None and deep.locator("summary").inner_text().strip() == "Explore the traditional reasoning"   # optional, closed by default
         assert page.locator("#area-reading details").count() == 2 and page.locator("#area-reading table").count() == 0
@@ -266,7 +268,9 @@ def test_E2E_008_sixteen_life_areas_open_chart_specific_readings(live_server, br
         assert behind.get_attribute("open") is None and behind.locator("summary").inner_text().strip() == "Traditional principles behind this reading"
         behind.locator("summary").click()
         assert [li.get_attribute("data-principle") for li in behind.locator("li").all()] == [p["id"] for p in want["principles_behind"]["principles"]]   # only what this reading applied
-        assert behind.locator('[data-status="verified"]').count() == 0 and "No classical source is cited" in behind.inner_text()
+        assert behind.locator('[data-status="verified"]').count() == 0
+        for repeated in ("not yet verified", "no classical source is cited", "verse level source"):      # said once, under Methodology, and not under each reading
+            assert repeated not in page.locator("#area-reading").inner_text().lower(), repeated
         for gone in ("In simple words", "A practical example", "What supports it", "What strains it", "What the chart cannot tell you"):
             assert gone.lower() not in page.locator("#area-reading").inner_text().lower(), gone
     assert page.locator("#areas-note").count() == 1 and "not certain outcomes" in page.locator("#areas-note").inner_text()   # one general note for the whole page
@@ -389,7 +393,7 @@ def test_E2E_014_downloads_tab_gives_all_three_reports_and_a_zip(live_server, br
         assert d.value.suggested_filename == name
         _until(page, lambda: "Downloaded today at" in card.locator(".dl-status").inner_text())
         _, pages = _pdf_pages(path)
-        assert (len(pages) == n if n == 1 else len(pages) in (4, 5) if n else len(pages) >= 14) and f"{len(pages)} page" in card.locator(".dl-status").inner_text()
+        assert (len(pages) == n if n == 1 else len(pages) in (5, 6) if n else len(pages) >= 14) and f"{len(pages)} page" in card.locator(".dl-status").inner_text()
         texts[kind] = " ".join(pages)
         assert card.locator(f'[data-action="view-{kind}"]').count() == 1
     # The same canonical values in all three files and on the screen.
@@ -400,7 +404,7 @@ def test_E2E_014_downloads_tab_gives_all_three_reports_and_a_zip(live_server, br
         assert b["janma_nakshatra"] in text and b["lagna"] in text and "26°08" in text, kind
         for name, g in chart["record"]["grahas"].items():
             assert g["degrees_in_rashi_dms"].split("'")[0] in text, (kind, name)
-    assert "Yoga analysis" in texts["comprehensive"] and "Words used in this report" in texts["comprehensive"] and "IN SIMPLE WORDS" in texts["essential"]
+    assert "Yogas in your chart" in texts["comprehensive"] and "Your horoscope at a glance" in texts["essential"] and "Words used in this report" in texts["comprehensive"] and "IN SIMPLE WORDS" in texts["essential"]
     with page.expect_download() as d:
         page.locator('[data-action="download-zip"]').click()
     z = tmp_path / d.value.suggested_filename
@@ -463,13 +467,26 @@ def test_E2E_016_glossary_term_help_and_three_levels_of_explanation(live_server,
     card = page.locator('#planet-cards .planet-card[data-planet="Saturn"]').inner_text()
     assert "IN SIMPLE WORDS" in card.upper() and "IN YOUR CHART" in card.upper() and "A PRACTICAL EXAMPLE" in card.upper() and "Dhanu" in card
     _tab(page, "areas")
-    assert page.locator("#yoga-card details.yoga").count() == sum(1 for y in chart["yogas"] if y["status"] == "Established under the selected rule") == 4
-    page.locator("#yoga-card details.yoga > summary").first.click()
-    assert "Met." in page.locator("#yoga-card details.yoga").first.inner_text() and "Source." in page.locator("#yoga-card details.yoga").first.inner_text()
+    want_y = chart["interpretation"]["yogas"]
+    assert page.locator("#yoga-card details.yoga").count() == len(want_y["established"]) == sum(1 for y in chart["yogas"] if y["status"] == "Established under the selected rule") == 4
+    first = page.locator("#yoga-card details.yoga").first                                   # the leading yoga is open, the rest are closed
+    assert first.get_attribute("open") is not None and first.get_attribute("data-yoga") == want_y["established"][0]["rule_id"]
+    shown = first.inner_text()
+    for part in ("Traditional meaning", "What this means in your chart", "How it may show up in life", "When it may become relevant", "In your chart, overall"):
+        assert part.lower() in shown.lower(), part
+    assert want_y["established"][0]["conclusion"] in shown and "Met." not in shown           # the rule and its conditions are one level down
+    first.locator("details.disclose > summary").click()
+    assert "Met." in first.inner_text() and first.locator("details.disclose > summary").inner_text().strip() == "Explore the astrological reasoning"
     card = page.locator("#yoga-card").inner_text()
-    assert "Partially met (5)" in card and "Not evaluated (1)" in card and "fully established" not in card.lower()
-    page.locator('#yoga-card details[data-yoga="YOGA_VIPARITA_RAJA"] > summary').click()
-    assert "Form present. Vimala" in page.locator('#yoga-card details[data-yoga="YOGA_VIPARITA_RAJA"]').inner_text()
+    assert "Partly formed (5)" in card and "Not evaluated (1)" in card and "fully established" not in card.lower()
+    assert [p.strip() for p in page.locator("#yoga-synthesis p").all_inner_texts()] == want_y["synthesis"]
+    for repeated in ("source.", "not yet verified", "verse level"):
+        assert repeated not in card.lower(), repeated
+    vip = page.locator('#yoga-card details[data-yoga="YOGA_VIPARITA_RAJA"]')
+    vip.locator("> summary").click()
+    assert "Yours is the Vimala form" in vip.inner_text()
+    vip.locator("details.disclose > summary").click()
+    assert "Form present. Vimala" in vip.inner_text()
     assert page.evaluate(NO_SIDEWAYS) and page.errors == []
     ctx.close()
 
@@ -1381,19 +1398,19 @@ def test_MODE_006_switching_views_inside_one_answer(live_server, browser, size, 
     card = page.locator("#chat-log .msg.bot").last
     card.locator(".mode-strip").wait_for()
     labels = [t.strip() for t in card.locator(".mode-btn").all_inner_texts()]
-    assert labels == ["Main answer", "Explain simply", "Explore technical details"]
-    assert card.locator('.mode-btn[aria-pressed="true"]').inner_text().strip() == "Main answer" and card.get_attribute("data-mode") == "main"
+    assert labels == ["Simple explanation", "Explore my chart", "Technical interpretation"]
+    assert card.locator('.mode-btn[aria-pressed="true"]').inner_text().strip() == "Explore my chart" and card.get_attribute("data-mode") == "main"
     main = card.locator(".plain-block").all_inner_texts()
     card.locator('[data-action="ask-simple"]').click()
     _until(page, lambda: page.locator("#chat-log .msg.bot").last.get_attribute("data-mode") == "simple")
     card = page.locator("#chat-log .msg.bot").last
     simple = card.locator(".plain-block").all_inner_texts()
-    assert card.locator('.mode-btn[aria-pressed="true"]').inner_text().strip() == "Explain simply"
+    assert card.locator('.mode-btn[aria-pressed="true"]').inner_text().strip() == "Simple explanation"
     card.locator('[data-action="ask-technical"]').click()
     _until(page, lambda: page.locator("#chat-log .msg.bot").last.get_attribute("data-mode") == "technical")
     card = page.locator("#chat-log .msg.bot").last
     tech = card.locator(".plain-block").all_inner_texts()
-    assert card.locator('.mode-btn[aria-pressed="true"]').inner_text().strip() == "Explore technical details"
+    assert card.locator('.mode-btn[aria-pressed="true"]').inner_text().strip() == "Technical interpretation"
     assert card.locator(".evidence-kind").count() >= 3                                      # facts and readings are told apart
     for x, y in ((main, simple), (simple, tech), (main, tech)):                             # three different views, no repeated block
         assert not set(x) & set(y), set(x) & set(y)
@@ -1414,7 +1431,7 @@ def test_MODE_007_a_failed_view_leaves_the_main_answer_and_answers_without_views
     ctx, page = _page(browser)
     _open(page, live_server)
     _tab(page, "ask")
-    page.fill("#chat-input", "Which yogas are in my chart?"); page.locator("#chat-input").press("Enter")
+    page.fill("#chat-input", "Tell me about my 10th house"); page.locator("#chat-input").press("Enter")
     page.locator("#chat-log .msg.bot").last.wait_for()
     assert page.locator("#chat-log .msg.bot").last.locator(".mode-strip").count() == 0
     page.fill("#chat-input", "Tell me about Venus"); page.locator("#chat-input").press("Enter")
@@ -1611,5 +1628,30 @@ def test_SRC_008_methodology_page_states_what_is_used_and_what_is_only_planned(l
     assert "None of these shows that astrological prediction is valid." in text
     for claim in ("PhD", "endorsed", "scientifically validated", "100%", "100 percent accurate"):
         assert claim not in page.locator("main").inner_text()
+    assert page.evaluate(NO_SIDEWAYS) and page.errors == []
+    ctx.close()
+
+
+# ---------- One interpretation across every feature (version 0.10.0) ----------
+
+@pytest.mark.parametrize("size", ["w390", "desktop"])
+def test_INT_014_overview_shows_the_synthesis_and_leads_to_the_yoga_readings(live_server, browser, size):
+    ctx, page = _page(browser, size)
+    _open(page, live_server)
+    chart = client.post("/v1/chart", json=BODY).json()
+    card = page.locator("#overview-synthesis")
+    card.wait_for()
+    assert card.locator("h3").inner_text().strip() == "Your horoscope at a glance"
+    assert [p.strip() for p in card.locator("p").all_inner_texts()] == chart["interpretation"]["overview"]["points"]
+    box, ident = card.bounding_box(), page.locator("#identity-card").bounding_box()
+    assert box["y"] >= ident["y"] + ident["height"] and abs(box["x"] - ident["x"]) < 2 and abs(box["width"] - ident["width"]) < 2     # sits under the identity card, same width
+    card.locator('[data-action="see-yogas"]').click()
+    page.locator("#yoga-card").wait_for()
+    names = [s.strip() for s in page.locator("#yoga-card details.yoga > summary strong").all_inner_texts()]
+    assert names == [e["name"] for e in chart["interpretation"]["yogas"]["established"]]
+    pills = [s.strip() for s in page.locator("#yoga-card details.yoga > summary .pill").all_inner_texts()]
+    assert [p.lower() for p in pills] == [e["status"].lower() for e in chart["interpretation"]["yogas"]["established"]]
+    for repeated in ("not yet verified", "source not verified", "verse level"):
+        assert repeated not in page.locator("main").inner_text().lower(), repeated
     assert page.evaluate(NO_SIDEWAYS) and page.errors == []
     ctx.close()

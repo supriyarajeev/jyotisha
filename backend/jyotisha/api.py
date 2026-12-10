@@ -27,7 +27,8 @@ from . import __version__
 from .birth import BirthInput, calculate_birth_identity
 from .chart import build_bundle
 from . import guide, taxonomy
-from .consult import _timing_answer, AREAS, _area_answer, areas_summary, ask
+from .consult import _timing_answer, AREAS, AREA_PARTS, _area_answer, areas_summary, ask
+from . import interpret
 from .insight import period_profile, profiles, time_sensitivity
 from .learn import lessons
 from .config import AYANAMSHAS, NODE_TYPES, CalculationConfig
@@ -267,7 +268,10 @@ def chart(req: BirthIdentityRequest) -> dict:
     bundle["yogas"] = guide.yoga_audit(bundle)
     bundle["glossary"] = guide.glossary(bundle)
     bundle["versions"] = taxonomy.versions()
-    return bundle
+    full = interpret.build(bundle)
+    # One interpretation of the chart. The Overview, the yoga readings, Ask Jyotisha and both reports all read from it.
+    bundle["interpretation"] = {"version": full["version"], "as_of": full["as_of"], "overview": full["overview"], "yogas": full["yogas"], "note": full["note"]}
+    return {k: v for k, v in bundle.items() if not k.startswith("_")}
 
 
 class AreaRequest(BirthIdentityRequest):
@@ -292,7 +296,8 @@ def area(req: AreaRequest) -> dict:
     out = _area_answer(_bundle(req), req.area, "detailed", "all", now, "")
     # The page shows three parts by default. What the area represents, what this chart suggests, what to take away.
     # Everything technical is in out["reasoning"], each fact once, and is opened only if the reader asks for it.
-    out["plain_answer"] = [b for b in out["plain_answer"] if b["heading"] in ("What this area represents", "What your chart suggests", "What to take away")]
+    keep = {"What this area represents", "Overall assessment"} | {h for h, _ in AREA_PARTS}
+    out["plain_answer"] = [b for b in out["plain_answer"] if b["heading"] in keep]
     out["tables"], out["windows"] = [], []
     return out
 

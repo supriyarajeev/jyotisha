@@ -476,14 +476,20 @@ def test_REG_050_unsupported_and_refused_questions_say_so():
         assert "rating" not in d or not d["rating"] or d["rating"] == "Unclear"
 
 
-def test_REG_051_yoga_answer_shows_each_condition_beside_the_chart_evidence():
+def test_REG_051_yoga_answer_explains_each_yoga_for_this_chart_with_the_conditions_one_level_down():
     d = ask("Do I have any yogas?").json()
-    table = d["tables"][0]
-    assert table["columns"] == ["Combination", "What it needs", "What your chart has"]
-    assert len(table["rows"]) == len(d["rules"]) >= 1
-    for row, rule in zip(table["rows"], d["rules"]):
-        assert row == [rule["name"], rule["condition"], rule["chart_facts"]]
-    assert "not yet been checked against a classical text" in table["note"]
+    heads = [b["heading"] for b in d["plain_answer"]]
+    assert heads[0] == "How the combinations in your chart stand together"
+    est = [b for b in d["plain_answer"] if ". Established" in b["heading"] or b["heading"].endswith("Well supported")]
+    assert est and len(est) == len([s_ for s_ in d["sections"] if s_["title"].endswith("the astrological reasoning")])
+    for b in est:
+        text = " ".join(b["points"])
+        for part in ("Traditional meaning.", "What this means in your chart.", "How it may show up in life.", "When it may become relevant.", "In your chart, overall."):
+            assert part in text, (b["heading"], part)
+    for sec in d["sections"][:-1]:
+        assert sec["items"][0].startswith("Rule. ") and any(i.startswith(("Met.", "Not met.")) or ". " in i for i in sec["items"][1:])
+    flat = str([d['direct_answer'], d['plain_answer'], d['sections']]).lower()   # provenance stays in d['rules'], which the page does not print under a reading
+    assert "not yet verified" not in flat and "source status" not in flat and "not yet been checked" not in flat
 
 
 # ---------------- landing preview, security, performance ----------------

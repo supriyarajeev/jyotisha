@@ -693,7 +693,7 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
         possible = [w for w in windows if w["strength"] == "Possible" and w["status"] != "past"]
         if strong:
             w = strong[0]
-            pts.append(f"The strongest window between ages {lo:g} and {hi:g} is from {_date(w['start'])} to {_date(w['end'])}, around age {w['age_from']:g} to {w['age_to']:g}. Both the Mahadasha ({w['mahadasha']}) and the Antardasha ({w['antardasha']}) belong to those planets."
+            pts.append(f"The strongest window between ages {lo:.0f} and {hi:.0f} is from {_date(w['start'])} to {_date(w['end'])}, around age {w['age_from']:g} to {w['age_to']:g}. Both the Mahadasha ({w['mahadasha']}) and the Antardasha ({w['antardasha']}) belong to those planets."
                        + (f" {len(strong) - 1} more strong window{'s' if len(strong) > 2 else ''} follow{'s' if len(strong) == 2 else ''} and are listed in the table." if len(strong) > 1 else ""))
         if possible:
             w = possible[0]
@@ -703,7 +703,7 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
         if past:
             pts.append(f"{len(past)} earlier window{'s' if len(past) > 1 else ''} in this age range {'have' if len(past) > 1 else 'has'} already passed. The table lists {'them' if len(past) > 1 else 'it'}.")
         if not strong and not possible:
-            pts.append(f"No period between ages {lo:g} and {hi:g} is ruled by those planets. Nothing singles out a window in that range from the Dasha alone.")
+            pts.append(f"No period between ages {lo:.0f} and {hi:.0f} is ruled by those planets. Nothing singles out a window in that range from the Dasha alone.")
         pts.append("These are periods when the subject may come to the fore. They are not a prediction that an event will happen, and personal choice and circumstance decide the rest.")
         plain.insert(0, {"heading": "When" if key != "marriage" else "When, and at what age", "points": pts})
 
@@ -830,13 +830,12 @@ def _area_answer(bundle: dict, key: str, depth: str, focus: str, now, q: str = "
         direct = (f"{len(r['supporting'])} factor{'s' if len(r['supporting']) != 1 else ''} support {label.lower()} and {len(r['opposing'])} strain it. Both are real readings of different parts of the chart, set side by side below."
                   if r["supporting"] and r["opposing"] else f"For {label.lower()} the factors in this chart point one way. There is no disagreement to explain.")
 
-    main = area_main(bundle, key, r, now)
+    from . import interpret
+    main = interpret.build(bundle, now)["areas"][key]
     if focus == "all":
         keep = [b for b in plain if b["heading"] not in ("In simple words", "In your chart", "What supports it", "What strains it", "Divisional chart evidence", "Taken together", "What the chart cannot tell you", "Timing")]
         # Blocks that answer the exact question (when, what kind) come first, as before. Then the three part reading.
-        plain = keep + [{"heading": "What this area represents", "points": [main["represents"]]},
-                        {"heading": "What your chart suggests", "points": main["suggests"]},
-                        {"heading": "What to take away", "points": [main["takeaway"]]}]
+        plain = keep + [{"heading": "What this area represents", "points": [main["represents"]]}] + area_blocks(main)
         direct = PLAIN_CATEGORY[r["category"]].format(x=label.lower())
     limits = list(LIMITS)
     if key == "health":
@@ -1142,18 +1141,53 @@ def _outlook_answer(bundle: dict, now, years: float = 5.0) -> dict:
             "suggested_followups": ["Tell me about my career", "What is my current Dasha?", "What are my yogas?"]}
 
 
-def _yoga_answer(bundle: dict) -> dict:
+AREA_PARTS = (("Personal interpretation", "interpretation"), ("Strengths and opportunities", "strengths"), ("Challenges and their significance", "challenges"),
+              ("How this may show up in everyday life", "everyday"), ("Timing and life phases", "timing"))
+
+
+def area_blocks(main: dict) -> list[dict]:
+    """The six parts of a life area reading, in the order every feature shows them."""
+    return [{"heading": h, "points": main[k]} for h, k in AREA_PARTS] + [{"heading": "Overall assessment", "points": [main["takeaway"]]}]
+
+
+YOGA_PARTS = (("What this means in your chart", "in_chart"), ("How it may show up in life", "in_life"), ("What strengthens it", "strengthens"),
+              ("What limits it", "limits"), ("When it may become relevant", "timing"))
+
+
+def _yoga_blocks(bundle: dict, now=None) -> list[dict]:
+    from . import interpret
+    y = interpret.build(bundle, now)["yogas"]
+    out = [{"heading": "How the combinations in your chart stand together", "points": y["synthesis"]}]
+    for e in y["established"]:
+        pts = ["Traditional meaning. " + e["traditional"]]
+        for head, k in YOGA_PARTS:
+            if e[k]:
+                pts.append(head + ". " + " ".join(e[k]))
+        pts.append("In your chart, overall. " + e["conclusion"])
+        out.append({"heading": f"{e['name']}. {e['status']}", "points": pts})
+    if y["partial"]:
+        out.append({"heading": "Partly formed", "points": [f"{x['name']}. {x['text']}" for x in y["partial"]]})
+    if y["not_evaluated"]:
+        out.append({"heading": "Not evaluated", "points": [f"{x['name']}. {x['text']}" for x in y["not_evaluated"]]})
+    if y["not_established"]:
+        out.append({"heading": "Checked and not formed", "points": [", ".join(y["not_established"]) + "."]})
+    return out
+
+
+def _yoga_answer(bundle: dict, now=None) -> dict:
+    from . import interpret
+    y = interpret.build(bundle, now)["yogas"]
+    est = y["established"]
     rs = [r for r in bundle["rules"] if r["kind"] == "yoga"]
-    return {"topic": "yogas", "title": "Special combinations in your chart", "support_category": None, "plain_answer": [R.yoga_block(bundle)],
-            "direct_answer": (f"Your chart has {len(rs)} of the {sum(1 for _ in _yoga_names())} special combinations this app checks for. Each one is explained below." if rs
-                              else f"None of the {sum(1 for _ in _yoga_names())} special combinations this app checks for is fully formed in your chart. That is common and is not a bad sign."),
-            "sections": [{"title": r["name"], "items": [f"Condition. {r['condition']}", f"In this chart. {r['chart_facts']}", f"Traditional reading. {r['traditional_result']}", f"Source status. {r['verification_status']}. {r['source_note']}"]} for r in rs]
-            + [{"title": "Note", "items": ["A yoga is declared only when every required condition is satisfied. The library is small and does not cover every classical yoga."]}],
-            "tables": ([{"title": "Why each one applies to your chart",
-                         "columns": ["Combination", "What it needs", "What your chart has"],
-                         "rows": [[r["name"], r["condition"], r["chart_facts"]] for r in rs],
-                         "note": "Each combination is listed only when every condition in the middle column is met. These are commonly taught rules. They have not yet been checked against a classical text by a reviewer."}] if rs else []),
-            "evidence": [], "rules": rs, "limitations": LIMITS, "suggested_followups": ["Tell me about my career", "What is my current Dasha?"]}
+    direct = (f"{est[0]['name']} matters most in your chart. " + est[0]["conclusion"].split(" Note that")[0] if est
+              else "None of the combinations tested is fully formed in your chart. That is common, and it is not a bad sign.")
+    return {"topic": "yogas", "title": "Yogas in your chart and what they mean for you", "support_category": None, "plain_answer": _yoga_blocks(bundle, now),
+            "direct_answer": direct,
+            "sections": [{"title": e["name"] + ", the astrological reasoning", "items": ["Rule. " + e["reasoning"]["rule"]] + e["reasoning"]["conditions"]
+                          + (["Role for this Lagna. " + ". ".join(e["reasoning"]["roles"]) + "."] if e["reasoning"]["roles"] else [])
+                          + (["Where authorities differ. " + e["reasoning"]["disputed"]] if e["reasoning"]["disputed"] else [])} for e in est]
+            + [{"title": "Note", "items": [y["note"], "A yoga is declared only when every required condition is satisfied. The library is small and does not cover every classical yoga."]}],
+            "tables": [], "evidence": [], "rules": rs, "limitations": LIMITS, "suggested_followups": ["Tell me about my career", "What is my current Dasha?", "What about the next period?"]}
 
 
 def _yoga_names():
@@ -1233,11 +1267,6 @@ def _overview_answer(bundle: dict, now) -> dict:
         r = area_reading(bundle, key, now)
         rating = RATING[r["category"]]
         pts = [meaning(key, r["category"])]
-        if r["category"] in _LEVEL:
-            if r["supporting"]:
-                pts.append("What supports it. " + " ".join(_fact_points(r["supporting"], 2)))
-            if r["opposing"]:
-                pts.append("What strains it. " + " ".join(_fact_points(r["opposing"], 2)))
         pts.append("Timing. " + _when_active(bundle, r, now))
         themes.append({"heading": f"{r['label']} ({rating})", "points": pts})
         technical.append(f"{r['label']}. {r['category']} ({len(r['supporting'])} supporting, {len(r['opposing'])} opposing factors).")
@@ -1249,14 +1278,13 @@ def _overview_answer(bundle: dict, now) -> dict:
     glance = {"heading": "You at a glance", "points": [
         f"Your Lagna, the rising sign, is {rec['lagna']}. Your Janma Rashi, the Moon sign, is {rec['janma_rashi']}. Your Janma Nakshatra is {rec['janma_nakshatra']}, Pada {rec['nakshatra_pada']}."]
         + ([f"You are in the {run['mahadasha']['lord']} Mahadasha until {_date(run['mahadasha']['end'])}, and in its {run['antardasha']['lord']} Antardasha until {_date(run['antardasha']['end'])}."] if run else [])}
-    direct = "Each area below is read from its own houses, their lords and the planets that touch them in your chart."
-    if best:
-        direct += f" The best supported areas are {', '.join(best[:4])}."
-    if hard:
-        direct += f" The areas asking for the most patience are {', '.join(hard[:4])}."
+    from . import interpret
+    full = interpret.build(bundle, now)
+    glance = {"heading": full["overview"]["title"], "points": full["overview"]["points"]}
+    direct = full["overview"]["points"][0]
     return {"topic": "overview", "title": "Your full reading", "support_category": None,
             "direct_answer": direct,
-            "plain_answer": [glance] + themes + [R.yoga_block(bundle)],
+            "plain_answer": [glance] + themes + [{"heading": "Yogas in your chart", "points": full["yogas"]["synthesis"]}],
             "tables": [positions_table(bundle)] + dasha_tables(bundle, now)[:2],
             "sections": [{"title": "Chart basics", "items": [f"Lagna is {c['lagna']['sign']} with lord {c['lagna']['lord']}. {_planet_line(c, c['lagna']['lord'])}. The Moon is in its {c['moon']['paksha']} phase."]},
                          {"title": "Factor counts behind each rating", "items": technical},
@@ -1346,31 +1374,43 @@ def _nakshatra_answer(bundle: dict) -> dict:
             "suggested_followups": [f"Why is {lord} important in my chart?", "What is my current Dasha?", "Explain my birth chart in simple English"]}
 
 
-def _yoga_blocks(bundle: dict) -> list[dict]:
-    from . import guide
-    out, audit = [], guide.yoga_audit(bundle)
-    for y in audit:
-        if y["status"] != guide.ESTABLISHED:
-            continue
-        pts = [f"Rule. {y['rule']}"] + [f"{k['label']}. {k['text']}." for k in y["conditions"]]
-        if y["functional_role"]:
-            pts.append("Role for this Lagna. " + ". ".join(y["functional_role"]) + ".")
-        if y["modifiers"]:
-            pts.append("Reducing factors. " + ". ".join(y["modifiers"]) + ".")
-        if y["disputed"]:
-            pts.append("Where authorities differ. " + y["disputed"])
-        pts.append(f"Source. {y['source']}")
-        out.append({"heading": f"{y['name']}. {y['status']}", "points": pts})
-    partial = [f"{y['name']}. {y['deciding']}." for y in audit if y["status"] == guide.PARTIAL]
-    if partial:
-        out.append({"heading": "Partially met", "points": partial})
-    absent = [f"{y['name']}. {y['deciding']}." for y in audit if y["status"] == guide.NOT_ESTABLISHED]
-    if absent:
-        out.append({"heading": "Checked and not established", "points": absent})
-    skipped = [f"{y['name']}. {y['chart_facts']}" for y in audit if y["status"] == guide.NOT_EVALUATED]
-    if skipped:
-        out.append({"heading": "Not evaluated", "points": skipped})
-    return out
+def _next_period_answer(bundle: dict, context_topic: Optional[str], now) -> dict:
+    """The sub period that follows the running one, read for the subject already under discussion when there is one."""
+    from . import interpret
+    c = bundle["analysis"]
+    nxt = [u for u in upcoming(bundle["dasha"], now, 25.0) if not u["is_current"]]
+    if not nxt:
+        return _fallback("No later period falls inside the cycle calculated for this chart.")
+    u = nxt[0]
+    md, ad = u["mahadasha"], u["antardasha"]
+    e = c["planets"][ad]
+    k = interpret.synthesis.condition(c, ad)
+    pts = [f"After the period you are in comes {md} Mahadasha, {ad} Antardasha, from {_date(u['start'])} to {_date(u['end'])}.",
+           f"{ad} sits in your {_ordinal(e['house'])} house of {HOUSE_PLAIN[e['house']]}" + (f" and looks after {R.houses_plain(e['owns_houses'])}" if e.get("owns_houses") else "") + ". Those are the matters it brings forward.",
+           {"firm": f"{ad} is in good condition in your chart, so its period tends to deliver what it stands for with less friction.",
+            "moderate": f"{ad} is in average condition in your chart, so its period tends to give steady, unremarkable results in those matters.",
+            "qualified": f"{ad} is well placed in one respect and strained in another, so its period tends to give results that come with conditions.",
+            "weak": f"{ad} is under strain in your chart, so its period tends to ask for patience in those matters."}[k["verdict"]]]
+    full = interpret.build(bundle, now)
+    title = f"The next period, {md} and {ad}"
+    topic = "dasha"
+    if context_topic in AREAS:
+        a = full["areas"][context_topic]
+        why = _why_relevant(c, context_topic, ad)
+        pts.append(f"For {a['label']}, which you were asking about, {ad} {why}. So this area is in focus in that period." if why
+                   else f"For {a['label']}, which you were asking about, {ad} has no direct tie to the area. It runs on its natal promise in that period. {a['overall']}")
+        title = f"{a['label']} in the next period"
+        topic = context_topic
+    elif context_topic == "yogas":
+        live = [y["name"] for y in full["yogas"]["established"] if ad in y["planets"] or md in y["planets"]]
+        pts.append(f"Among your yogas, {', '.join(live)} involve{'s' if len(live) == 1 else ''} the lord of that period, so {'it comes' if len(live) == 1 else 'they come'} forward then." if live
+                   else "None of your established yogas involves the lords of that period, so they stay in the background then.")
+        topic = "yogas"
+    focus = [x["label"] for x in full["areas"].values() if ad in area_reading(bundle, x["key"], now)["relevant_planets"]][:4]
+    if focus and context_topic not in AREAS:
+        pts.append("The areas of life most connected with it are " + ", ".join(focus) + ".")
+    return {"topic": topic, "title": title, "support_category": None, "direct_answer": pts[0], "plain_answer": [{"heading": "What the next period brings forward", "points": pts[1:]}],
+            "sections": [], "tables": [], "evidence": [], "rules": [], "limitations": LIMITS, "suggested_followups": ["What is my current Dasha?", "Which yogas are most important in my chart?", "Give me my full reading"]}
 
 
 def _clarify(title: str, text: str, follow: list[str]) -> dict:
@@ -1419,7 +1459,9 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
         wants_time = re.search(r" when |timing| active |window", q)
         if wants_time and focus == "all":
             focus = "when"
-        if any(w in q for w in TIMING_WORDS) and not area:
+        if re.search(r"next (period|dasha|dasa|antardasha|sub ?period|phase|bhukti)|period after|after this period|what comes next|following period", q) and not area and not planet:
+            ans = _next_period_answer(bundle, context_topic, now)
+        elif any(w in q for w in TIMING_WORDS) and not area:
             ans = _timing_answer(bundle, now)
         elif re.search(r"simple english|plain english|explain my (birth )?chart|for a beginner|i am new to", q) and not area and not planet:
             ans = _simple_chart_answer(bundle, now)
@@ -1433,10 +1475,7 @@ def ask(bundle: dict, question: str, depth: str = "detailed", context_topic: Opt
         elif re.search(r"overview|summary|overall|general outlook|everything|whole chart|full reading|my reading|about me|about my chart|my horoscope|my kundli", q) and not area:
             ans = _overview_answer(bundle, now)
         elif re.search(r"yoga", q):
-            ans = _yoga_answer(bundle)
-            ans["plain_answer"] = _yoga_blocks(bundle)
-            ans["direct_answer"] = ("Each yoga rule was checked condition by condition. " + str(sum(1 for b in ans["plain_answer"] if b["heading"].endswith("Established under the selected rule")))
-                                    + " are established under the rule selected here. That means the stated rule holds. It does not promise the result.")
+            ans = _yoga_answer(bundle, now)
         elif re.search(r"future|next \w+ years|coming years|upcoming|outlook|forecast|years ahead|next year|transit|sade sati|20[2-9][0-9]", q) and not area:
             m = re.search(r"next (\d+|one|two|three|five|ten) years", q)
             n = {"one": 1, "two": 2, "three": 3, "five": 5, "ten": 10}.get(m.group(1), None) if m else None

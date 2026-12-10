@@ -42,6 +42,7 @@ GROUP = OrderedDict([
     ("CONF", ("Confirmation step identity summary", "tests/test_regression_browser.py")),
     ("SRC", ("Source grounding and rule register", "tests/test_sources.py")),
     ("HZN", ("Positions against NASA JPL Horizons", "tests/test_sources.py")),
+    ("INT", ("One interpretation across every feature", "tests/test_interpret.py")),
     ("LIFE", ("Life areas. Three part reading and weighed label", "tests/test_life_areas.py")),
     ("WRITE", ("Writing quality across answers", "tests/test_life_areas.py")),
     ("GEO", ("Place data, region names and time zones", "tests/test_places.py")),
@@ -89,7 +90,7 @@ def main(path: str) -> None:
     passed, failed, skipped = (sum(v[i] for v in per_suite.values()) for i in (1, 2, 3))
     seconds = sum(float(t.get("time", 0)) for t in root.iter("testsuite"))
     out = ["# End to end test report\n",
-           f"Generated {datetime.now(timezone.utc).strftime('%d %B %Y, %H.%M UTC')} from a real run of the complete suite on the branch `main`, version 0.8.0. "
+           f"Generated {datetime.now(timezone.utc).strftime('%d %B %Y, %H.%M UTC')} from a real run of the complete suite on the branch `main`, version {__import__('jyotisha').__version__}. "
            "Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.\n",
            "## 1. Summary\n", "| Measure | Count |\n|---|---|",
            f"| Automated tests collected | {total} |", f"| Passed | {passed} |", f"| Failed | {failed} |", f"| Blocked, automated but skipped | {skipped} |",

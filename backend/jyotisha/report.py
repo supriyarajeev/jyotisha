@@ -28,7 +28,8 @@ from reportlab.platypus.tableofcontents import TableOfContents
 from . import guide
 from . import reading as R
 from .analysis import dignity_in_sign
-from .consult import AREAS, GENERAL_NOTE, _a, _timing_answer, area_main
+from .consult import AREAS, AREA_PARTS, GENERAL_NOTE, YOGA_PARTS, _a, _timing_answer, area_main
+from . import interpret
 from .synthesis import PRINCIPLES
 from .vargas import VARGA_GUIDE, VARGAS, degrees_to_change
 from .zodiac import RASHIS
@@ -387,32 +388,52 @@ def _glossary_section(bundle: dict) -> list:
             _table(rows, [36 * mm, 70 * mm, 72 * mm], size=8, pad=2.6)]
 
 
-def _yoga_section(bundle: dict) -> list:
-    audit = guide.yoga_audit(bundle)
-    out = [Paragraph("A yoga is a named combination of planets associated with a particular result. Each rule below is stated as this application applies it, "
-                     "followed by every condition as it stands in your chart. Established under the selected rule means the stated rule holds. It does not promise the result, "
-                     "and a stricter reading of the same yoga may ask for more.", BODY)]
-    for y in [a for a in audit if a["status"] == guide.ESTABLISHED]:
-        pts = [f"<b>Rule.</b> {y['rule']}"] + [f"<b>{c['label']}.</b> {c['text']}." for c in y["conditions"]]
-        if y["functional_role"]:
-            pts.append("<b>Role for this Lagna.</b> " + ". ".join(y["functional_role"]) + ".")
-        if y["modifiers"]:
-            pts.append("<b>Reducing factors.</b> " + ". ".join(y["modifiers"]) + ".")
-        if y["disputed"]:
-            pts.append(f"<b>Where authorities differ.</b> {y['disputed']}")
-        if y["traditional_result"]:
-            pts.append(f"<b>Traditional reading.</b> {y['traditional_result']}")
-        pts.append(f"<b>Source.</b> {y['source']}")
-        out.append(KeepTogether([Paragraph(_upper(f"{y['name']}  ·  {y['status']}"), LABEL)] + [Paragraph(t, TIGHT) for t in pts]))
-    rows = [["Checked", "Status", "Deciding fact"]]
-    for y in audit:
-        if y["status"] in (guide.PARTIAL, guide.NOT_ESTABLISHED):
-            rows.append([Paragraph(y["name"], CELL), Paragraph(y["status"], CELL), Paragraph(y["deciding"] + ".", CELL)])
-        elif y["status"] == guide.NOT_EVALUATED:
-            rows.append([Paragraph(y["name"], CELL), Paragraph(y["status"], CELL), Paragraph(y["chart_facts"], CELL)])
+def _yoga_section(bundle: dict, now: datetime) -> list:
+    """Each established yoga explained for this chart, from the same interpretation the website shows. The rule and its conditions follow in smaller type."""
+    y = interpret.build(bundle, now)["yogas"]
+    out = [Paragraph("A yoga is a named combination of planets. The same yoga reads differently from one chart to the next, because it depends on which houses the planets rule "
+                     "for your rising sign, where they sit and how strong they are. Each one below is explained for your chart.", BODY),
+           KeepTogether([Paragraph(_upper("How they stand together"), LABEL)] + [Paragraph(t, BODY) for t in y["synthesis"]])]
+    for e in y["established"]:
+        out.append(KeepTogether([Paragraph(_upper(f"{e['name']}  ·  {e['status']}"), LABEL), Paragraph(f"<b>Traditional meaning.</b> {e['traditional']}", BODY)]))
+        for head, k in YOGA_PARTS:
+            if e[k]:
+                out.append(Paragraph(f"<b>{head}.</b> " + " ".join(e[k]), BODY))
+        out.append(Paragraph(f"<b>In your chart, overall.</b> {e['conclusion']}", BODY))
+        r = e["reasoning"]
+        why = [f"<b>Rule.</b> {r['rule']}"] + r["conditions"]
+        if r["roles"]:
+            why.append("<b>Role for this Lagna.</b> " + ". ".join(r["roles"]) + ".")
+        if r["disputed"]:
+            why.append(f"<b>Where authorities differ.</b> {r['disputed']}")
+        out += [Paragraph("The astrological reasoning", TIGHT), _bullets(why), Spacer(1, 5)]
+    rows = [["Checked", "Status", "What decides it"]]
+    for x in y["partial"]:
+        rows.append([Paragraph(x["name"], CELL), Paragraph("Partly formed", CELL), Paragraph(x["text"], CELL)])
+    for x in y["not_evaluated"]:
+        rows.append([Paragraph(x["name"], CELL), Paragraph("Not evaluated", CELL), Paragraph(x["text"], CELL)])
     if len(rows) > 1:
         out += [Spacer(1, 6), _table(rows, [50 * mm, 30 * mm, 98 * mm], size=8, pad=2.6)]
-    out.append(Paragraph("No classical verse is cited, because no rule here has yet been checked against a specific passage by a reviewer.", SMALL))
+    if y["not_established"]:
+        out.append(Paragraph("Checked and not formed in your chart. " + ", ".join(y["not_established"]) + ".", SMALL))
+    out.append(Paragraph(y["note"], SMALL))
+    return out
+
+
+def _glance(bundle: dict, now: datetime, brief: bool = False) -> list:
+    """The whole horoscope in a few sentences, then its main strengths, its main challenges and the yogas that matter most."""
+    full = interpret.build(bundle, now)
+    out = [Paragraph(t, BODY) for t in full["overview"]["points"]]
+    ar = full["areas"]
+    good = [f"<b>{ar[k]['label']}.</b> {ar[k]['strengths'][0]}" for k in full["overview"]["strongest"]]
+    hard = [f"<b>{ar[k]['label']}.</b> {ar[k]['challenges'][0]}" for k in full["overview"]["demanding"]]
+    if good:
+        out.append(KeepTogether([Paragraph(_upper("Key strengths"), LABEL), _bullets(good)]))
+    if hard:
+        out.append(KeepTogether([Paragraph(_upper("Key challenges"), LABEL), _bullets(hard)]))
+    est = full["yogas"]["established"]
+    if est:
+        out.append(KeepTogether([Paragraph(_upper("Important yogas"), LABEL), _bullets([f"<b>{e['name']} ({e['status'].lower()}).</b> {e['conclusion'].split(' Note that')[0]}" for e in est[:3 if brief else 5]])]))
     return out
 
 
@@ -558,9 +579,10 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
         story = [Paragraph(_upper(label), KICKER), Paragraph("My Janma Patrika", H1),
                  Paragraph("Your Vedic birth chart. Parashari Jyotisha, sidereal zodiac, Lahiri ayanamsha.", SUB),
                  _heading("Birth identity"), _identity(bundle)] + _plain_identity(bundle) + [Spacer(1, 4), _heading("Rāśi and Navamsa charts")] + _pair(bundle, 176) + [Spacer(1, 6)] + _method(bundle, now)
+        story += [PageBreak(), _heading("Your horoscope at a glance")] + _glance(bundle, now, brief=True)
         story += [PageBreak(), _heading("Planetary positions")] + _positions(bundle)
         story += [Spacer(1, 6), _heading("Your Current Planetary Periods")] + _current_periods(bundle, now)
-        story += [PageBreak(), _heading("Sixteen areas of life, in brief")] + _areas_brief(bundle, now)
+        story += [CondPageBreak(120 * mm), Spacer(1, 6), _heading("Sixteen areas of life, in brief")] + _areas_brief(bundle, now)
         story += [Spacer(1, 8), _heading("Vimshottari Dasha, the full sequence")] + _dasha(bundle)
     else:
         label = KINDS[kind]
@@ -570,7 +592,7 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
         story = [Paragraph(_upper(label), KICKER), Paragraph("My Janma Patrika", H1),
                  Paragraph("Your Vedic birth chart in full. Parashari Jyotisha, sidereal zodiac, Lahiri ayanamsha.", SUB),
                  _heading("Birth identity"), _identity(bundle), Spacer(1, 8), Paragraph("Contents", H2), toc,
-                 PageBreak(), _heading("Rāśi and Navamsa charts")] + _pair(bundle)
+                 PageBreak(), _heading("Your horoscope at a glance")] + _glance(bundle, now) + [PageBreak(), _heading("Rāśi and Navamsa charts")] + _pair(bundle)
         story += [Spacer(1, 4), _heading("Planetary positions")] + _positions(bundle)
         story += [PageBreak(), _heading("Vimshottari Dasha")] + _dasha(bundle)
         story += [PageBreak(), _heading("Divisional charts"),
@@ -584,18 +606,20 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
         story += [Paragraph("D27, D40 and D45 are not implemented in the engine, so they are not shown. No chart is included here without a tested rule.", SMALL), PageBreak()]
         story += [_heading("Sixteen areas of life"),
                   Paragraph("In Jyotisha each area of life is read from particular houses, the twelve divisions of the chart counted from your rising sign. "
-                            "Each area below says what it covers, what your chart suggests and what to take away. The reasoning follows in smaller type for readers who want it. "
+                            "Each area below says what it covers, what it means in your chart, its strengths and challenges, how it may show in daily life, its timing and an overall assessment. The reasoning follows in smaller type for readers who want it. "
                             "A label such as Mixed indications sums up how the main factors stand together. It is not a score.", BODY),
                   Paragraph(GENERAL_NOTE, SMALL), Spacer(1, 4)]
         set_out: dict = {}
+        full_areas = interpret.build(bundle, now)["areas"]
         for key in AREAS:
-            m = area_main(bundle, key, now=now)
-            head = [Paragraph(_upper(f"{m['label']}  ·  {m['rating']}"), LABEL), Paragraph(f"<i>{m['represents']}</i>", TIGHT),
-                    Paragraph(" ".join(m["suggests"][:1]), BODY)]
-            story.append(KeepTogether(head))
-            for para in m["suggests"][1:]:
+            m = full_areas[key]
+            story.append(KeepTogether([Paragraph(_upper(f"{m['label']}  ·  {m['rating']}"), LABEL), Paragraph(f"<i>{m['represents']}</i>", TIGHT),
+                                       Paragraph(f"<b>Personal interpretation.</b> {m['interpretation'][0]}", BODY)]))
+            for para in m["interpretation"][1:]:
                 story.append(Paragraph(para, BODY))
-            story.append(Paragraph(f"<b>What to take away.</b> {m['takeaway']}", BODY))
+            for head, k in AREA_PARTS[1:]:
+                story.append(Paragraph(f"<b>{head}.</b> " + " ".join(m[k]), BODY))
+            story.append(Paragraph(f"<b>Overall assessment.</b> {m['takeaway']}", BODY))
             why = []
             for part in m["reasoning"]:
                 if part["heading"] == "Traditional rules and sources":
@@ -621,15 +645,14 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
                 story.append(KeepTogether([Paragraph("The traditional reasoning", TIGHT), _bullets(why)]))
             story.append(Spacer(1, 6))
         story.append(KeepTogether([Paragraph(_upper("The principles named above, in full"), LABEL), _bullets(list(PRINCIPLES) + [
-            "These are commonly taught Parashari principles. None has yet been verified against a named edition, chapter and verse of a classical text, so no source is cited. "
-            "Each area above names only the principles its own reading used."])]))
+            "These are commonly taught Parashari principles. Each area above names only the principles its own reading used. How they are applied is set out under Method and limits."])]))
         timing = _timing_answer(bundle, now)
         story.append(Paragraph(_upper(timing["title"]), LABEL))
         story.append(Paragraph(timing["direct_answer"], BODY))
         for blk in timing["plain_answer"]:
             if blk["points"]:
                 story.append(KeepTogether([Paragraph(f"<b>{blk['heading']}</b>", TIGHT), _bullets(blk["points"])]))
-        story += [PageBreak(), _heading("Yoga analysis")] + _yoga_section(bundle)
+        story += [PageBreak(), _heading("Yogas in your chart")] + _yoga_section(bundle, now)
         story += [Spacer(1, 10), _heading("Method and limits")] + _method(bundle, now)
         story += [PageBreak(), _heading("Words used in this report")] + _glossary_section(bundle)
 

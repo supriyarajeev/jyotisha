@@ -285,9 +285,9 @@ def test_ratings_are_translated_into_everyday_meaning():
         r = area_reading(B, key, NOW)
         a = ask(B, AREAS[key]["label"], now=NOW)
         assert a["rating"] == RATING[r["category"]]
-        take = " ".join(next(b for b in a["plain_answer"] if b["heading"] == "What to take away")["points"])
+        take = " ".join(next(b for b in a["plain_answer"] if b["heading"] == "Overall assessment")["points"])
         assert meaning(key, r["category"]) in take and a["direct_answer"].startswith("Overall")
-        suggests = " ".join(next(b for b in a["plain_answer"] if b["heading"] == "What your chart suggests")["points"])
+        suggests = " ".join(next(b for b in a["plain_answer"] if b["heading"] == "Personal interpretation")["points"])
         lord = B["analysis"]["houses"][str(AREAS[key]["houses"][0])]["lord"]
         assert lord in suggests and "house" in suggests                       # the reading names a fact of this chart, not a general remark
 
@@ -296,7 +296,7 @@ def test_full_reading_is_organised_by_life_themes_in_plain_words():
     from jyotisha.consult import RATING
     a = ask(B, "Give me my full reading", now=NOW)
     heads = [b["heading"] for b in a["plain_answer"]]
-    assert heads[0] == "You at a glance" and heads[-1] == "Special combinations in your chart (yogas)"
+    assert heads[0] == "Your horoscope at a glance" and heads[-1] == "Yogas in your chart"
     themes = heads[1:-1]
     assert len(themes) == len(AREAS) == 15                 # the sixteenth area, timing, is integrative and has its own answer
     for (key, ar), h in zip(AREAS.items(), themes):
@@ -317,7 +317,7 @@ def test_full_reading_is_organised_by_life_themes_in_plain_words():
     assert not any(h in heads for h in ("Your strongest planets", "Planets that need care", "Planets that bring challenges"))
     for blk in a["plain_answer"][1:-1]:
         assert blk["points"][-1].startswith("Timing. ") and len(blk["points"]) >= 2
-    assert a["direct_answer"].startswith("Each area below is read from its own houses, their lords and the planets")
+    assert a["direct_answer"].startswith("You were born with Dhanu (Sagittarius) rising")
     assert any(s["title"] == "Factor counts behind each rating" for s in a["sections"])
     verify(B, a)
 

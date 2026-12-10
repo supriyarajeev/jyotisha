@@ -133,29 +133,29 @@ def _house_influence(c: dict, h: int, skip: set, noun: str) -> tuple[str, list[s
     """Verdict for the house, sentences for the reader, and short phrases for the for and against sides."""
     hs = c["houses"][str(h)]
     ben, mal = set(c["benefics"]), set(c["malefics"])
-    plus, minus, text = [], [], []
+    plus, minus, text, good, hard = [], [], [], [], []
     for o in hs["occupants"]:
         if o in skip and o not in ben:
             continue                             # read in its own right as a lord or significator of this area. Schools differ on a significator in its own house
         if o in ben:
             plus.append(f"{_n(o)} in the {_o(h)} house")
-            text.append(f"{_n(o, True)} sits in the {_o(h)} house itself, which is read as a helpful presence for {noun}, bringing {GOOD.get(o, 'support')}.")
+            good.append(f"{_n(o, True)} sits in the {_o(h)} house itself, which is read as a helpful presence for {noun}, bringing {GOOD.get(o, 'support')}.")
         elif h in UPACHAYAS:
             plus.append(f"{o}'s drive in the {_o(h)} house")
-            text.append(f"{_n(o, True)} sits in the {_o(h)} house. It is a demanding planet, but the {_o(h)} is a house that improves with effort, so for {noun} it is read as productive drive.")
+            good.append(f"{_n(o, True)} sits in the {_o(h)} house. It is a demanding planet, but the {_o(h)} is a house that improves with effort, so for {noun} it is read as productive drive.")
         else:
             minus.append(f"{_n(o)} in the {_o(h)} house")
-            text.append(f"{_n(o, True)} sits in the {_o(h)} house and brings {HARD.get(o, 'pressure')} to matters of {noun}.")
+            hard.append(f"{_n(o, True)} sits in the {_o(h)} house and brings {HARD.get(o, 'pressure')} to matters of {noun}.")
     for p in hs["aspected_by"]:
         frm = c["planets"][p]["house"]
         if p in ben:
             plus.append(f"the aspect of {p} on the {_o(h)} house")
-            text.append(f"{_n(p, True)} looks onto the {_o(h)} house from the {_o(frm)} house (an aspect), which is read as protection for {noun}.")
+            good.append(f"{_n(p, True)} looks onto the {_o(h)} house from the {_o(frm)} house (an aspect), which is read as protection for {noun}.")
         elif p in ("Saturn", "Mars"):
             minus.append(f"the influence of {p} on the {_o(h)} house")
-            text.append(f"{p} also influences the {_o(h)} house from the {_o(frm)} house. For {noun} this adds another consideration, {HARD[p]}.")
+            hard.append(f"{p} also influences the {_o(h)} house from the {_o(frm)} house. For {noun} this adds another consideration, {HARD[p]}.")
     verdict = "both" if plus and minus else "helped" if plus else "pressured" if minus else "quiet"
-    return verdict, text, plus, minus
+    return verdict, (good, hard), plus, minus
 
 
 def _karaka_text(k: dict, first: bool, in_area: bool, noun: str) -> str:
@@ -202,6 +202,7 @@ def classify(lord: str, house: str, karaka: Optional[str], confirms: bool, tempe
 def read(bundle: dict, area: dict, key: str, rules: list[dict]) -> dict:
     c = bundle["analysis"]
     lords, parts, plus, minus, house_verdicts = [], [], [], [], []
+    infl_good, infl_hard, lord_parts, karaka_parts = [], [], [], []
     used: list[str] = ["P_LORD_FIRST"]          # the principles this reading actually applied, in the order first used
     facts: list[str] = []                       # the chart facts it rested on
 
@@ -225,9 +226,11 @@ def read(bundle: dict, area: dict, key: str, rules: list[dict]) -> dict:
                      f"{_n(hs['lord'], True)} also governs your {_o(h)} house of {HOUSE_PLAIN[h]}, so the same placement speaks for that house too.")
         hv, text, p_, m_ = _house_influence(c, h, own, NOUN[key])
         house_verdicts.append(hv)
-        if text:
+        if text[0] or text[1]:
             use("P_INFLUENCE")
-        parts += text
+        infl_good += text[0]
+        infl_hard += text[1]
+        lord_parts.append(parts.pop())
         plus += p_
         minus += m_
         (plus if k["verdict"] == "firm" else minus if k["verdict"] == "weak" else []).append(
@@ -275,7 +278,7 @@ def read(bundle: dict, area: dict, key: str, rules: list[dict]) -> dict:
                 use("P_DIGNITY")
         told = len(karakas) <= 2
         if told:
-            parts.append(_karaka_text(k, first=len(karakas) == 1, in_area=k["house"] in area["houses"], noun=NOUN[key]))
+            karaka_parts.append(_karaka_text(k, first=len(karakas) == 1, in_area=k["house"] in area["houses"], noun=NOUN[key]))
         if name not in described:
             e = c["planets"][name]
             planets_reason.append(f"{_n(name, True)}, natural significator, is at {_deg(e)} {e['sign']} in the {_o(e['house'])} house, {e['dignity']['status']}"
@@ -334,5 +337,8 @@ def read(bundle: dict, area: dict, key: str, rules: list[dict]) -> dict:
                   "considered_against": list(dict.fromkeys(minus)), "considered_for": list(dict.fromkeys(plus)),
                   "not_applied": ["Neecha Bhanga and other cancellation rules. Their conditions are not evaluated by this engine."],
                   "derivation": basis, "verified_sources": []}
-    return {"provenance": provenance, "category": cat, "suggests": parts + [close], "plus": plus, "minus": minus, "basis": basis,
+    parts = lord_parts + infl_good + infl_hard + karaka_parts
+    return {"provenance": provenance, "lord_parts": lord_parts, "karaka_parts": karaka_parts, "influence_for": infl_good, "influence_against": infl_hard, "close": close,
+            "lords": lords, "karakas": karakas[:2], "yogas_for": [r["rule_id"] for r in y_for], "yogas_against": [r["rule_id"] for r in y_against],
+            "category": cat, "suggests": parts + [close], "plus": plus, "minus": minus, "basis": basis,
             "reasoning": [s for s in reasoning if s["points"]], "lord": lord_v, "house": hv, "karaka": kar_v, "version": VERSION}

@@ -837,30 +837,48 @@
           el("button", { class: "link-btn small", type: "button", text: "Show me where", onclick: function () { go("app", x.tab); } }));
       }));
   }
+  /* Every yoga is read for this chart. What it traditionally means, what it means here, how it may show, what helps or limits it, and when.
+     The rule and its conditions sit one level down, for the reader who wants them. All of it comes from the one interpretation of the chart. */
+  var YOGA_PARTS = [["What this means in your chart", "in_chart"], ["How it may show up in life", "in_life"], ["What strengthens it", "strengthens"],
+    ["What limits it", "limits"], ["When it may become relevant", "timing"]];
   function yogaCard() {
-    var ys = (state.bundle && state.bundle.yogas) || [];
-    var EST = "Established under the selected rule";
-    var present = ys.filter(function (y) { return y.status === EST; });
-    function rest(status) { return ys.filter(function (y) { return y.status === status; }); }
-    function brief(y) { return y.name + ". " + (y.deciding ? y.deciding + "." : y.chart_facts || ""); }
+    var y = (state.bundle && state.bundle.interpretation && state.bundle.interpretation.yogas) || { established: [], partial: [], not_evaluated: [], not_established: [], synthesis: [] };
+    function part(title, items, cls) {
+      return items && items.length ? el("div", { class: "yoga-part " + (cls || "") }, el("h4", { text: title }), items.length === 1 ? el("p", { text: items[0] }) : list(items)) : null;
+    }
     return el("div", { class: "card", id: "yoga-card" },
-      el("h3", null, el("span", { text: "Yogas checked in your chart " }), termHelp("Yoga", null)),
-      el("p", { class: "small", text: "A yoga is a named combination of planets. Each rule is stated as this application applies it, with every condition as it stands in your chart. " +
-        present.length + " of " + ys.length + " are established under the selected rule. That means the stated rule holds. It does not promise the result, and a stricter reading may ask for more." }),
-      present.map(function (y) {
-        return el("details", { class: "gloss yoga", "data-yoga": y.rule_id },
-          el("summary", null, el("strong", { text: y.name }), el("span", { class: "pill " + (y.modifiers.length ? "mid" : "good"), text: y.modifiers.length ? "Established, with reducing factors" : "Established" })),
-          el("p", { class: "small", text: "Rule. " + y.rule }),
-          list(y.conditions.map(function (c) { return c.label + ". " + c.text + "."; })),
-          y.functional_role.length ? el("p", { class: "small", text: "Role for this Lagna. " + y.functional_role.join(". ") + "." }) : null,
-          y.modifiers.length ? el("p", { class: "small", text: "Reducing factors. " + y.modifiers.join(". ") + "." }) : null,
-          y.traditional_result ? el("p", { class: "small", text: "Traditional reading. " + y.traditional_result }) : null,
-          el("p", { class: "small muted", text: "Source. " + y.source }));
+      el("h3", null, el("span", { text: "Yogas in your chart " }), termHelp("Yoga", null)),
+      el("p", { class: "small", text: "A yoga is a named combination of planets. The same yoga reads differently from one chart to the next, because it depends on which houses the planets rule for your rising sign, where they sit and how strong they are. Each one below is explained for your chart." }),
+      el("div", { class: "yoga-synthesis", id: "yoga-synthesis" }, el("h4", { text: "How they stand together" }), y.synthesis.map(function (t) { return el("p", { text: t }); })),
+      y.established.map(function (e, i) {
+        var r = e.reasoning;
+        return el("details", { class: "gloss yoga", "data-yoga": e.rule_id, "data-tier": e.tier, open: i === 0 },
+          el("summary", null, el("strong", { text: e.name }), el("span", { class: "pill " + (e.tier === "well supported" ? "good" : e.tier === "qualified" ? "mid" : "low"), text: e.status })),
+          part("Traditional meaning", [e.traditional], "yoga-traditional"),
+          YOGA_PARTS.map(function (p) { return part(p[0], e[p[1]], "yoga-" + p[1]); }),
+          el("div", { class: "yoga-part yoga-conclusion" }, el("h4", { text: "In your chart, overall" }), el("p", { class: "takeaway", text: e.conclusion })),
+          disclose("Explore the astrological reasoning", false, [
+            el("p", { class: "small", text: "Rule. " + r.rule }),
+            list(r.conditions),
+            r.roles.length ? el("p", { class: "small", text: "Role for this Lagna. " + r.roles.join(". ") + "." }) : null,
+            r.noted.length ? el("p", { class: "small", text: "Noted. " + r.noted.join(". ") + "." }) : null,
+            r.disputed ? el("p", { class: "small", text: "Where authorities differ. " + r.disputed }) : null], null));
       }),
-      [["Partially met", "yogas-partial"], ["Not established", "yogas-absent"], ["Not evaluated", "yogas-skipped"]].map(function (g) {
-        var items = rest(g[0]);
-        return items.length ? disclose(g[0] + " (" + items.length + ")", false, list(items.map(brief)), g[1]) : null;
-      }));
+      y.partial.length ? disclose("Partly formed (" + y.partial.length + ")", false, list(y.partial.map(function (x) { return x.name + ". " + x.text; })), "yogas-partial") : null,
+      y.not_established.length ? disclose("Checked and not formed (" + y.not_established.length + ")", false, el("p", { class: "small", text: y.not_established.join(", ") + "." }), "yogas-absent") : null,
+      y.not_evaluated.length ? disclose("Not evaluated (" + y.not_evaluated.length + ")", false, list(y.not_evaluated.map(function (x) { return x.name + ". " + x.text; })), "yogas-skipped") : null,
+      el("p", { class: "small muted", id: "yoga-note", text: y.note || "" }));
+  }
+
+  /* The whole horoscope in a few sentences, from the same interpretation every other page reads. */
+  function overviewCard() {
+    var o = state.bundle && state.bundle.interpretation && state.bundle.interpretation.overview;
+    if (!o) return null;
+    return el("div", { class: "card", id: "overview-synthesis", style: "margin-top:1.25rem" }, el("h3", { text: o.title }),
+      o.points.map(function (t) { return el("p", { text: t }); }),
+      el("div", { class: "actions no-print" },
+        el("button", { class: "btn quiet", type: "button", text: "See the life areas", onclick: function () { go("app", "areas"); } }),
+        el("button", { class: "btn quiet", type: "button", text: "See your yogas", "data-action": "see-yogas", onclick: function () { go("app", "areas"); setTimeout(function () { var y = document.getElementById("yoga-card"); if (y) y.scrollIntoView(); }, 0); } })));
   }
 
   function birthSummary(rec) {
@@ -1131,6 +1149,7 @@
       el("div", { class: "section-title" }, el("h2", { text: state.sampleMode ? "Sample Janma Patrika" : "Your Janma Patrika" }),
         el("span", { class: "muted small", text: niceDate(rec.input.birth_date) + " · " + (rec.input.place_name || "") })),
       el("div", { class: "card", id: "identity-card" }, identityTiles(rec)),
+      overviewCard(),
       el("div", { class: "grid two", style: "margin-top:1.25rem" },
         el("div", { class: "card" },
           el("div", { class: "kundli-wrap" }, kundli(rec, function (n) { state.selected = n; go("app", "kundli"); }, 1, null, { selected: null })),
@@ -1392,7 +1411,7 @@
       (tables || []).map(function (t) { return dataTable(t); })], "area-reasoning");
   }
 
-  /* Only the principles this one reading applied, each with its verification status. A source is shown only when it has been verified. */
+  /* Only the principles this one reading applied. A source is shown only when it has been verified. Where they stand as a whole is said once, on the Methodology page. */
   function principlesNode(pb) {
     if (!pb || !pb.principles || !pb.principles.length) return null;
     return disclose("Traditional principles behind this reading", false, [
@@ -1401,14 +1420,16 @@
           el("strong", { text: p.title + ". " }), el("span", { text: p.statement }),
           p.in_your_chart ? el("div", { class: "small", text: "In your chart. " + p.in_your_chart }) : null,
           el("div", { class: "small muted", text: "Applies when. " + p.conditions + " Limits. " + p.exceptions }),
-          el("div", { class: "small " + (p.citation ? "source-ok" : "muted"), "data-status": p.citation ? "verified" : "unverified", text: p.citation ? "Source. " + p.citation : p.status + "." }));
+          p.citation ? el("div", { class: "small source-ok", "data-status": "verified", text: "Source. " + p.citation }) : null);
       })),
       el("p", { class: "small", text: pb.derivation }),
       pb.not_applied && pb.not_applied.length ? el("p", { class: "small muted", text: "Not applied. " + pb.not_applied.join(" ") }) : null,
       pb.time_note ? el("p", { class: "small muted", text: pb.time_note }) : null,
-      el("p", { class: "small muted", id: null, text: pb.note })], "area-principles");
+      ], "area-principles");
   }
 
+  var AREA_PARTS = [["Personal interpretation", "interpretation"], ["Strengths and opportunities", "strengths"], ["Challenges and their significance", "challenges"],
+    ["How this may show up in everyday life", "everyday"], ["Timing and life phases", "timing"]];
   function tabAreas() {
     loadAreas();
     var slot = el("div", { id: "area-reading", "aria-live": "polite" });
@@ -1427,8 +1448,11 @@
         el("div", { class: "msg-head" }, el("strong", { text: a.title }), ratingPill(a.rating)),
         el("div", { class: "level", id: "area-main" },
           el("h3", { text: "What this area represents" }), el("p", { id: "area-represents", text: m.represents || "" }),
-          el("h3", { text: "What your chart suggests" }), el("div", { id: "area-suggests" }, (m.suggests || []).map(function (t) { return el("p", { text: t }); })),
-          el("h3", { text: "What to take away" }), el("p", { class: "takeaway direct", id: "area-takeaway", text: m.takeaway || "" })),
+          AREA_PARTS.map(function (p) {
+            var items = m[p[1]] || [];
+            return [el("h3", { text: p[0] }), el("div", { id: "area-" + p[1], class: "area-part" }, items.map(function (t) { return el("p", { text: t }); }))];
+          }),
+          el("h3", { text: "Overall assessment" }), el("p", { class: "takeaway direct", id: "area-takeaway", text: m.takeaway || "" })),
         reasoningNode(a.reasoning, []),
         principlesNode(a.principles_behind));
       node.appendChild(el("div", { class: "actions no-print" },
@@ -1444,7 +1468,7 @@
           .catch(function (err) { slot.textContent = ""; slot.appendChild(el("div", { class: "notice error", text: err.message })); });
       }
     } else {
-      slot.appendChild(el("div", { class: "card" }, el("p", { class: "muted", style: "margin:0", text: "Select an area to open its reading. Each one says what the area covers, what your chart suggests and what to take away, with the reasoning available underneath." })));
+      slot.appendChild(el("div", { class: "card" }, el("p", { class: "muted", style: "margin:0", text: "Select an area to open its reading. Each one says what the area covers, what it means in your chart, its strengths and challenges, how it may show in daily life, its timing and an overall assessment. The reasoning is available underneath." })));
     }
     return [
       el("div", { class: "section-title" }, el("h2", { text: "Life Areas" }),
@@ -1633,14 +1657,14 @@
   /* One answer, up to three views of it. The main answer, a simple explanation and the technical details.
      A view replaces what is shown inside the same card. It is never added to the conversation as a new question.
      Each view is fetched once for this answer and kept under its own mode name, so the two can never be mixed up. */
-  var MODE_LABELS = [[null, "Main answer"], ["simple", "Explain simply"], ["technical", "Explore technical details"]];
+  var MODE_LABELS = [["simple", "Simple explanation"], [null, "Explore my chart"], ["technical", "Technical interpretation"]];
   function setMode(m, mode) {
     if (m.modeBusy) return;
     m.modeError = null;
     m.views = m.views || {};
     if (!mode || m.views[mode]) { m.mode = mode; render(); return; }
     m.modeBusy = mode; render();
-    post("/v1/ask", { question: mode === "simple" ? "Explain simply" : "Explore technical details", depth: "detailed", context_topic: m.answer.topic, mode: mode }).then(function (a) {
+    post("/v1/ask", { question: mode === "simple" ? "Simple explanation" : "Technical interpretation", depth: "detailed", context_topic: m.answer.topic, mode: mode }).then(function (a) {
       if (a.mode !== mode) throw new Error("The answer came back in the wrong mode.");
       m.views[mode] = a; m.mode = mode;
     }).catch(function (err) {

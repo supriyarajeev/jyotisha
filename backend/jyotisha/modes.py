@@ -16,7 +16,7 @@ from .dasha import running, upcoming
 from .zodiac import RASHIS
 
 VERSION = "1"                         # raise when the wording rules of either mode change
-MODES = {"simple": "Explained simply", "technical": "Technical details"}
+MODES = {"simple": "Simple explanation", "technical": "Technical interpretation"}
 PLANETS7 = ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn")
 ENGLISH = {r[0]: r[1] for r in RASHIS}
 KENDRA, TRIKONA, DUSTHANA = (1, 4, 7, 10), (5, 9), (6, 8, 12)
@@ -27,7 +27,7 @@ def supports(topic: Optional[str]) -> bool:
     """Whether this topic has two real modes. Others keep their one answer rather than getting padded text."""
     if not topic:
         return False
-    return topic in AREAS or topic == "dasha" or (topic.startswith("planet:") and topic.split(":", 1)[1] in SIGNIFIES)
+    return topic in AREAS or topic in ("dasha", "yogas") or (topic.startswith("planet:") and topic.split(":", 1)[1] in SIGNIFIES)
 
 
 def _s(n: int) -> str:
@@ -328,7 +328,7 @@ def _area_modes(bundle: dict, key: str, mode: str, now: datetime) -> dict:
     sm = guide.area_simple(bundle, key, AREAS, full.get("rating") or "Insufficient evidence for a firm assessment")
     blocks = [{"heading": "What this area covers", "points": [sm["what"]]},
               {"heading": "How it appears in your chart", "points": [p for p in list(sm.get("in_chart") or []) + [sm.get("why_houses")] if p]},
-              {"heading": "Why it may matter in everyday life", "points": [p for p in (sm.get("rating_meaning"),) if p]}]
+              {"heading": "Why it may matter in everyday life", "points": [full["main"]["overall"], full["main"]["everyday"][0]]}]
     when = ["Jyotisha divides life into planetary periods called Dashas. An area comes forward when a planet tied to it rules the period."]
     wins = full.get("windows") or []
     cur = [w for w in wins if w.get("status") == "now"]
@@ -358,6 +358,30 @@ def _dasha_modes(bundle: dict, mode: str, now: datetime) -> dict:
             "plain_answer": [{"heading": x["heading"], "points": [x["text"]]} for x in cards]}
 
 
+def _yoga_modes(bundle: dict, mode: str, now: datetime) -> dict:
+    """The same yoga conclusions as the main answer. Simple gives the meaning and the verdict. Technical gives the rule, each condition and what was noted."""
+    from . import interpret
+    y = interpret.build(bundle, now)["yogas"]
+    est = y["established"]
+    if mode == "technical":
+        blocks = [{"heading": f"{e['name']}. {e['status']}", "kind": FACT,
+                   "points": ["Rule. " + e["reasoning"]["rule"]] + e["reasoning"]["conditions"]
+                             + (["Role for this Lagna. " + ". ".join(e["reasoning"]["roles"]) + "."] if e["reasoning"]["roles"] else [])
+                             + (["Noted. " + ". ".join(e["reasoning"]["noted"]) + "."] if e["reasoning"]["noted"] else [])
+                             + (["Where authorities differ. " + e["reasoning"]["disputed"]] if e["reasoning"]["disputed"] else [])} for e in est]
+        if y["partial"]:
+            blocks.append({"heading": "Partly formed", "kind": LIMIT, "points": [f"{x['name']}. {x['text']}" for x in y["partial"]]})
+        if y["not_evaluated"]:
+            blocks.append({"heading": "Not evaluated", "kind": LIMIT, "points": [f"{x['name']}. {x['text']}" for x in y["not_evaluated"]]})
+        return {"title": "Yogas in your chart, the technical basis", "direct_answer": "The rule for each established yoga as applied here, with every condition as it stands in your chart.",
+                "plain_answer": blocks or [{"heading": "None established", "kind": FACT, "points": y["synthesis"]}]}
+    blocks = [{"heading": "What a yoga is", "points": ["A yoga is a named pattern of planets. It adds a theme to a chart. How much it gives depends on the condition of the planets that form it."]}]
+    for e in est:
+        blocks.append({"heading": e["name"], "points": [e["traditional"], e["conclusion"].split(" Note that")[0]]})
+    blocks.append({"heading": "The overall picture", "points": [y["synthesis"][0], y["synthesis"][-1]] if len(y["synthesis"]) > 1 else y["synthesis"]})
+    return {"title": "Yogas in your chart, simply", "direct_answer": (f"Your chart has {len(est)} established yoga{_s(len(est))}. {est[0]['name']} matters most." if est else y["synthesis"][0]), "plain_answer": blocks}
+
+
 def explain(bundle: dict, topic: str, mode: str, now: Optional[datetime] = None) -> dict:
     """One answer for one topic in one mode. Raises ValueError for a topic or mode that has no such answer."""
     now = now or datetime.now(timezone.utc)
@@ -369,6 +393,8 @@ def explain(bundle: dict, topic: str, mode: str, now: Optional[datetime] = None)
         out = _planet_simple(bundle, name, now) if mode == "simple" else _planet_technical(bundle, name, now)
     elif topic == "dasha":
         out = _dasha_modes(bundle, mode, now)
+    elif topic == "yogas":
+        out = _yoga_modes(bundle, mode, now)
     else:
         out = _area_modes(bundle, topic, mode, now)
     out.update({"topic": topic, "mode": mode, "mode_label": MODES[mode], "mode_version": VERSION,
