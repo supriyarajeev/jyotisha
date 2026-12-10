@@ -125,6 +125,7 @@
     }
     return fetch(path, options).then(function (res) {
       return res.json().catch(function () { return null; }).then(function (body) {
+        if (res.ok && body === null) return later(res.status);       // the host's own loading page came back in place of an answer. The engine is still starting
         if (res.ok) return body;
         var detail = body && body.detail;
         if (!detail && (res.status === 502 || res.status === 503 || res.status === 504)) return later(res.status);

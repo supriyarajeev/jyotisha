@@ -78,7 +78,7 @@ File names, report content, the report endpoints and the usage events are unchan
 
 ## 6. Test results
 
-Chrome through Playwright. Full suite 974 passed, 0 failed, 1 skipped.
+Chrome through Playwright. Full suite 975 passed, 0 failed, 1 skipped.
 
 | # | Check | Test | Result |
 |---|---|---|---|

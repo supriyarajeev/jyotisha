@@ -107,15 +107,19 @@ Full suite result is in `END_TO_END_TEST_REPORT.md`.
 | Item | Status |
 |---|---|
 | Production reachable and place search correct while awake, version 0.8.2 | Verified, section 4 |
-| Version 0.8.3 live on production | **Not yet.** It is committed locally and waits for `git push origin main` |
-| Fix observed on production against a real cold start | **Not yet.** Needs the push, then 15 idle minutes, then one visit |
+| Version 0.8.3 live on production | Verified at 00:04 Pacific on December 10, 2026. `/v1/health` reports 0.8.3 |
+| Place search on production, awake, version 0.8.3 | Verified. "fremont, california" answers 200 with Fremont, California, United States first |
+| Real cold start timed on production | Observed once. Render's loading page ran from 00:03:41 to after 00:04:07, at least 26 seconds, longer than the old 20.5 second retry budget. This supports the cold start explanation and is not log evidence |
+| Form behaviour on production during a cold start | **Not yet observed.** The service was already awake once 0.8.3 could be checked |
 | Render log evidence for the original 502 | **Not obtained** |
 
-This issue is therefore fixed in code and verified locally, and is not yet verified in production.
+The fix is live and its awake behaviour is verified on production. Its behaviour through a real cold start is verified locally only.
+
+Version 0.8.4 adds one more guard. If the host ever returns its own loading page in place of an answer, the page treats that as a starting engine and waits, as it does for a 502 (`ERR 007`).
 
 Steps to verify after the push.
 
-1. Confirm `/v1/health` reports version 0.8.3.
+1. Confirm `/v1/health` reports version 0.8.3 or later.
 2. Leave the site untouched for 20 minutes.
 3. Open the site, go straight to the form, type "fremont, california".
 4. Expected. The starting up line appears in the list, then the suggestions, with no status code anywhere.

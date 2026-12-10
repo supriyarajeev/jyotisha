@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 08.03 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 08.09 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 975 |
-| Passed | 974 |
+| Automated tests collected | 976 |
+| Passed | 975 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 232 seconds |
+| Run time | 239 seconds |
 
 ## 2. Result by suite
 
@@ -28,12 +28,12 @@ Generated 10 December 2026, 08.03 UTC from a real run of the complete suite on t
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 68 | 68 | 0 | 0 |
+| `test_regression_browser.py` | 69 | 69 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 975 | 974 | 0 | 1 |
+| Total | 976 | 975 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -424,6 +424,7 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | ERR 004 | Chart request meets a 502 waits for readiness and finishes | As expected | Pass | `tests/test_regression_browser.py::test_ERR_004_chart_request_meets_a_502_waits_for_readiness_and_finishes` |
 | ERR 005 | Engine that takes too long keeps the details for one more press | As expected | Pass | `tests/test_regression_browser.py::test_ERR_005_engine_that_takes_too_long_keeps_the_details_for_one_more_press` |
 | ERR 006 | A calculation fault is worded as ours and shows no status code | As expected | Pass | `tests/test_regression_browser.py::test_ERR_006_a_calculation_fault_is_worded_as_ours_and_shows_no_status_code` |
+| ERR 007 | A host loading page in place of an answer is treated as waking | As expected | Pass | `tests/test_regression_browser.py::test_ERR_007_a_host_loading_page_in_place_of_an_answer_is_treated_as_waking` |
 
 ### Birth details form validation
 

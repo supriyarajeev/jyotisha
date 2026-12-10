@@ -1273,3 +1273,20 @@ def test_DL_001_every_page_points_to_downloads_and_only_downloads_saves_files(li
             _until(page, lambda: page.locator(f'[data-action="download-{kind}"]').is_enabled())
     assert len([u for u in seen if u.startswith("report.pdf")]) == 6 and page.errors == []
     ctx.close()
+
+
+def test_ERR_007_a_host_loading_page_in_place_of_an_answer_is_treated_as_waking(live_server, browser):
+    ctx, page = _form(browser, live_server, waits="[150, 150, 150]")
+    page.wait_for_timeout(400)
+    hits = []
+
+    def search(route):
+        hits.append(1)
+        route.fulfill(status=200, content_type="text/html", body="<html>APPLICATION LOADING</html>") if len(hits) == 1 else route.continue_()
+    page.route("**/v1/locations/search**", search)
+    page.fill("#bplace", "fremont, california")
+    first = page.locator(".suggestions button").first
+    first.wait_for()
+    assert first.inner_text().startswith("Fremont, California, United States") and len(hits) == 2
+    _no_blame(page)
+    ctx.close()
