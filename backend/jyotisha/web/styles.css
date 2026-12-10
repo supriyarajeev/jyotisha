@@ -469,5 +469,20 @@ details.gloss.yoga > summary { display: flex; flex-wrap: wrap; gap: .4rem .7rem;
 .sample-banner { border: 1px solid var(--gold); border-left: 4px solid var(--gold); background: var(--card); border-radius: 8px; padding: .8rem 1rem; margin-bottom: 1.25rem; display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; justify-content: space-between; }
 .sample-banner p { margin: 0; flex: 1 1 18rem; }
 .sample-banner .actions { margin: 0; }
-.free-reports .reports-lead { text-align: center; max-width: 40rem; margin: 0 auto 1.4rem; color: var(--slate); }
-.free-tag { display: inline-block; margin-top: .5rem; font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: var(--jade); }
+.free-reports { margin-top: 3.2rem; text-align: center; }
+.free-reports h2 { font-size: 1.35rem; margin: 0 0 .35rem; }
+.free-reports .reports-lead { max-width: 36rem; margin: 0 auto 1.1rem; color: var(--slate); }
+.report-list { list-style: none; padding: 0; margin: 0 auto; max-width: 46rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem 1.5rem; }
+.report-list li { display: flex; align-items: center; justify-content: center; gap: .7rem; text-align: left; }
+.report-list li > span:last-child { display: flex; flex-direction: column; line-height: 1.3; }
+.report-list strong { font-family: var(--serif); font-weight: 600; color: var(--indigo); }
+.report-list .what { color: var(--slate); font-size: .92rem; }
+.doc-icon { width: 22px; height: 28px; flex: 0 0 auto; border: 1.5px solid var(--indigo); border-radius: 2px; position: relative; background: var(--card); }
+.doc-icon::before { content: ""; position: absolute; left: 4px; right: 4px; top: 8px; height: 1.5px; background: var(--gold); box-shadow: 0 5px 0 var(--stone), 0 10px 0 var(--stone); }
+.reports-close { margin: 1.1rem 0 0; color: var(--slate); font-size: .95rem; display: flex; gap: .7rem; align-items: center; justify-content: center; flex-wrap: wrap; }
+.free-tag { font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--jade); border: 1px solid var(--jade); border-radius: 999px; padding: .1rem .6rem; }
+@media (max-width: 560px) {
+  .free-reports { margin-top: 2.4rem; }
+  .report-list { grid-template-columns: 1fr; gap: .7rem; max-width: 15rem; }
+  .report-list li { justify-content: flex-start; }
+}

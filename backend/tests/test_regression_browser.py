@@ -2,6 +2,7 @@
 docs/END_TO_END_TEST_REPORT.md. Skipped when Playwright or a browser is not installed. The birth used is invented.
 """
 import json
+from pathlib import Path
 import re
 from io import BytesIO
 
@@ -97,7 +98,7 @@ def test_E2E_001_landing_states_the_product_and_shows_a_calculated_sample(live_s
     sample = client.get("/v1/sample").json()
     lagna = sample["vargas"]["1"]["placements"]["Lagna"]
     assert page.locator(f'#sample-chart .sign[data-rashi="{lagna}"]').get_attribute("class").split().count("lagna") == 1
-    body = page.locator("body").inner_text().replace("South Indian Rashi chart", "").replace("South Indian birth chart", "")      # the layout may be named
+    body = page.locator("body").inner_text()      # the landing page never uses the regional name
     for banned in ("South Indian", "Beta", "beta", "Ask My Astrologer", "prototype", "experimental", "AI"):
         assert banned not in body.split() and f" {banned} " not in body, banned
     credit = page.locator("p.credit")
@@ -361,7 +362,7 @@ def test_E2E_014_downloads_tab_gives_all_three_reports_and_a_zip(live_server, br
     fp = re.search(r"fingerprint ([0-9a-f]{16})", intro).group(1)                          # the fingerprint of the chart on screen
     assert "January 15, 1990" in intro and "Bengaluru" in intro
     assert page.locator(".dl-card").count() == 3
-    want = {"kundali": ("Janma-Kundali.pdf", 1), "essential": ("Janma-Patrika-Essential.pdf", 2), "comprehensive": ("Janma-Patrika-Comprehensive.pdf", None)}
+    want = {"kundali": ("Janma-Kundali.pdf", 1), "essential": ("Janma-Patrika-Essential.pdf", 3), "comprehensive": ("Janma-Patrika-Comprehensive.pdf", None)}
     texts = {}
     for kind, (name, n) in want.items():
         card = page.locator(f'.dl-card[data-report="{kind}"]')
@@ -697,20 +698,28 @@ def test_HOME_002_sample_caption_and_three_free_reports(live_server, browser, si
     page.locator("#sample-chart .kundli").wait_for()
     cap = page.locator(".sample-caption").inner_text()
     assert "Explore a sample Janma Kundali" in cap
-    assert "See how birth details translate into a South Indian Rashi chart, with planetary placements, Lagna, Rashi, Nakshatra and Dasha." in cap
-    assert "Illustrative birth details, calculated by the same engine used for your chart." in cap and "invented birth" in cap
+    assert "See how your birth details translate into a Vedic birth chart, with planetary positions, Lagna, Rashi, Nakshatra and Dasha." in cap
+    assert "Illustrative birth details, calculated using the same engine as your chart. Sample chart: 15 January 1990, 6:30 am, Bengaluru \u2014 an invented birth." in cap
+    assert "South Indian" not in page.locator("#app").inner_text()                             # the landing page speaks to anyone interested in Vedic astrology
     centre = page.locator("#sample-chart .center").inner_text()
     assert "Lagna" in centre and "Moon in" in centre                                           # the chart itself is still the real one
     sec = page.locator("#free-reports")
-    assert sec.get_by_role("heading", name="Three free PDF reports. One complete birth chart.").is_visible()
-    text = sec.inner_text()
-    assert "Download, save and revisit your Janma Patrika with three reports designed for different levels of detail." in text
-    assert sec.locator("h3").all_inner_texts() == ["Traditional One-Page Janma Kundali", "Essential Janma Patrika", "Comprehensive Janma Patrika"]
-    for line in ("A compact reference with your South Indian birth chart, planetary positions, birth details and Dasha information.",
-                 "A concise overview of your birth identity, Rashi and Navamsa charts, planetary placements and major planetary periods.",
-                 "An in-depth report covering divisional charts, all 16 areas of life, Yoga analysis, Dasha timing and detailed chart interpretations."):
-        assert line in text
-    assert sec.locator(".free-tag").count() == 3 and sec.locator(".card, button").count() == 0      # resources, not pricing cards
+    assert sec.get_by_role("heading", name="Three free PDF reports", exact=True).is_visible()
+    text = " ".join(sec.inner_text().split())
+    assert "Choose the level of detail you want. All three are included with your Janma Patrika." in text and "Download, save and revisit anytime." in text
+    assert [" ".join(t.split()) for t in sec.locator("li").all_inner_texts()] == ["Traditional One-page Kundali", "Essential Key chart details", "Comprehensive In-depth report"]
+    assert sec.locator(".free-tag").count() == 1 and sec.locator(".free-tag").inner_text().upper() == "FREE"
+    assert sec.locator(".card, button, .step-n").count() == 0 and "01" not in text and "PDF DOWNLOAD" not in text.upper()
+    assert len(text) < 260                                                                    # short. The detail lives on the Downloads tab
+    box = sec.bounding_box()
+    prev = page.locator(".feature").last.bounding_box()
+    assert box["y"] - (prev["y"] + prev["height"]) >= 36                                       # clear of the feature grid above
+    cols = len({round(li.bounding_box()["x"]) for li in sec.locator("li").all()})
+    assert cols == (1 if SIZES[size][0] <= 560 else 3)
+    assert box["height"] <= (330 if SIZES[size][0] <= 560 else 230)                            # compact, secondary to the features
+    js = (Path(__file__).resolve().parents[1] / "jyotisha" / "web" / "app.js").read_text()
+    for title in ("Traditional Janma Kundali", "Essential Janma Patrika", "Comprehensive Janma Patrika"):
+        assert title in js                                                                    # the same three reports the Downloads tab offers
     order = page.evaluate("[...document.querySelectorAll('#app > section')].map(s => s.id || s.className || s.getAttribute('aria-labelledby'))")
     assert order.index("free-reports") == [i for i, o in enumerate(order) if o == "what-title"][0] + 1
     assert page.locator(".feature").count() == 6 and page.locator(".hero").get_by_role("button", name="Create my birth chart").is_visible()

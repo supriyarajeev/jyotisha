@@ -55,7 +55,7 @@ def test_POS_001_no_regional_beta_or_assistant_labels_anywhere_a_visitor_can_see
     pages.append(" ".join(_pdf_text(client.post("/v1/report.pdf", params={"kind": "comprehensive"}, json=BODY).content)))
     for text in pages:
         # The chart layout may be named. The product as a whole is never described as South Indian.
-        text = text.replace("South Indian Rashi chart", "").replace("South Indian birth chart", "")
+        text = text.replace("known as the South Indian format", "")        # the one technical reference, on the Methodology page
         for banned in ("South Indian", "Ask My Astrologer", "Public Beta", "beta", "prototype", "experimental", "AI model", "AI powered", "chatbot"):
             assert not re.search(r"\b" + re.escape(banned) + r"\b", text, re.I), banned
 
@@ -340,8 +340,9 @@ def test_PDF_002_comprehensive_report_holds_every_chart_with_matching_placements
 def test_PDF_003_essential_report_is_two_pages_with_the_five_required_parts():
     pages = _pdf_text(client.post("/v1/report.pdf", params={"kind": "essential"}, json=BODY).content)
     text = " ".join(pages)
-    assert len(pages) == 2
-    for needed in ("Essential Janma Patrika", "In simple words".upper(), "Birth identity", "Rāśi and Navamsa charts", "BIRTH CHART", "DIVISIONAL CHART", "Planetary positions",
+    assert len(pages) == 3
+    for needed in ("Essential Janma Patrika", "Your Current Planetary Periods", "MAHADASHA · MAJOR PERIOD", "ANTARDASHA · SUB PERIOD", "PRATYANTARDASHA · SUB SUB PERIOD",
+                   "Upcoming periods".upper(), "Vimshottari Dasha, the full sequence", "In simple words".upper(), "Birth identity", "Rāśi and Navamsa charts", "BIRTH CHART", "DIVISIONAL CHART", "Planetary positions",
                    "Vimshottari Dasha", "Dhanu (Sagittarius) 26°08'20.61\"", "Simha (Leo)", "Purva Phalguni, Pada 2, lord Venus", "Rahu (now)"):
         assert needed in text, needed
     assert "D60" not in text and "Sixteen areas of life" not in text
@@ -652,3 +653,78 @@ def test_REP_001_full_report_explains_a_fact_once_and_shows_no_empty_heading():
     assert body.count("explained under") >= 5 and body.count("An illustration.") == 15
     assert not re.search(r"What (supports|strains) it\. *(An illustration|Timing|•)", body)                # no heading left without content
     assert "Because " not in " ".join(re.findall(r"An illustration\. ([^•]{0,80})", body))
+
+
+# ---------- Essential report. Current planetary periods (version 0.8.2) ----------
+
+def _essential_at(when, body=None):
+    from datetime import date, time
+    from jyotisha.birth import BirthInput
+    from jyotisha.chart import build_bundle
+    from jyotisha.report import build_pdf
+    b = body or BODY
+    y, m, d = map(int, b["birth_date"].split("-"))
+    hh, mm = map(int, b["birth_time"].split(":")[:2])
+    bundle = build_bundle(BirthInput(date(y, m, d), time(hh, mm), b["latitude"], b["longitude"], b["place_name"], b.get("timezone_id"), None), now=when)
+    return bundle, " ".join(_pdf_text(build_pdf(bundle, when, "essential")))
+
+
+def test_ESS_001_current_periods_section_matches_the_engine_and_the_other_reports(chart):
+    from jyotisha import reading as R
+    ess = " ".join(_pdf_text(client.post("/v1/report.pdf", params={"kind": "essential"}, json=BODY).content))
+    full = " ".join(_pdf_text(client.post("/v1/report.pdf", params={"kind": "comprehensive"}, json=BODY).content))
+    kun = " ".join(_pdf_text(client.post("/v1/report.pdf", json=BODY).content))
+    run = chart["running"]
+    part = ess[ess.index("Your Current Planetary Periods"):ess.index("Vimshottari Dasha, the full sequence")]
+    for level in ("mahadasha", "antardasha", "pratyantardasha"):
+        span = f"{R.day(run[level]['start'])} to {R.day(run[level]['end'])}"
+        assert span in part, level                                                          # exact start and end of each level
+    assert part.index("MAHADASHA · MAJOR PERIOD") < part.index("ANTARDASHA · SUB PERIOD") < part.index("PRATYANTARDASHA · SUB SUB PERIOD")
+    assert "the date this report was generated" in part and part.count("remaining") == 3
+    for other in (full, kun):                                                               # one set of dates everywhere
+        assert R.day(run["mahadasha"]["end"]) in other and R.day(run["antardasha"]["end"]) in other
+    assert "Rahu sits in the 2nd house in Makara" in part and "sign lord Saturn" in part and "shares its sign with Sun and Venus" in part
+    assert "Life themes given emphasis." in part and "Wealth, Income & Financial Stability, because Rahu sits in the 2nd house" in part
+    assert "They do not say what will happen." in part
+    up = part[part.index("UPCOMING PERIODS"):]
+    assert "Jupiter Antardasha September 14, 2028 February 8, 2031" in up and "Jupiter Mahadasha January 3, 2044 January 3, 2060" in up
+    assert "Saturn Mahadasha" in up and "Mercury Mahadasha" in up and "Jupiter sits in Mithuna, an enemy's sign, in the 7th house" in up
+    assert ess.count("Planetary positions") == 1                                             # the positions table is not repeated
+
+
+@pytest.mark.parametrize("when,md,ad", [("2010-06-01", "Moon", None), ("2022-03-01", "Mars", None), ("2030-01-01", "Rahu", "Jupiter"), ("2050-07-01", "Jupiter", None)])
+def test_ESS_002_the_highlighted_period_follows_the_generation_date(when, md, ad):
+    from datetime import datetime, timezone
+    from jyotisha import reading as R
+    now = datetime.fromisoformat(when).replace(tzinfo=timezone.utc)
+    bundle, text = _essential_at(now)
+    run = bundle["running"]
+    assert run["mahadasha"]["lord"] == md and (ad is None or run["antardasha"]["lord"] == ad)
+    part = text[text.index("Your Current Planetary Periods"):text.index("Vimshottari Dasha, the full sequence")]
+    assert f"MAHADASHA · MAJOR PERIOD {md} " in part and f"to {R.day(run['mahadasha']['end'])}" in part
+    assert f"ANTARDASHA · SUB PERIOD {run['antardasha']['lord']} " in part and f"As of {now.strftime('%B')} {now.day}, {now.year}" in part
+    assert run["mahadasha"]["start"] <= now.isoformat() < run["mahadasha"]["end"] and run["antardasha"]["start"] <= now.isoformat() < run["antardasha"]["end"]
+
+
+def test_ESS_003_a_boundary_instant_belongs_to_the_period_that_begins():
+    from datetime import datetime, timedelta
+    bundle, _ = _essential_at(datetime.fromisoformat("2026-12-10T00:00:00+00:00"))
+    edge = datetime.fromisoformat(bundle["running"]["antardasha"]["end"])
+    before, _t = _essential_at(edge - timedelta(seconds=1))
+    at, text = _essential_at(edge)
+    assert before["running"]["antardasha"]["lord"] == "Rahu" and at["running"]["antardasha"]["lord"] == "Jupiter"
+    assert at["running"]["antardasha"]["start"] == before["running"]["antardasha"]["end"]     # no gap and no overlap at the boundary
+    assert "ANTARDASHA · SUB PERIOD Jupiter" in text
+    for m in at["dasha"]["mahadashas"]:
+        ads = m["antardashas"]
+        assert all(x["end"] == y["start"] for x, y in zip(ads, ads[1:]))
+
+
+def test_ESS_004_a_different_birth_gets_its_own_periods():
+    from datetime import datetime, timezone
+    other = {**BODY, "birth_date": "1975-06-15", "birth_time": "10:20:00", "latitude": 13.0827, "longitude": 80.2707, "place_name": "Chennai, India"}
+    now = datetime(2026, 12, 10, tzinfo=timezone.utc)
+    a, ta = _essential_at(now)
+    b, tb = _essential_at(now, other)
+    assert (a["running"]["mahadasha"]["lord"], a["running"]["antardasha"]["end"]) != (b["running"]["mahadasha"]["lord"], b["running"]["antardasha"]["end"])
+    assert f"MAHADASHA · MAJOR PERIOD {b['running']['mahadasha']['lord']} " in tb and "Rahu sits in the 2nd house in Makara" not in tb

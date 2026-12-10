@@ -24,6 +24,7 @@ GROUP = OrderedDict([
     ("E2E", ("Browser journey, desktop", "tests/test_regression_browser.py")), ("MOB", ("Browser journey at nine viewports", "tests/test_regression_browser.py")),
     ("A11Y", ("Keyboard and contrast", "tests/test_regression_browser.py")), ("REG", ("API regression from the earlier audit", "tests/test_regression_api.py")),
     ("REL", ("Release behaviour", "tests/test_refinement.py")),
+    ("ESS", ("Essential report. Current planetary periods", "tests/test_refinement.py")),
     ("TAX", ("Canonical life areas", "tests/test_refinement.py")), ("TIM", ("Timing area and period reasons", "tests/test_refinement.py")),
     ("REP", ("Repetition in the full report", "tests/test_refinement.py")),
     ("PLN", ("Plain language layer", "tests/test_refinement.py")), ("YOG", ("Yoga audit", "tests/test_refinement.py")),

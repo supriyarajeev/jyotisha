@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 06.31 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 10 December 2026, 06.47 UTC from a real run of the complete suite on the branch `main`, version 0.8.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 918 |
-| Passed | 917 |
+| Automated tests collected | 925 |
+| Passed | 924 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 171 seconds |
+| Run time | 167 seconds |
 
 ## 2. Result by suite
 
@@ -25,14 +25,14 @@ Generated 10 December 2026, 06.31 UTC from a real run of the complete suite on t
 | `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
 | `test_privacy.py` | 8 | 8 | 0 | 0 |
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
-| `test_refinement.py` | 92 | 92 | 0 | 0 |
+| `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
 | `test_regression_browser.py` | 40 | 40 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 918 | 917 | 0 | 1 |
+| Total | 925 | 924 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -308,6 +308,18 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | Test ID | Description and expected result | Actual result | Status | Evidence |
 |---|---|---|---|---|
 | REL 001 | Page files are revalidated so a new release shows at once | As expected | Pass | `tests/test_refinement.py::test_REL_001_page_files_are_revalidated_so_a_new_release_shows_at_once` |
+
+### Essential report. Current planetary periods
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| ESS 001 | Current periods section matches the engine and the other reports | As expected | Pass | `tests/test_refinement.py::test_ESS_001_current_periods_section_matches_the_engine_and_the_other_reports` |
+| ESS 002 | The highlighted period follows the generation date (2010-06-01-Moon-None) | As expected | Pass | `tests/test_refinement.py::test_ESS_002_the_highlighted_period_follows_the_generation_date[2010-06-01-Moon-None]` |
+| ESS 002 | The highlighted period follows the generation date (2022-03-01-Mars-None) | As expected | Pass | `tests/test_refinement.py::test_ESS_002_the_highlighted_period_follows_the_generation_date[2022-03-01-Mars-None]` |
+| ESS 002 | The highlighted period follows the generation date (2030-01-01-Rahu-Jupiter) | As expected | Pass | `tests/test_refinement.py::test_ESS_002_the_highlighted_period_follows_the_generation_date[2030-01-01-Rahu-Jupiter]` |
+| ESS 002 | The highlighted period follows the generation date (2050-07-01-Jupiter-None) | As expected | Pass | `tests/test_refinement.py::test_ESS_002_the_highlighted_period_follows_the_generation_date[2050-07-01-Jupiter-None]` |
+| ESS 003 | A boundary instant belongs to the period that begins | As expected | Pass | `tests/test_refinement.py::test_ESS_003_a_boundary_instant_belongs_to_the_period_that_begins` |
+| ESS 004 | A different birth gets its own periods | As expected | Pass | `tests/test_refinement.py::test_ESS_004_a_different_birth_gets_its_own_periods` |
 
 ### Canonical life areas
 

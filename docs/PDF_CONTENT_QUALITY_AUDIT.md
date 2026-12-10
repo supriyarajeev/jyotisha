@@ -5,7 +5,7 @@
 | Report | Purpose | Interpretation |
 |---|---|---|
 | Traditional Janma Kundali, 1 page | Chart reference to print or hand to an astrologer | None |
-| Essential Janma Patrika, 2 pages | Beginner's reference. Identity in simple words, D1 and D9, positions, all Mahadashas, current Antardashas, the three period levels named | None beyond plain definitions |
+| Essential Janma Patrika, 3 pages from version 0.8.2, with the current planetary periods section | Beginner's reference. Identity in simple words, D1 and D9, positions, all Mahadashas, current Antardashas, the three period levels named | None beyond plain definitions |
 | Comprehensive Janma Patrika, 21 pages | Full interpretation. Contents, identity, charts, positions, Dasha, 13 divisional charts with time limits, 16 life areas, yoga analysis, method, glossary | All of it |
 
 ## Fixed against the baseline

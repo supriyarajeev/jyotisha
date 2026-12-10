@@ -415,6 +415,77 @@ def _yoga_section(bundle: dict) -> list:
     return out
 
 
+def _lord_line(c: dict, lord: str) -> str:
+    """Where a period lord sits and what it rules, in one sentence, from the chart."""
+    e = c["planets"][lord]
+    rules = f", and rules the {' and '.join(_ordinal(h) for h in e['owns_houses'])} house{'s' if len(e['owns_houses']) > 1 else ''}" if e.get("owns_houses") else ""
+    dig = "" if e["dignity"]["status"] == "not assigned" else f", {_a(e['dignity']['status'])}"
+    return f"{lord} sits in {e['sign']}{dig}, in the {_ordinal(e['house'])} house of {R.HOUSE_PLAIN[e['house']]}{rules}."
+
+
+def _current_periods(bundle: dict, now: datetime) -> list:
+    """Your Current Planetary Periods. The three running levels with exact dates, a chart specific reading and what comes next.
+
+    Every date is read from bundle["dasha"] and bundle["running"], the same data the website and the other reports use.
+    """
+    from .insight import period_profile
+    run, dasha, c = bundle["running"], bundle["dasha"], bundle["analysis"]
+    if not run:
+        return []
+    birth_day = R.day(bundle["record"]["input"]["birth_date"])
+
+    def span(per):
+        return f"{birth_day if per['start'] < dasha['birth'] else R.day(per['start'])} to {R.day(per['end'])}"
+    md, ad, pd = run["mahadasha"], run["antardasha"], run.get("pratyantardasha")
+    def cell(label, per, size):
+        if not per:
+            return ""
+        return [Paragraph(label, ParagraphStyle("pl", parent=LABEL, spaceBefore=0, spaceAfter=2, fontSize=7.2, leading=9)),
+                Paragraph(per["lord"], ParagraphStyle("pn", fontName=SERIF_BOLD, fontSize=size, leading=size * 1.2, textColor=INDIGO, spaceAfter=2)),
+                Paragraph(span(per), ParagraphStyle("pd", parent=BODY, fontSize=8.8, leading=11.5)),
+                Paragraph(f"{_remaining(per['end'], now)} remaining", SMALL)]
+    head = Table([[cell("MAHADASHA · MAJOR PERIOD", md, 21), cell("ANTARDASHA · SUB PERIOD", ad, 14), cell("PRATYANTARDASHA · SUB SUB PERIOD", pd, 14)]],
+                 colWidths=[62 * mm, 56 * mm, 60 * mm])
+    head.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, 0), TINT), ("BOX", (0, 0), (0, 0), 1.1, JADE), ("BOX", (1, 0), (-1, 0), 0.6, LINE), ("LINEAFTER", (1, 0), (1, 0), 0.6, LINE),
+                              ("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 8), ("LEFTPADDING", (0, 0), (-1, -1), 8)]))
+    out = [head, Paragraph(f"As of {now.strftime('%B')} {now.day}, {now.year}, the date this report was generated. Dates are in UTC, with a year of 365.25 days.", SMALL)]
+    prof = period_profile(bundle, md["lord"], ad["lord"], now=now)
+    blocks = {b["heading"].split(",")[0] if "," in b["heading"] else b["heading"]: b["points"] for b in prof["blocks"]}
+    reading = [f"<b>{md['lord']}, the Mahadasha lord.</b> {md['lord']} stands for {R.STANDS_FOR[md['lord']]}. " + " ".join(prof["blocks"][0]["points"][:3])]
+    if ad["lord"] != md["lord"] and len(prof["blocks"]) > 1:
+        reading.append(f"<b>{ad['lord']}, the Antardasha lord, shapes the focus within it.</b> " + " ".join(prof["blocks"][1]["points"][:3]))
+        if len(prof["blocks"]) > 2:
+            reading.append("<b>How the two relate.</b> " + " ".join(prof["blocks"][2]["points"][:2]))
+    else:
+        reading.append(f"<b>The Antardasha is also {md['lord']}'s.</b> The same houses and relationships are doubled for this stretch, so the Mahadasha lord's own placement is read on its own terms.")
+    if pd:
+        reading.append(f"<b>{pd['lord']}, the Pratyantardasha lord, colours the immediate weeks and months.</b> {_lord_line(c, pd['lord'])}")
+    themes = []
+    for lord in dict.fromkeys([md["lord"], ad["lord"]]):
+        e = c["planets"][lord]
+        hs = set(e.get("owns_houses") or []) | {e["house"]}
+        for key, a in AREAS.items():
+            if hs & set(a["houses"]) and len(themes) < 3 and not any(t.startswith(a["label"]) for t in themes):
+                why = f"{lord} rules the {_ordinal(next(h for h in a['houses'] if h in hs))} house" if set(a["houses"]) & set(e.get("owns_houses") or []) else f"{lord} sits in the {_ordinal(e['house'])} house"
+                themes.append(f"{a['label']}, because {why}")
+    if themes:
+        reading.append("<b>Life themes given emphasis.</b> " + ". ".join(themes) + ".")
+    out += [Paragraph(_upper("What tradition reads from these periods in your chart"), LABEL)] + [Paragraph(t, TIGHT) for t in reading]
+    out.append(Paragraph("These lines state traditional readings of where the period lords sit in your chart. They describe emphasis. They do not say what will happen.", SMALL))
+
+    cur = next(m for m in dasha["mahadashas"] if m["start"] == md["start"])
+    nxt_ad = next((a for a in cur["antardashas"] if a["start"] == ad["end"]), None)
+    rows = [["Coming next", "From", "To", "In your chart"]]
+    if nxt_ad:
+        rows.append([Paragraph(f"<b>{nxt_ad['lord']}</b> Antardasha", CELL), R.day(nxt_ad["start"]), R.day(nxt_ad["end"]), Paragraph(_lord_line(c, nxt_ad["lord"]), CELL)])
+    later = [m for m in dasha["mahadashas"] if m["start"] >= md["end"]][:3]
+    for m in later:
+        rows.append([Paragraph(f"<b>{m['lord']}</b> Mahadasha", CELL), R.day(m["start"]), R.day(m["end"]), Paragraph(_lord_line(c, m["lord"]), CELL)])
+    if len(rows) > 1:
+        out += [Paragraph(_upper("Upcoming periods"), LABEL), _table(rows, [36 * mm, 30 * mm, 30 * mm, 82 * mm], size=8, pad=2.6)]
+    return out
+
+
 class _Doc(SimpleDocTemplate):
     """Feeds headings to the table of contents and the PDF outline, and draws the running header and footer."""
 
@@ -476,7 +547,8 @@ def build_pdf(bundle: dict, now: datetime, kind: str = "comprehensive", varga: i
                  Paragraph("Your Vedic birth chart. Parashari Jyotisha, sidereal zodiac, Lahiri ayanamsha.", SUB),
                  _heading("Birth identity"), _identity(bundle)] + _plain_identity(bundle) + [Spacer(1, 4), _heading("Rāśi and Navamsa charts")] + _pair(bundle, 176) + [Spacer(1, 6)] + _method(bundle, now)
         story += [PageBreak(), _heading("Planetary positions")] + _positions(bundle)
-        story += [Spacer(1, 6), _heading("Vimshottari Dasha")] + _dasha(bundle)
+        story += [Spacer(1, 6), _heading("Your Current Planetary Periods")] + _current_periods(bundle, now)
+        story += [PageBreak(), _heading("Vimshottari Dasha, the full sequence")] + _dasha(bundle)
     else:
         label = KINDS[kind]
         toc = TableOfContents()
