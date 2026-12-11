@@ -185,7 +185,8 @@ def test_INT_007_life_areas_answer_their_own_question(i):
     firsts = [a["assessment"] for a in f["areas"].values()]
     assert len(set(firsts)) == 15
     for a in f["areas"].values():
-        assert all(re.search(r"\b(19|20)\d\d\b", t) for t in a["timing"])          # timing is given only with dates behind it
+        lead = {"prominent": "This area is prominent in your life now.", "some": "Your current period has some influence here", "none": "Your current period does not especially emphasize this area."}[a["now"]["level"]]
+        assert a["timing"][0].startswith(lead) and all(re.search(r"\b(19|20)\d\d\b", t) for t in a["timing"][1:])      # the detail agrees with the overview label, and later periods carry dates
 
 
 def test_INT_008_different_charts_give_different_readings_of_the_same_area():
@@ -392,7 +393,7 @@ def test_PER_009_a_period_is_tied_to_an_area_only_through_its_houses_and_abstrac
             tied = {c["houses"][str(h)]["lord"] for h in houses} | {o for h in houses for o in c["houses"][str(h)]["occupants"]}
             assert run["mahadasha"]["lord"] in tied or run["antardasha"]["lord"] in tied, a["key"]
         attention = f["periods"]["sections"][3]["points"][0]
-        assert attention.count("&") <= 2 and len(live) <= 15                            # at most two areas are named as directly in play
+        assert attention.count("&") <= 3 and len(live) <= 8                             # at most three areas are named as directly in play
     y = FULL[0]["yogas"]["established"]
     lines = [x for e in y for x in e["strengthens"] + e["limits"] if not x.startswith("The same condition")]
     assert len(lines) == len(set(lines)) and any(x.startswith("The same condition") for e in y for x in e["strengthens"] + e["limits"])
@@ -464,3 +465,66 @@ def test_PER_007_the_essential_report_is_mostly_personal_reading():
         assert personal / words > 0.6, (personal, words)                             # most of what follows page 1 is interpretation of the person
         for phrase in GENERIC:
             assert phrase not in body.lower(), phrase
+
+
+# ---------- Life area status. Overall indication and current period influence (version 0.12.2) ----------
+
+def test_NOW_001_current_influence_needs_a_direct_link_and_never_marks_everything():
+    prominent, some = [], []
+    for b in BUNDLES + _random_bundles(120, seed=17):
+        c = b["analysis"]
+        run = consult.running(b["dasha"], NOW)
+        md, ad = run["mahadasha"]["lord"], run["antardasha"]["lord"]
+        levels = []
+        for key, a in consult.AREAS.items():
+            inf = consult.current_influence(b, key, NOW)
+            levels.append(inf["level"])
+            own, rest = a["houses"][0], a["houses"][1:]
+            touch = lambda lord: set(c["planets"][lord].get("owns_houses") or []) | {c["planets"][lord]["house"]}
+            score = 0.0                                                             # recomputed here from the rule as documented
+            for lord, w_own, w_other in ((ad, 3.0, 1.5), (md, 2.0, 1.0)):
+                score += w_own if own in touch(lord) else w_other if set(rest) & touch(lord) else 0
+            want = "prominent" if score >= 3 else "some" if score >= 1.5 else "none"
+            if interpret.build(b, NOW)["age"] < 18 and key in ("marriage", "children", "wealth"):
+                want = "none"                                                       # adult matters are not called current for a young person
+            assert inf["score"] == score and inf["level"] == want and inf["label"] == consult.NOW_LABEL[want], key
+            if inf["level"] == "none":
+                assert inf["why"] == "" and inf["until"] is None
+            else:
+                assert inf["why"] and not PLANET.search(inf["why"]) and not HOUSE_NO.search(inf["why"]) and re.search(r"\b20\d\d\b", inf["why"])      # said in ordinary words
+            if not (set(a["houses"]) & (touch(md) | touch(ad))):
+                assert inf["level"] == "none", key                                  # a significator or an aspect alone never makes an area current
+        prominent.append(levels.count("prominent"))
+        some.append(levels.count("some"))
+        assert levels.count("none") >= 3                                            # never everything at once
+    assert sum(15 - p - q for p, q in zip(prominent, some)) / len(prominent) >= 8      # on average most areas carry no timing label
+    assert max(prominent) <= 8 and sum(prominent) / len(prominent) < 4.5 and len(set(prominent)) >= 4      # it differs from chart to chart
+    assert sum(1 for p in prominent if p == 0) < len(prominent) / 4
+
+
+def test_NOW_002_overall_indication_and_current_influence_are_separate_and_agree_everywhere():
+    for i in range(3):
+        b, f = BUNDLES[i], FULL[i]
+        summary = {a["key"]: a for a in consult.areas_summary(b, NOW)}
+        assert summary["timing"]["now"]["level"] == "none" and summary["timing"]["active_now"] is False
+        pairs = set()
+        for key, a in f["areas"].items():
+            s = summary[key]
+            assert s["now"] == a["now"] == consult.current_influence(b, key, NOW) and s["active_now"] == (a["now"]["level"] == "prominent")
+            assert s["rating"] == a["rating"]                                       # the overall label is untouched by timing
+            pairs.add((a["category"], a["now"]["level"]))
+            told = consult.ask(b, "Tell me about " + a["label"], now=NOW)
+            timing = next((x["points"] for x in told["plain_answer"] if x["heading"] == "Timing"), [])
+            assert timing and timing[0] == a["timing"][0]
+        assert len({lvl for _, lvl in pairs}) >= 2 and len({cat for cat, _ in pairs}) >= 2
+        named = [a["label"] for a in sorted(f["areas"].values(), key=lambda a: -a["now"]["score"]) if a["now"]["level"] == "prominent"][:3]
+        attention = f["periods"]["sections"][3]["points"][0] if named else ""
+        for label in named:
+            assert label in attention, label
+        when = consult.ask(b, "What is running now and when do things change?", now=NOW)
+        full = _pdf(b, "comprehensive")
+        for key, a in f["areas"].items():
+            assert _squash(a["timing"][0]) in full, key                              # the report states the same timing conclusion
+    teen = _born(2013)
+    for key in ("marriage", "children", "wealth"):
+        assert consult.current_influence(teen, key, NOW)["level"] == "none"

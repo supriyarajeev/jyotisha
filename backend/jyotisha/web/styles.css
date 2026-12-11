@@ -645,3 +645,7 @@ form.card .btn[type="submit"][disabled] { opacity: 1; background: var(--stone); 
   .btn.change-place { width: 100%; }
 }
 form.card .btn[type="submit"].busy[disabled] { background: var(--indigo); border-color: var(--indigo); color: #fff; opacity: .85; cursor: progress; }
+
+/* ---------- Life area status. Overall indication and current period influence are two separate labels (0.12.2) ---------- */
+.pill.some { background: #fff; border: 1px dashed var(--jade); color: var(--jade); }
+.areas-legend { margin: .2rem 0 1rem; max-width: 80ch; }

@@ -414,9 +414,9 @@ def area_reading(bundle: dict, key: str, now: Optional[datetime] = None) -> dict
         cur = f"The running period is {run['mahadasha']['lord']} Mahadasha, {run['antardasha']['lord']} Antardasha, {run['pratyantardasha']['lord']} Pratyantardasha."
         timing.append(cur)
         if active:
-            timing.append(f"Of these, {', '.join(active)} is directly connected to this area as a house lord, occupant or significator, so the present period is active for it.")
+            timing.append(f"Of these, {', '.join(active)} is connected to this area as a house lord, occupant or significator. A link through a significator alone is a secondary one and does not by itself make the area current.")
         else:
-            timing.append("None of the running period lords is a house lord, occupant or significator for this area, so the present period is not specially active for it.")
+            timing.append("None of the running period lords is a house lord, occupant or significator for this area.")
     windows = [u for u in upcoming(bundle["dasha"], now, 5.0) if not u["is_current"] and (u["antardasha"] in relevant or u["mahadasha"] in relevant)]
     for u in windows[:4]:
         which = u["antardasha"] if u["antardasha"] in relevant else u["mahadasha"]
@@ -574,6 +574,56 @@ def _varga_points(bundle: dict, key: str, r: dict) -> list[str]:
     return pts
 
 
+NOW_LABEL = {"prominent": "Prominent now", "some": "Some influence now", "none": "Not especially emphasized now"}
+
+
+def current_influence(bundle: dict, key: str, now: Optional[datetime] = None) -> dict:
+    """Whether the running periods bring one life area into focus. Separate from what the chart says about the area overall.
+
+    Only direct links count. A period lord must rule or occupy a house read for the area. The first house listed for an area is its own house
+    and weighs most. The sub period (Antardasha) weighs more than the major period (Mahadasha), which is the background of many years.
+    A planet that is only the natural significator of an area, or only aspects it, does not make the area current. The sub sub period,
+    which lasts weeks, is not counted.
+
+        own house through the sub period lord      3        own house through the major period lord     2
+        another house through the sub period lord  1.5      another house through the major period lord 1
+        Prominent now at 3 or more.  Some influence now from 1.5.  Otherwise not especially emphasized now.
+    """
+    now = now or datetime.now(timezone.utc)
+    c = bundle["analysis"]
+    run = running(bundle["dasha"], now)
+    if key not in AREAS or not run:
+        return {"level": "none", "label": NOW_LABEL["none"], "why": "", "until": None, "score": 0, "links": [], "tech": ""}
+    houses = AREAS[key]["houses"]
+    own = houses[0]
+    md, ad = run["mahadasha"], run["antardasha"]
+    score, links, why, until = 0.0, [], [], None
+    for per, name, w_own, w_other in ((ad, "sub period", 3.0, 1.5), (md, "major period", 2.0, 1.0)):
+        e = c["planets"][per["lord"]]
+        touch = set(e.get("owns_houses") or []) | {e["house"]}
+        hit = own if own in touch else next((h for h in houses[1:] if h in touch), None)
+        if hit is None:
+            continue
+        score += w_own if hit == own else w_other
+        how = "governs" if hit in (e.get("owns_houses") or []) else "sits in"
+        links.append({"period": name, "lord": per["lord"], "house": hit, "how": how, "direct": hit == own,
+                      "tech": f"{per['lord']} {'rules' if how == 'governs' else 'sits in'} the {_ordinal(hit)} house"})
+        until = until or per["end"]
+        part = "this part of your chart" if hit == own else "a part of your chart closely tied to this area"
+        why.append(f"the planet of your current {name} {how} {part}")
+    if len(links) == 2 and md["lord"] == ad["lord"]:          # one planet rules both levels. It is one link, said once
+        k = links[0]
+        why = [f"the planet that rules both your current major period and its sub period {k['how']} " + ("this part of your chart" if k["direct"] else "a part of your chart closely tied to this area")]
+    level = "prominent" if score >= 3 else "some" if score >= 1.5 else "none"
+    if (now - datetime.fromisoformat(bundle["dasha"]["birth"])).days / 365.25 < 18 and key in ("marriage", "children", "wealth"):
+        level, why = "none", []                              # adult matters are not called current for a young person
+    text = ""
+    if level != "none":
+        text = (why[0][0].upper() + why[0][1:] + (", and " + why[1] if len(why) > 1 else "") + f". That holds until {_date(until)}.")
+    return {"level": level, "label": NOW_LABEL[level], "why": text, "until": until if level != "none" else None, "score": score, "links": links,
+            "tech": " and ".join(dict.fromkeys(k["tech"] for k in links))}
+
+
 def _synthesis(key: str, r: dict) -> list[str]:
     pts = [r["synthesis"]["suggests"][-1]]
     if r["category"] in _LEVEL:
@@ -615,7 +665,7 @@ def area_main(bundle: dict, key: str, r: Optional[dict] = None, now: Optional[da
               "time_note": (f"The D{AREAS[key]['varga']} chart changes with a few minutes of birth time. If the birth time is approximate, give that part less weight." if AREAS[key]["varga"] in TIME_SENSITIVE else "")}
     return {"key": key, "id": AREAS[key]["id"], "label": AREAS[key]["label"], "rating": RATING[r["category"]], "category": r["category"],
             "represents": R.AREA_REPRESENTS[key], "suggests": syn["suggests"], "takeaway": take, "reasoning": [x for x in reasoning if x["points"]],
-            "note": GENERAL_NOTE, "active_now": bool(r["active_now"]), "principles_behind": behind, "provenance": prov}
+            "note": GENERAL_NOTE, "active_now": current_influence(bundle, key, now)["level"] == "prominent", "now": current_influence(bundle, key, now), "principles_behind": behind, "provenance": prov}
 
 
 def _cannot_conclude(key: str, r: dict) -> list[str]:
@@ -1005,11 +1055,11 @@ def areas_summary(bundle: dict, now: Optional[datetime] = None) -> list[dict]:
                 lords.append(c["houses"][str(h)]["lord"])
         out.append({"id": a["id"], "key": key, "label": a["label"], "definition": a["definition"], "rating": RATING[r["category"]],
                     "houses": [_ordinal(h) for h in a["houses"]], "lords": lords, "supporting": len(r["supporting"]), "opposing": len(r["opposing"]),
-                    "active_now": bool(r["active_now"])})
+                    "active_now": current_influence(bundle, key, now)["level"] == "prominent", "now": current_influence(bundle, key, now)})
     run = running(bundle["dasha"], now)
     out.append({"id": T.ID_OF[T.TIMING_KEY], "key": T.TIMING_KEY, "label": T.LABEL[T.TIMING_KEY], "definition": T.DEFINITION[T.TIMING_KEY],
                 "rating": "Timing overview", "houses": [], "lords": [run["mahadasha"]["lord"], run["antardasha"]["lord"]] if run else [],
-                "supporting": 0, "opposing": 0, "active_now": bool(run)})
+                "supporting": 0, "opposing": 0, "active_now": False, "now": {"level": "none", "label": "", "why": ""}})
     return out
 
 
@@ -1048,11 +1098,11 @@ def _timing_answer(bundle: dict, now: datetime) -> dict:
                    f"{_ordinal(e['house'])} house" + (f" and rules the {' and '.join(_ordinal(h) for h in e['owns_houses'])}" if e.get("owns_houses") else "") + ".")
     blocks.append({"heading": "The periods running now", "points": pts})
     emph = []
-    for lord in dict.fromkeys([run["mahadasha"]["lord"], run["antardasha"]["lord"]]):
-        hits = [(k, _period_reason(c, k, lord)) for k in AREAS
-                if set(AREAS[k]["houses"]) & (set(c["planets"][lord].get("owns_houses") or []) | {c["planets"][lord]["house"]}) or lord in AREAS[k]["karakas"]]
-        for k, why in hits:
-            emph.append(f"{AREAS[k]['label']}. {why}.")
+    for lvl in ("prominent", "some"):
+        for k in AREAS:
+            inf = current_influence(bundle, k, now)
+            if inf["level"] == lvl:
+                emph.append(f"{AREAS[k]['label']}. {inf['label']}. {inf['tech']}.")
     blocks.append({"heading": "Areas given traditional emphasis now, and why", "points": list(dict.fromkeys(emph)) or ["The running lords rule or occupy none of the houses read for the fifteen areas."]})
     cond = []
     for lord in dict.fromkeys([run["mahadasha"]["lord"], run["antardasha"]["lord"]]):
@@ -1203,11 +1253,9 @@ def _when_active(bundle: dict, r: dict, now: datetime) -> str:
     age_now = (now - birth).days / 365.25
     run = running(bundle["dasha"], now)
     rel = set(r["relevant_planets"])
-    if run and (run["mahadasha"]["lord"] in rel or run["antardasha"]["lord"] in rel):
-        which = "Mahadasha" if run["mahadasha"]["lord"] in rel else "Antardasha"
-        until = run["mahadasha"]["end"] if run["mahadasha"]["lord"] in rel else run["antardasha"]["end"]
-        lord = run["mahadasha"]["lord"] if run["mahadasha"]["lord"] in rel else run["antardasha"]["lord"]
-        return f"In focus now, through your current {lord} {which}, until {_date(until)}." + (f" {_period_reason(bundle['analysis'], r['key'], lord)}." if r.get("key") in AREAS else "")
+    inf = current_influence(bundle, r.get("key"), now)
+    if inf["level"] != "none":
+        return f"{inf['label']}. {inf['why']}"
     ahead = [w for w in timing_windows(bundle, set(r["relevant_planets"]), age_now, age_now + 15, now) if w["status"] == "ahead"]
     if ahead:
         w = ahead[0]

@@ -28,7 +28,7 @@ from reportlab.platypus.tableofcontents import TableOfContents
 from . import guide
 from . import reading as R
 from .analysis import dignity_in_sign
-from .consult import AREAS, AREA_PARTS, GENERAL_NOTE, YOGA_PARTS, _a, _timing_answer, area_main
+from .consult import AREAS, AREA_PARTS, GENERAL_NOTE, YOGA_PARTS, _a, _timing_answer, area_main, current_influence
 from . import interpret
 from .synthesis import PRINCIPLES
 from .vargas import VARGA_GUIDE, VARGAS, degrees_to_change
@@ -528,14 +528,7 @@ def _current_periods(bundle: dict, now: datetime) -> list:
         reading.append(f"<b>The Antardasha is also {md['lord']}'s.</b> The same houses and relationships are doubled for this stretch, so the Mahadasha lord's own placement is read on its own terms.")
     if pd:
         reading.append(f"<b>{pd['lord']}, the Pratyantardasha lord, colours the immediate weeks and months.</b> {_lord_line(c, pd['lord'])}")
-    themes = []
-    for lord in dict.fromkeys([md["lord"], ad["lord"]]):
-        e = c["planets"][lord]
-        hs = set(e.get("owns_houses") or []) | {e["house"]}
-        for key, a in AREAS.items():
-            if hs & set(a["houses"]) and len(themes) < 3 and not any(t.startswith(a["label"]) for t in themes):
-                why = f"{lord} rules the {_ordinal(next(h for h in a['houses'] if h in hs))} house" if set(a["houses"]) & set(e.get("owns_houses") or []) else f"{lord} sits in the {_ordinal(e['house'])} house"
-                themes.append(f"{a['label']}, because {why}")
+    themes = [f"{a['label']}, because {current_influence(bundle, key, now)['tech']}" for key, a in AREAS.items() if current_influence(bundle, key, now)["level"] == "prominent"][:3]
     if themes:
         reading.append("<b>Life themes given emphasis.</b> " + ". ".join(themes) + ".")
     out += [Paragraph(_upper("What is read from these periods in your chart"), LABEL)] + [Paragraph(t, TIGHT) for t in reading]

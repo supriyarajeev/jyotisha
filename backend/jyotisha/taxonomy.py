@@ -10,7 +10,7 @@ integrative. It is assembled from the Dasha periods and the other fifteen, and h
 from __future__ import annotations
 
 TAXONOMY_VERSION = "2"          # 1 was the original sixteen. 2 is this list
-RULES_VERSION = "7"
+RULES_VERSION = "8"
 TEMPLATE_VERSION = "8"
 
 # (id, engine key, label, definition, houses, supporting houses, significators, divisional chart)

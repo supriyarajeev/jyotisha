@@ -1144,6 +1144,9 @@
     if (target && window.innerWidth < 900) target.scrollIntoView({ block: "start" });
   }
 
+  function areasLegend(id) {
+    return el("p", { class: "small muted areas-legend", id: id, text: "Overall indication reflects your complete birth chart. Current period influence shows which areas are receiving greater attention from your ongoing planetary periods. An area with no second label is not especially emphasized now." });
+  }
   function areaGrid(compact) {
     if (state.areasError && !state.areas) return el("div", { class: "notice error", text: state.areasError });
     if (!state.areas) return el("p", { class: "muted", text: "Reading the sixteen areas from your chart" });
@@ -1153,7 +1156,10 @@
         el("span", { class: "n", text: a.label }),
         el("span", { class: "h", text: a.houses.length ? a.houses.join(", ") + " house" + (a.houses.length > 1 ? "s" : "") + " · " + a.lords.join(", ")
           : "Dasha periods · " + a.lords.join(", ") }),
-        el("span", { class: "r" }, ratingPill(a.rating), a.active_now ? el("span", { class: "pill now", text: "Active now" }) : null));
+        // Two separate statements. The first is the chart overall. The second appears only when the running periods have a direct link to the area.
+        el("span", { class: "r" }, ratingPill(a.rating),
+          a.now && a.now.level === "prominent" ? el("span", { class: "pill now", "data-now": "prominent", title: a.now.why, text: "Prominent now" })
+          : a.now && a.now.level === "some" ? el("span", { class: "pill some", "data-now": "some", title: a.now.why, text: "Some influence now" }) : null));
     }));
   }
 
@@ -1191,6 +1197,7 @@
       ),
       el("div", { class: "section-title", style: "margin-top:2rem" }, el("h2", { text: "Sixteen areas of life" }),
         el("span", { class: "muted small", text: "Each is read from its houses, their lords and the planets involved." })),
+      areasLegend("areas-legend-overview"),
       el("div", { id: "explore-card" }, areaGrid(true)),
       warningsBox(rec) ? el("div", { style: "margin-top:1.25rem" }, warningsBox(rec)) : null
     ];
@@ -1500,6 +1507,7 @@
     return [
       el("div", { class: "section-title" }, el("h2", { text: "Life Areas" }),
         el("span", { class: "muted small", text: "Sixteen areas, each read from your own chart." })),
+      areasLegend("areas-legend"),
       el("div", { class: "no-print" }, areaGrid(false)),
       el("div", { style: "margin-top:1.25rem" }, slot),
       el("p", { class: "small muted", id: "areas-note", style: "margin:1rem 0 0", text: "These readings reflect traditional Jyotisha interpretations. They describe possible themes and periods of emphasis, not certain outcomes. Astrology is not scientifically established as a predictive method." }),

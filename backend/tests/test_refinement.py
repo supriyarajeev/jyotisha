@@ -635,7 +635,7 @@ def test_TIM_001_timing_area_is_integrative_and_names_three_levels(chart):
     now = " ".join(j["plain_answer"][0]["points"])
     assert "Mahadasha, the major period. Rahu" in now and "Antardasha, the sub period. Rahu" in now and "Pratyantardasha, the sub sub period." in now
     emph = j["plain_answer"][1]["points"]
-    assert any(p.startswith("Wealth, Income & Financial Stability. Rahu sits in the 2nd house") for p in emph) and all(". " in p for p in emph)
+    assert emph == ["Wealth, Income & Financial Stability. Prominent now. Rahu sits in the 2nd house."] and all(". " in p for p in emph)
     assert "September 14, 2028" in " ".join(j["plain_answer"][3]["points"]) and "not the date of an event" in " ".join(j["plain_answer"][4]["points"])
     assert "They mark emphasis, not events." in j["direct_answer"]
 
@@ -645,7 +645,7 @@ def test_TIM_002_each_area_gives_dated_timing_only_where_the_periods_support_it(
     blocks = full["plain_answer"][5:20]
     assert len(blocks) == 15
     timed = [b["points"][1] for b in blocks if len(b["points"]) > 1]
-    assert len(timed) >= 6 and all(re.search(r"\b20\d\d\b", t) for t in timed)
+    assert len(timed) == 15 and all(t.startswith(("This area is prominent in your life now.", "Your current period has some influence here", "Your current period does not especially emphasize this area.")) for t in timed)
 
 
 @pytest.mark.parametrize("question,topic", [

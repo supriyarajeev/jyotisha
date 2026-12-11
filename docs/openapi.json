@@ -3,7 +3,7 @@
  "info": {
   "title": "My Janma Patrika Calculation API",
   "description": "Deterministic Parashari Jyotisha calculations and rule based readings.",
-  "version": "0.12.1"
+  "version": "0.12.2"
  },
  "paths": {
   "/v1/health": {

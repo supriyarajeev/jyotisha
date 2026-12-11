@@ -1385,10 +1385,14 @@ def test_BADGE_002_only_the_wording_changed_and_the_longest_case_still_fits(live
     engine = [r["rating"] for r in rows if r["rating"] in SHORT]
     assert [shown.nth(i).get_attribute("data-rating") for i in range(shown.count())] == engine      # same classification, card for card
     assert all(shown.nth(i).get_attribute("aria-label") == engine[i] for i in range(shown.count()))
-    # Worst case. The longest area title and the longest badge together, beside Active now, in the narrowest card.
+    # Worst case. The longest area title and the longest badge together, beside the longest timing label, in the narrowest card.
     longest = max(range(16), key=lambda i: len(page.locator("#area-grid .area-card .n").nth(i).inner_text()))
     card = page.locator("#area-grid .area-card").nth(longest)
     card.locator(".pill.rating").evaluate("(p) => { p.textContent = 'Insufficient Evidence'; }")
+    card.locator(".r").evaluate("(r) => { if (!r.querySelector('[data-now]')) { const s = document.createElement('span'); s.className = 'pill some'; s.dataset.now = 'some'; s.textContent = 'Some influence now'; r.appendChild(s); } else { r.querySelector('[data-now]').textContent = 'Some influence now'; } }")
+    t = card.locator("[data-now]").bounding_box()
+    c = card.bounding_box()
+    assert t["x"] >= c["x"] and t["x"] + t["width"] <= c["x"] + c["width"] + 1 and t["y"] + t["height"] <= c["y"] + c["height"] + 1
     c, p = card.bounding_box(), card.locator(".pill.rating").bounding_box()
     assert p["x"] >= c["x"] and p["x"] + p["width"] <= c["x"] + c["width"] and page.evaluate(NO_SIDEWAYS)
     ctx.close()
@@ -1794,4 +1798,44 @@ def test_FORM_006_fields_are_consistent_keyboard_works_and_the_button_states_dif
     note = page.locator("#date-note")
     assert "future" in note.inner_text() and note.bounding_box()["y"] - (page.locator("#bdate").bounding_box()["y"] + heights[0]) < 80   # the message sits by its field
     assert button.is_disabled() and page.errors == []
+    ctx.close()
+
+
+# ---------- Life area status labels (version 0.12.2) ----------
+
+LEGEND = ("Overall indication reflects your complete birth chart. Current period influence shows which areas are receiving greater attention from your ongoing planetary periods. "
+          "An area with no second label is not especially emphasized now.")
+
+
+@pytest.mark.parametrize("size", ["desktop", "w390"])
+def test_NOW_003_cards_show_two_separate_labels_and_the_detail_agrees(live_server, browser, size):
+    ctx, page = _page(browser, size)
+    _open(page, live_server)
+    rows = client.post("/v1/areas", json=BODY).json()["areas"]
+    assert page.locator("#areas-legend-overview").inner_text().strip() == LEGEND
+    _tab(page, "areas")
+    page.locator("#area-grid .area-card").first.wait_for()
+    assert page.locator("#areas-legend").inner_text().strip() == LEGEND
+    cards = page.locator("#area-grid .area-card")
+    assert cards.count() == 16 and "Active now" not in page.locator("#area-grid").inner_text()
+    shown = []
+    for i, r in enumerate(rows):
+        card = cards.nth(i)
+        assert card.locator(".pill.rating").count() == 1                                   # every card keeps its overall indication
+        badge = card.locator("[data-now]")
+        level = badge.get_attribute("data-now") if badge.count() else "none"
+        assert level == r["now"]["level"], r["label"]
+        if level != "none":
+            assert badge.inner_text().strip().lower() == {"prominent": "prominent now", "some": "some influence now"}[level] and badge.get_attribute("title") == r["now"]["why"]
+        shown.append(level)
+    assert shown.count("none") >= 8 and shown[-1] == "none" and 1 <= shown.count("prominent") <= 6      # this chart. One area stands out, most carry no timing label
+    i = shown.index("prominent")
+    cards.nth(i).click()
+    page.locator("#area-timing").wait_for()
+    first = page.locator("#area-timing p").first.inner_text().strip()
+    assert first.startswith("This area is prominent in your life now.") and rows[i]["now"]["why"] in first
+    j = shown.index("none")
+    cards.nth(j).click()
+    _until(page, lambda: page.locator("#area-timing p").count() and page.locator("#area-timing p").first.inner_text().strip().startswith("Your current period does not especially emphasize this area."))
+    assert page.evaluate(NO_SIDEWAYS) and page.errors == []
     ctx.close()

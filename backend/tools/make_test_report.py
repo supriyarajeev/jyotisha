@@ -44,6 +44,7 @@ GROUP = OrderedDict([
     ("HZN", ("Positions against NASA JPL Horizons", "tests/test_sources.py")),
     ("INT", ("One interpretation across every feature", "tests/test_interpret.py")),
     ("PER", ("Personal reading, age and density", "tests/test_interpret.py")),
+    ("NOW", ("Life area status. Overall indication and current period influence", "tests/test_interpret.py")),
     ("LIFE", ("Life areas. Three part reading and weighed label", "tests/test_life_areas.py")),
     ("WRITE", ("Writing quality across answers", "tests/test_life_areas.py")),
     ("GEO", ("Place data, region names and time zones", "tests/test_places.py")),

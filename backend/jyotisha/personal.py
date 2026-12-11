@@ -493,17 +493,20 @@ def area(bundle: dict, key: str, syn: dict, r: dict, yoga_names: dict, themes: d
     if minor and key in LATER:
         timing.append("This belongs to later life, so no timing is given at this stage.")
     else:
-        from .consult import AREAS
-        primary = set()                                      # a period counts for an area only through its houses. A natural significator alone is a secondary link
-        for h in AREAS[key]["houses"]:
-            primary |= {c["houses"][str(h)]["lord"]} | set(c["houses"][str(h)]["occupants"])
-        run = running(bundle["dasha"], now)
-        live = next((run[lvl] for lvl in ("antardasha", "mahadasha") if run[lvl]["lord"] in primary), None) if run else None
-        if live:
-            timing.append(f"Your current period brings this area forward, until {_date(live['end'])}.")
+        from .consult import AREAS, current_influence
+        own = AREAS[key]["houses"][0]                        # a later period counts when its planet governs or sits in the area's own house
+        primary = {c["houses"][str(own)]["lord"]} | set(c["houses"][str(own)]["occupants"])
+        inf = current_influence(bundle, key, now)
+        live = inf if inf["level"] != "none" else None
+        if inf["level"] == "prominent":
+            timing.append("This area is prominent in your life now. " + inf["why"])
+        elif inf["level"] == "some":
+            timing.append("Your current period has some influence here, though this is not its main theme. " + inf["why"])
+        else:
+            timing.append("Your current period does not especially emphasize this area.")
         nxt = next((u for u in upcoming(bundle["dasha"], now, 8.0) if not u["is_current"] and u["antardasha"] in primary), None)
         if nxt:
-            timing.append(f"It comes {'forward again' if timing else 'into focus'} from {_date(nxt['start'])} to {_date(nxt['end'])}, in the {nxt['antardasha']} sub period of your {nxt['mahadasha']} chapter.")
+            timing.append(f"It comes {'forward again' if live else 'into focus'} from {_date(nxt['start'])} to {_date(nxt['end'])}, in the {nxt['antardasha']} sub period of your {nxt['mahadasha']} chapter.")
 
     if minor and key in LATER:
         take = "Nothing here needs attention now. It describes a pattern for later life."
@@ -517,7 +520,9 @@ def area(bundle: dict, key: str, syn: dict, r: dict, yoga_names: dict, themes: d
         take = f"{_c(noun)} follows the effort you give it. The chart neither lifts it nor holds it back."
     if minor and key in LATER | {"wealth"}:
         timing = [] if key == "wealth" else timing
-    return {"assessment": assessment, "primary_now": bool(live) if not (minor and key in LATER) else False, "interpretation": [assessment] + observations, "strengths": strengths, "challenges": challenges, "everyday": [practical],
+    from .consult import current_influence as _ci
+    inf_now = _ci(bundle, key, now)
+    return {"assessment": assessment, "now": inf_now, "primary_now": inf_now["level"] == "prominent", "interpretation": [assessment] + observations, "strengths": strengths, "challenges": challenges, "everyday": [practical],
             "timing": timing, "overall": take, "stage": stage(age)}
 
 
@@ -549,7 +554,7 @@ def periods(bundle: dict, areas: dict, yogas: dict, now: datetime, age: float) -
     live = [e["name"] for e in yogas["established"] if md["lord"] in e["planets"] or ad["lord"] in e["planets"]]
     if live:
         combo.append(f"This period also brings forward {synthesis._join(live)}, {'a combination' if len(live) == 1 else 'combinations'} described in the Yogas section.")
-    focus = [a["label"] for a in areas.values() if a["primary_now"] and not (minor and a["key"] in LATER | EARLY)][:2]
+    focus = [a["label"] for a in sorted(areas.values(), key=lambda a: -a["now"]["score"]) if a["primary_now"] and not (minor and a["key"] in LATER | EARLY)][:3]
     attention = ([f"The {'part' if len(focus) == 1 else 'parts'} of life most directly in play now {'is' if len(focus) == 1 else 'are'} {synthesis._join(focus)}. Other areas are touched only lightly."] if focus else []) + [ADVICE[md["lord"]] if ad["lord"] == md["lord"] else
                  _pick(ka["verdict"], "The nearer influence is well placed in your chart, so this is a good stretch to act on plans.", "The nearer influence is in ordinary condition, so expect steady and unremarkable progress.",
                        "The nearer influence works with some conditions attached, so allow extra time for results.", "The nearer influence is under strain in your chart, so keep plans modest and look after the basics.")]

@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 11 December 2026, 00.24 UTC from a real run of the complete suite on the branch `main`, version 0.12.1. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 11 December 2026, 00.47 UTC from a real run of the complete suite on the branch `main`, version 0.12.2. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 1215 |
-| Passed | 1214 |
+| Automated tests collected | 1219 |
+| Passed | 1218 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 405 seconds |
+| Run time | 408 seconds |
 
 ## 2. Result by suite
 
@@ -23,7 +23,7 @@ Generated 11 December 2026, 00.24 UTC from a real run of the complete suite on t
 | `test_consult.py` | 47 | 47 | 0 | 0 |
 | `test_dasha.py` | 120 | 120 | 0 | 0 |
 | `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
-| `test_interpret.py` | 40 | 40 | 0 | 0 |
+| `test_interpret.py` | 42 | 42 | 0 | 0 |
 | `test_life_areas.py` | 53 | 53 | 0 | 0 |
 | `test_modes.py` | 44 | 44 | 0 | 0 |
 | `test_places.py` | 22 | 22 | 0 | 0 |
@@ -31,13 +31,13 @@ Generated 11 December 2026, 00.24 UTC from a real run of the complete suite on t
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 159 | 159 | 0 | 0 |
+| `test_regression_browser.py` | 161 | 161 | 0 | 0 |
 | `test_sources.py` | 12 | 12 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 1215 | 1214 | 0 | 1 |
+| Total | 1219 | 1218 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -677,6 +677,15 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | PER 007 | The essential report is mostly personal reading | As expected | Pass | `tests/test_interpret.py::test_PER_007_the_essential_report_is_mostly_personal_reading` |
 | PER 008 | Overall nature rests on patterns that several factors agree on | As expected | Pass | `tests/test_interpret.py::test_PER_008_overall_nature_rests_on_patterns_that_several_factors_agree_on` |
 | PER 009 | A period is tied to an area only through its houses and abstract lines are gone | As expected | Pass | `tests/test_interpret.py::test_PER_009_a_period_is_tied_to_an_area_only_through_its_houses_and_abstract_lines_are_gone` |
+
+### Life area status. Overall indication and current period influence
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| NOW 001 | Current influence needs a direct link and never marks everything | As expected | Pass | `tests/test_interpret.py::test_NOW_001_current_influence_needs_a_direct_link_and_never_marks_everything` |
+| NOW 002 | Overall indication and current influence are separate and agree everywhere | As expected | Pass | `tests/test_interpret.py::test_NOW_002_overall_indication_and_current_influence_are_separate_and_agree_everywhere` |
+| NOW 003 | Cards show two separate labels and the detail agrees (desktop) | As expected | Pass | `tests/test_interpret.py::test_NOW_003_cards_show_two_separate_labels_and_the_detail_agrees[desktop]` |
+| NOW 003 | Cards show two separate labels and the detail agrees (w390) | As expected | Pass | `tests/test_interpret.py::test_NOW_003_cards_show_two_separate_labels_and_the_detail_agrees[w390]` |
 
 ### Life areas. Three part reading and weighed label
 

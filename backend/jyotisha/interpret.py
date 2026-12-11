@@ -22,7 +22,7 @@ from .dasha import running, upcoming
 from .synthesis import FOCUS, GOOD, HARD, NOUN, _join, _n, _o
 from .zodiac import RASHIS
 
-VERSION = "7"                     # interpretation version. Shown in reports, so a reading can be tied to the rules that produced it
+VERSION = "8"                     # interpretation version. Shown in reports, so a reading can be tied to the rules that produced it
 PLANETS7 = ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn")
 ENGLISH = {r[0]: r[1] for r in RASHIS}
 ORDER = ["Strong traditional support", "Moderate traditional support", "Mixed indications", "Limited traditional support"]
