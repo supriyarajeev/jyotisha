@@ -274,7 +274,7 @@
     var f = state.form;
     var body = {
       birth_date: f.birth_date,
-      birth_time: f.birth_time.length === 5 ? f.birth_time + ":00" : f.birth_time,
+      birth_time: !f.birth_time && f.uncertain ? "12:00:00" : f.birth_time.length === 5 ? f.birth_time + ":00" : f.birth_time,
       latitude: f.place.latitude,
       longitude: f.place.longitude,
       place_name: placeLabel(f.place),
@@ -520,7 +520,7 @@
       }
       var t = f.birth_time, badT = timeInput.validity && timeInput.validity.badInput;
       if (badT || (t && !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(t))) v.time = { ok: false, kind: "invalid", msg: "That is not a real clock time. Please check the hour, the minutes and AM or PM." };
-      else if (!t) v.time = { ok: false, kind: "missing", msg: f.uncertain ? "Please enter your best estimate of the time. No time is assumed for you." : "Please enter the time of birth." };
+      else if (!t && !f.uncertain) v.time = { ok: false, kind: "missing", msg: "Please enter the time of birth, or tick the box below if you are not sure of it." };
       v.all = v.date.ok && v.place.ok && v.time.ok;
       return v;
     }
@@ -541,33 +541,45 @@
       if (v.all) { errorBox.hidden = true; }                  // every detail is valid. Nothing stale stays on screen
       readyNote.className = "ready-note" + (v.all ? " ready" : "");
       readyNote.textContent = v.all ? "Your details are ready."
-        : "To calculate your chart, enter a valid birth date, select your birthplace from the suggestions, and provide your local birth time.";
+        : f.place ? "Enter your birth details to calculate your Janma Patrika."      // the place is confirmed. Its instruction is not repeated
+        : "Enter your birth details to calculate your Janma Patrika. Please select your birth location from the suggestions to ensure accurate coordinates and historical time zone.";
+      unsureRow.classList.toggle("on", !!f.uncertain);
+      uncertainNote.textContent = (f.birth_time ? "Your entry is used as your best estimate. " : "With no time entered, 12:00 noon is used as a stand in. ")
+        + "The Lagna, the houses and some divisional chart readings may be less reliable, because they depend on the exact time. Your Janma Rashi and Nakshatra usually do not. After the calculation you will see exactly which parts of your chart change if the time is 5, 15 or 30 minutes off.";
+      var ph = document.getElementById("place-hint"); if (ph) ph.hidden = !!f.place || manual.open;
       return v;
     }
 
-    var uncertainNote = el("div", { class: "notice warn", id: "uncertain-note", style: "margin-top:.7rem", hidden: !f.uncertain,
-      text: "Enter your best estimate. No time is assumed for you. The Lagna, the houses and some divisional chart readings may be less reliable, because they depend on the exact time. Your Janma Rashi and Nakshatra usually do not. After the calculation you will see exactly which parts of your chart change if the time is 5, 15 or 30 minutes off." });
+    var uncertainNote = el("div", { class: "notice warn", id: "uncertain-note", style: "margin-top:.7rem", hidden: !f.uncertain });
+    var unsureRow = el("label", { class: "check unsure", id: "unsure-row" }, el("input", { type: "checkbox", id: "buncertain", checked: !!f.uncertain,
+      onchange: function (e) { f.uncertain = e.target.checked; uncertainNote.hidden = !f.uncertain; touched.time = touched.time && !f.uncertain; refresh(); } }), "I am not sure of the exact time");
     var placeSlot = el("div");
     var manual = { open: false };
 
     function drawPlace() {
       placeSlot.textContent = "";
       if (f.place) {
-        placeSlot.appendChild(el("div", { class: "chosen-place" },
-          el("div", null,
+        var full = placeLabel(f.place), cut = full.indexOf(", ");
+        placeSlot.appendChild(el("div", { class: "chosen-place", id: "chosen-place" },
+          el("div", { class: "chosen-text" },
             el("span", { class: "confirmed-tag", text: "Location confirmed" }),
-            el("strong", { text: placeLabel(f.place) }),
-            el("div", { class: "small muted", text: "Latitude " + f.place.latitude.toFixed(4) + ", longitude " + f.place.longitude.toFixed(4) +
-              (f.place.timezone_id ? " · " + f.place.timezone_id : "") })
+            el("div", { class: "chosen-name" }, el("strong", { class: "chosen-city", text: cut > 0 ? full.slice(0, cut) : full }), cut > 0 ? el("span", { class: "chosen-rest", text: full.slice(cut) }) : null),
+            el("div", { class: "chosen-detail", id: "chosen-coords", text: "Latitude " + f.place.latitude.toFixed(4) + ", longitude " + f.place.longitude.toFixed(4) }),
+            el("div", { class: "chosen-detail", id: "chosen-zone", text: f.place.timezone_id ? "Time zone " + f.place.timezone_id : "The time zone is found from these coordinates when the chart is calculated." })
           ),
-          el("button", { class: "link-btn", type: "button", text: "Change", onclick: function () { f.place = null; drawPlace(); refresh(); var b = document.getElementById("bplace"); if (b) b.focus(); } })
+          // Change withdraws the confirmation entirely. No coordinates or time zone are kept. The earlier text is selected, so typing replaces it.
+          el("button", { class: "btn quiet change-place", type: "button", id: "change-place", text: "Change", onclick: function () { f.place = null; f.fold = null; drawPlace(); refresh(); if (placeSlot.reopen) placeSlot.reopen(); } })
         ));
         return;
       }
       if (manual.open) { placeSlot.appendChild(manualFields()); return; }
       var list = el("ul", { class: "suggestions", id: "place-list", role: "listbox", hidden: true });
       var note = el("p", { class: "place-note", id: "place-note", hidden: true });
-      var timer = null, seq = 0, active = -1;
+      var noteText = el("span");
+      note.appendChild(el("span", { class: "pin", "aria-hidden": "true" })); note.appendChild(noteText);
+      var loading = el("p", { class: "place-loading", id: "place-loading", role: "status", hidden: true }, el("span", { class: "spinner dark", "aria-hidden": "true" }), "Searching for cities… The first search may take a little longer.");
+      var GUIDE = "Please select your birth city from the suggestions below.";
+      var timer = null, seq = 0, active = -1, shownFor = "";
       function options() { return [].slice.call(list.querySelectorAll("button")); }
       function mark(i) {
         var os = options();
@@ -576,31 +588,28 @@
         if (os[active]) { input.setAttribute("aria-activedescendant", os[active].id); os[active].scrollIntoView({ block: "nearest" }); }
       }
       function say(text, asked) {
-        note.textContent = text; note.hidden = !text;
+        noteText.textContent = text; note.hidden = !text;
         note.className = "place-note" + (asked ? " asked" : "");           // calm while typing. Firmer only after Calculate was pressed
         if (asked) note.setAttribute("role", "alert"); else note.removeAttribute("role");
       }
       function choose(p) { seq++; f.place = p; say(""); errorBox.hidden = true; drawPlace(); refresh(); }   // seq++ so no late answer can touch the confirmed place
       function lookup(q, then) {
         var mine = ++seq;
-        var slow = window.setTimeout(function () {
-          if (mine !== seq) return;
-          list.textContent = "";
-          list.appendChild(el("li", { class: "small muted", style: "padding:.6rem .75rem", text: "Looking up places. The first search can take a little longer." }));
-          list.hidden = false;
-        }, 1200);
+        var slow = 0;
+        loading.hidden = false;                                              // its own line, shown at once, apart from the instruction and the results
         function line(text, id) {
           list.textContent = ""; active = -1;
           var li = el("li", { class: "small muted", style: "padding:.6rem .75rem", text: text }); if (id) li.id = id;
           list.appendChild(li); list.hidden = false; return li;
         }
         api("/v1/locations/search?prefix=true&limit=8&q=" + encodeURIComponent(q), undefined, true, function () {
-          window.clearTimeout(slow);
+          if (mine === seq) loading.hidden = true;
           if (mine === seq) line("The place search is starting up. After a quiet spell this can take up to a minute. Your typing is kept and the suggestions will appear by themselves.", "place-waking");
         }).then(function (res) {
-          window.clearTimeout(slow);
           if (mine !== seq) return;
+          loading.hidden = true;
           list.textContent = ""; active = -1; input.removeAttribute("aria-activedescendant");
+          shownFor = q.toLowerCase();
           if (!res.candidates.length) {
             list.appendChild(el("li", { class: "small muted", id: "no-place", style: "padding:.6rem .75rem", text: "No city found with that name. Try a nearby larger city, or use Enter coordinates below." }));
             say("");
@@ -608,16 +617,16 @@
           res.candidates.forEach(function (p, k) {
             list.appendChild(el("li", { role: "presentation" }, el("button", { type: "button", role: "option", id: "place-opt-" + k, "aria-selected": "false",
               onclick: function () { choose(p); } },
-              placeLabel(p),
+              el("span", { class: "opt-name", text: placeLabel(p) }),
               el("span", { class: "sub", text: p.latitude.toFixed(2) + ", " + p.longitude.toFixed(2) + " · " + p.timezone_id })
             )));
           });
           list.hidden = false; input.setAttribute("aria-expanded", "true");
-          if (res.candidates.length && !note.classList.contains("asked")) say("Select your birthplace from the suggestions to confirm it.");
+          if (res.candidates.length && !note.classList.contains("asked")) say(GUIDE);
           if (then) then(res.candidates);
         }).catch(function (err) {
-          window.clearTimeout(slow);
           if (mine !== seq) return;
+          loading.hidden = true;
           say("");                                                         // the search failed. That is not the reader's mistake
           var li = line(err.kind === "offline" ? "You appear to be offline. Your typing is kept. "
             : err.kind === "busy" ? "Too many searches in a short time. Please wait a minute. "
@@ -627,7 +636,7 @@
           li.appendChild(document.createTextNode(" You can also use Enter coordinates below."));
         });
       }
-      var input = el("input", { type: "text", id: "bplace", autocomplete: "off", placeholder: "Start typing a city, for example Mysuru",
+      var input = el("input", { type: "text", id: "bplace", autocomplete: "off", placeholder: "Type a city, for example Mysuru",
         role: "combobox", "aria-autocomplete": "list", "aria-controls": "place-list", "aria-expanded": "false",
         "aria-describedby": "place-hint place-note", maxlength: "80",
         oninput: function (e) {
@@ -635,7 +644,10 @@
           window.clearTimeout(timer);
           f.typedPlace = e.target.value;                                   // kept, so a redraw or a failed search never loses it
           errorBox.hidden = true;
-          if (q.length < 2) { seq++; list.hidden = true; input.setAttribute("aria-expanded", "false"); say(""); return; }
+          seq++;                                                           // any answer still on its way belongs to older text and is dropped
+          if (shownFor && q.toLowerCase().indexOf(shownFor) !== 0) { list.textContent = ""; list.hidden = true; active = -1; shownFor = ""; }   // options for other text can no longer be chosen
+          if (q.length < 2) { loading.hidden = true; list.hidden = true; input.setAttribute("aria-expanded", "false"); say(""); return; }
+          if (!note.classList.contains("asked")) say(GUIDE);                 // the instruction is there from the first letters, before any result
           timer = window.setTimeout(function () { lookup(q); }, 220);
         },
         onkeydown: function (e) {
@@ -663,9 +675,11 @@
         input.focus();
         lookup(q, function (found) { if (found.length) mark(0); });
       };
+      placeSlot.reopen = function () { input.focus(); input.select(); var q = input.value.trim(); if (q.length >= 2) { say(GUIDE); lookup(q); } };
       placeSlot.appendChild(input);
-      placeSlot.appendChild(list);
       placeSlot.appendChild(note);
+      placeSlot.appendChild(loading);
+      placeSlot.appendChild(list);
       placeSlot.appendChild(el("button", { class: "link-btn small", type: "button", id: "enter-coordinates", text: "My town is not listed. Enter coordinates.",
         onclick: function () { manual.open = true; drawPlace(); } }));
     }
@@ -724,6 +738,7 @@
       }
       if (!v.time.ok) { timeInput.focus(); return; }
       sending = true;
+      submit.classList.add("busy");
       submit.disabled = true;
       submit.textContent = "";
       append(submit, [el("span", { class: "spinner", "aria-hidden": "true" }), "Calculating"]);
@@ -733,7 +748,7 @@
         go("confirm");
         trackEvent("chart");           // one event for each chart the visitor asked for and was shown. Reloads and settings changes do not count
       }).catch(function (err) {
-        sending = false; submit.textContent = "Calculate my chart"; refresh();
+        sending = false; submit.classList.remove("busy"); submit.textContent = "Calculate my chart"; refresh();
         if (err.status === 409 && err.detail && err.detail.options) { showFoldChoice(err.detail.options); return; }
         // Each cause has its own words. The details stay in the form, so one more press is all that is needed.
         showError(err.kind === "unavailable" ? "The chart engine did not start in time, so nothing was calculated. Your details are kept on this page. Please press Calculate my chart again in a minute."
@@ -752,15 +767,14 @@
       el("div", { class: "field" },
         el("label", { for: "bplace" }, el("span", { class: "step-num", text: "2" }), "Place of birth"),
         placeSlot,
-        el("p", { class: "hint", id: "place-hint", text: "Start typing your birthplace and select a suggestion from the list. This lets us determine the correct coordinates and historical timezone." })
+        el("p", { class: "hint", id: "place-hint", text: "Start typing the city or town where you were born." })
       ),
       el("div", { class: "field" },
         el("label", { for: "btime" }, el("span", { class: "step-num", text: "3" }), "Time of birth"),
         timeInput,
         el("p", { class: "hint", id: "time-hint", text: "Enter the local clock time at your birthplace, as recorded on your birth record. Example: 06:30 AM." }),
         timeNote,
-        el("label", { class: "check" }, el("input", { type: "checkbox", id: "buncertain", checked: !!f.uncertain,
-          onchange: function (e) { f.uncertain = e.target.checked; uncertainNote.hidden = !f.uncertain; refresh(); } }), "I am not sure of the exact time"),
+        unsureRow,
         uncertainNote
       ),
       foldBox,
@@ -931,7 +945,7 @@
     if (!ts) return null;
     return el("div", { class: "card", id: "time-sensitivity" },
       el("h3", { text: "If the birth time is approximate" }),
-      state.form.uncertain ? el("div", { class: "notice warn", style: "margin-bottom:.8rem", text: "You marked the birth time as uncertain. The table shows which parts of this chart would change." }) : null,
+      state.form.uncertain ? el("div", { class: "notice warn", style: "margin-bottom:.8rem", text: (state.form.birth_time ? "You marked the birth time as uncertain." : "You did not enter a birth time, so 12:00 noon was used as a stand in. The Lagna and the houses cannot be relied on.") + " The table shows which parts of this chart would change." }) : null,
       dataTable({ title: "", columns: ts.columns, rows: ts.rows, note: "Each row is a real recalculation at the shifted time." }),
       el("div", { class: "plain-block" }, list(ts.notes)),
       el("div", { class: "grid two", style: "margin-top:1rem" },

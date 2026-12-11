@@ -118,7 +118,7 @@ def test_E2E_002_form_keeps_entries_and_explains_what_is_missing(live_server, br
     for field in ("bdate", "btime", "bplace"):
         assert page.locator(f'label[for="{field}"]').count() == 1
         assert page.locator(f"#{field}").evaluate("e => e.getBoundingClientRect().height") >= 44
-    assert button.is_disabled() and "To calculate your chart, enter a valid birth date" in page.locator("#ready-note").inner_text()
+    assert button.is_disabled() and page.locator("#ready-note").inner_text() == "Enter your birth details to calculate your Janma Patrika. Please select your birth location from the suggestions to ensure accurate coordinates and historical time zone."
     assert not page.locator(".notice.error").is_visible() and page.locator(".field-note.invalid").count() == 0   # nothing red before anything is entered
     page.fill("#bplace", "Springf")
     page.locator(".suggestions button").first.wait_for()
@@ -969,7 +969,7 @@ def test_PLACE_004_typed_text_without_a_selection_is_not_a_place(live_server, br
     page.fill("#bdate", "1990-01-15"); page.fill("#btime", "06:30")
     page.fill("#bplace", "Fremont")
     page.locator(".suggestions button").first.wait_for()
-    assert "Select your birthplace from the suggestions" in page.locator("#place-note").inner_text()   # calm guidance while typing
+    assert page.locator("#place-note").inner_text().strip() == "Please select your birth city from the suggestions below."   # calm guidance while typing
     page.locator("#btime").focus()
     _until(page, lambda: page.locator("#place-note").inner_text() == EXACT)
     note = page.locator("#place-note")
@@ -1183,10 +1183,14 @@ def test_FORM_001_calculate_is_enabled_only_when_every_detail_is_valid(live_serv
     page.locator(".suggestions button").first.click()
     assert button.is_enabled()
     page.fill("#btime", ""); assert button.is_disabled()
-    page.check("#buncertain")
-    assert button.is_disabled() and "less reliable" in page.locator("#uncertain-note").inner_text()   # no time is invented for an unsure reader
     page.locator("#bdate").focus()
-    assert "best estimate" in page.locator("#time-note").inner_text()
+    assert "tick the box below if you are not sure" in page.locator("#time-note").inner_text()
+    page.check("#buncertain")                                                             # the unsure option satisfies the time requirement, and says what is used
+    assert button.is_enabled() and "12:00 noon is used as a stand in" in page.locator("#uncertain-note").inner_text() and not page.locator("#time-note").is_visible()
+    assert "less reliable" in page.locator("#uncertain-note").inner_text() and "on" in page.locator("#unsure-row").get_attribute("class")
+    page.fill("#btime", "21:10")
+    assert button.is_enabled() and "Your entry is used as your best estimate" in page.locator("#uncertain-note").inner_text()
+    page.uncheck("#buncertain"); page.fill("#btime", ""); assert button.is_disabled()      # without the option a time is required again
     page.fill("#btime", "21:10"); assert button.is_enabled()
     page.fill("#bdate", ""); assert button.is_disabled()
     ctx.close()
@@ -1199,7 +1203,7 @@ def test_FORM_002_dates_future_leap_and_old_and_correction_after_a_mistake(live_
     page.fill("#bplace", "Bengal"); page.locator(".suggestions button", has_text="Bengaluru").first.click()
     hint = page.locator("#date-hint").inner_text()
     assert "MM/DD/YYYY" in hint or "four digit year" in hint
-    assert "06:30 AM" in page.locator("#time-hint").inner_text() and "select a suggestion from the list" in page.locator("#place-hint").inner_text()
+    assert "06:30 AM" in page.locator("#time-hint").inner_text() and page.locator("#place-hint").inner_text() == "Start typing the city or town where you were born."
     page.fill("#bdate", "2999-01-01")
     note = page.locator("#date-note")
     assert note.is_visible() and "future" in note.inner_text() and "invalid" in note.get_attribute("class") and button.is_disabled()
@@ -1674,4 +1678,120 @@ def test_INT_014_overview_shows_the_synthesis_and_leads_to_the_yoga_readings(liv
     for repeated in ("not yet verified", "source not verified", "verse level"):
         assert repeated not in page.locator("main").inner_text().lower(), repeated
     assert page.evaluate(NO_SIDEWAYS) and page.errors == []
+    ctx.close()
+
+
+# ---------- Birth details form polish (version 0.12.1) ----------
+
+GUIDE = "Please select your birth city from the suggestions below."
+LOADING = "Searching for cities… The first search may take a little longer."
+
+
+@pytest.mark.parametrize("size", ["desktop", "w390"])
+def test_FORM_003_place_before_selection_shows_instruction_loading_and_distinct_suggestions(live_server, browser, size):
+    ctx, page = _form(browser, live_server, size)
+
+    def slow(route):
+        page.wait_for_timeout(900)
+        route.continue_()
+    page.route("**/v1/locations/search**", slow)
+    assert not page.locator("#place-note").is_visible() and not page.locator("#place-loading").is_visible()
+    page.locator("#bplace").press_sequentially("Springfield", delay=15)
+    _until(page, lambda: page.locator("#place-loading").is_visible())                         # a slow answer. The loading line is its own element
+    assert page.locator("#place-loading").inner_text().strip() == LOADING and page.locator("#place-note").inner_text().strip() == GUIDE
+    note = page.locator("#place-note")
+    assert note.get_attribute("role") is None and "asked" not in note.get_attribute("class") and "invalid" not in note.get_attribute("class")   # guidance, never an alert
+    assert note.locator(".pin").count() == 1 and note.evaluate("e => getComputedStyle(e).backgroundColor") != "rgba(0, 0, 0, 0)"
+    page.locator(".suggestions button").first.wait_for()
+    assert not page.locator("#place-loading").is_visible()
+    names = [n.strip() for n in page.locator(".suggestions .opt-name").all_inner_texts()]
+    assert len(names) >= 5 and len(set(names)) == len(names) and all(n.count(",") == 2 and n.startswith("Springfield, ") for n in names)   # city, region and country tell them apart
+    for b in page.locator(".suggestions button").all()[:3]:
+        assert b.bounding_box()["height"] >= 44
+    order = page.evaluate("[...document.querySelector('#bplace').parentElement.children].map(e => e.id || e.tagName)")
+    assert order.index("bplace") < order.index("place-note") < order.index("place-loading") < order.index("place-list") < order.index("enter-coordinates")
+    assert page.locator("#enter-coordinates").inner_text() == "My town is not listed. Enter coordinates." and page.locator("#enter-coordinates").bounding_box()["height"] >= 44
+    assert page.get_by_role("button", name="Calculate my chart").is_disabled()
+    page.unroute("**/v1/locations/search**")
+    page.fill("#bplace", "Zzqxv")
+    page.locator("#no-place").wait_for()                                                     # nothing found. No instruction to pick from an empty list
+    assert not page.locator("#place-note").is_visible() and not page.locator("#place-loading").is_visible()
+    assert page.evaluate(NO_SIDEWAYS) and page.errors == []
+    ctx.close()
+
+
+@pytest.mark.parametrize("size", ["desktop", "w390", "w320"])
+def test_FORM_004_confirmed_place_card_and_change_clears_everything(live_server, browser, size):
+    ctx, page = _form(browser, live_server, size)
+    page.fill("#bdate", "1990-01-15"); page.fill("#btime", "06:30")
+    page.fill("#bplace", "Fremont, california"); page.locator(".suggestions button").first.click()
+    card = page.locator("#chosen-place")
+    assert card.locator(".confirmed-tag").inner_text().strip().upper() == "LOCATION CONFIRMED"
+    assert card.locator(".chosen-city").inner_text() == "Fremont" and card.locator(".chosen-name").inner_text() == "Fremont, California, United States"
+    assert card.locator("#chosen-coords").inner_text() == "Latitude 37.5483, longitude -121.9886" and card.locator("#chosen-zone").inner_text() == "Time zone America/Los_Angeles"
+    size_of = lambda sel: card.locator(sel).evaluate("e => parseFloat(getComputedStyle(e).fontSize)")
+    assert size_of(".chosen-city") > size_of(".chosen-rest") > size_of("#chosen-coords")       # the city leads, the details are secondary
+    assert card.get_attribute("role") is None and page.locator("#bplace").count() == 0 and not page.locator("#place-hint").is_visible()
+    assert page.locator("#ready-note").inner_text() == "Your details are ready."
+    box, change = card.bounding_box(), page.locator("#change-place").bounding_box()
+    assert change["height"] >= 44 and change["x"] >= box["x"] and change["x"] + change["width"] <= box["x"] + box["width"] + 1
+    assert card.evaluate("e => e.scrollWidth <= e.clientWidth + 1") and page.evaluate(NO_SIDEWAYS)
+    page.locator("#change-place").click()                                                    # withdraws the confirmation completely
+    assert page.locator("#chosen-place").count() == 0 and page.get_by_role("button", name="Calculate my chart").is_disabled()
+    assert page.evaluate("document.activeElement.id") == "bplace"
+    assert "37.5483" not in page.locator("form.card").inner_text() and "America/Los_Angeles" not in page.locator("#ready-note").inner_text()
+    assert "Please select your birth location" in page.locator("#ready-note").inner_text()
+    page.keyboard.type("Chennai")                                                            # the old text was selected, so typing replaces it
+    page.locator(".suggestions button", has_text="Chennai, Tamil Nadu, India").first.click()
+    assert page.locator(".chosen-city").inner_text() == "Chennai" and page.locator("#chosen-zone").inner_text() == "Time zone Asia/Kolkata"
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.locator("#confirm-identity").wait_for()
+    sent = page.posts[-1].post_data_json                                                     # the newly selected place is what reaches the calculation
+    assert abs(sent["latitude"] - 13.0878) < 0.01 and abs(sent["longitude"] - 80.2785) < 0.01 and sent["timezone_id"] == "Asia/Kolkata" and "Chennai" in sent["place_name"]
+    assert len(page.posts) == 1 and page.errors == []
+    ctx.close()
+
+
+def test_FORM_005_unsure_of_the_time_calculates_with_noon_and_says_so(live_server, browser):
+    ctx, page = _form(browser, live_server, "w390")
+    button = page.get_by_role("button", name="Calculate my chart")
+    page.fill("#bdate", "1990-01-15")
+    page.fill("#bplace", "Bengal"); page.locator(".suggestions button", has_text="Bengaluru").first.click()
+    assert button.is_disabled()
+    row = page.locator("#unsure-row")
+    assert row.bounding_box()["height"] >= 44
+    row.click()                                                                              # the whole row is the target
+    assert page.locator("#buncertain").is_checked() and "on" in row.get_attribute("class") and button.is_enabled()
+    button.click()
+    page.locator("#confirm-identity").wait_for()
+    sent = page.posts[-1].post_data_json
+    assert sent["birth_time"] == "12:00:00" and sent["birth_date"] == "1990-01-15"
+    assert page.errors == []
+    ctx.close()
+
+
+def test_FORM_006_fields_are_consistent_keyboard_works_and_the_button_states_differ(live_server, browser):
+    ctx, page = _form(browser, live_server)
+    heights = [page.locator(f"#{i}").bounding_box()["height"] for i in ("bdate", "bplace", "btime")]
+    assert max(heights) - min(heights) < 1 and min(heights) >= 48
+    borders = {page.locator(f"#{i}").evaluate("e => getComputedStyle(e).borderTopWidth + getComputedStyle(e).borderTopColor") for i in ("bdate", "bplace", "btime")}
+    assert len(borders) == 1
+    assert [t.strip() for t in page.locator("form.card .step-num").all_inner_texts()] == ["1", "2", "3"]
+    assert [t.strip()[1:].strip() for t in page.locator("form.card .field > label:not(.check)").all_inner_texts()] == ["Date of birth", "Place of birth", "Time of birth"]
+    button = page.get_by_role("button", name="Calculate my chart")
+    off = button.evaluate("e => getComputedStyle(e).backgroundColor")
+    page.locator("#bdate").focus()
+    assert page.locator("#bdate").evaluate("e => getComputedStyle(e).outlineStyle") != "none"   # a visible focus state
+    page.fill("#bdate", "1990-01-15")
+    page.locator("#bplace").focus()
+    page.keyboard.type("Fremont, california")
+    page.locator(".suggestions button").first.wait_for()
+    page.keyboard.press("ArrowDown"); page.keyboard.press("Enter")                           # chosen without a mouse
+    assert page.locator(".chosen-city").inner_text() == "Fremont"
+    page.fill("#btime", "06:30")
+    _until(page, lambda: button.is_enabled() and button.evaluate("e => getComputedStyle(e).backgroundColor") != off)   # enabled and disabled look different
+    page.fill("#btime", ""); page.fill("#bdate", "2999-01-01"); page.locator("#btime").focus()
+    note = page.locator("#date-note")
+    assert "future" in note.inner_text() and note.bounding_box()["y"] - (page.locator("#bdate").bounding_box()["y"] + heights[0]) < 80   # the message sits by its field
+    assert button.is_disabled() and page.errors == []
     ctx.close()

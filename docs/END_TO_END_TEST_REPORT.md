@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 10 December 2026, 22.23 UTC from a real run of the complete suite on the branch `main`, version 0.12.0. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 11 December 2026, 00.24 UTC from a real run of the complete suite on the branch `main`, version 0.12.1. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 1208 |
-| Passed | 1207 |
+| Automated tests collected | 1215 |
+| Passed | 1214 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 381 seconds |
+| Run time | 405 seconds |
 
 ## 2. Result by suite
 
@@ -31,13 +31,13 @@ Generated 10 December 2026, 22.23 UTC from a real run of the complete suite on t
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 152 | 152 | 0 | 0 |
+| `test_regression_browser.py` | 159 | 159 | 0 | 0 |
 | `test_sources.py` | 12 | 12 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 1208 | 1207 | 0 | 1 |
+| Total | 1215 | 1214 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -436,6 +436,13 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 |---|---|---|---|---|
 | FORM 001 | Calculate is enabled only when every detail is valid | As expected | Pass | `tests/test_regression_browser.py::test_FORM_001_calculate_is_enabled_only_when_every_detail_is_valid` |
 | FORM 002 | Dates future leap and old and correction after a mistake | As expected | Pass | `tests/test_regression_browser.py::test_FORM_002_dates_future_leap_and_old_and_correction_after_a_mistake` |
+| FORM 003 | Place before selection shows instruction loading and distinct suggestions (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_FORM_003_place_before_selection_shows_instruction_loading_and_distinct_suggestions[desktop]` |
+| FORM 003 | Place before selection shows instruction loading and distinct suggestions (w390) | As expected | Pass | `tests/test_regression_browser.py::test_FORM_003_place_before_selection_shows_instruction_loading_and_distinct_suggestions[w390]` |
+| FORM 004 | Confirmed place card and change clears everything (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_FORM_004_confirmed_place_card_and_change_clears_everything[desktop]` |
+| FORM 004 | Confirmed place card and change clears everything (w320) | As expected | Pass | `tests/test_regression_browser.py::test_FORM_004_confirmed_place_card_and_change_clears_everything[w320]` |
+| FORM 004 | Confirmed place card and change clears everything (w390) | As expected | Pass | `tests/test_regression_browser.py::test_FORM_004_confirmed_place_card_and_change_clears_everything[w390]` |
+| FORM 005 | Unsure of the time calculates with noon and says so | As expected | Pass | `tests/test_regression_browser.py::test_FORM_005_unsure_of_the_time_calculates_with_noon_and_says_so` |
+| FORM 006 | Fields are consistent keyboard works and the button states differ | As expected | Pass | `tests/test_regression_browser.py::test_FORM_006_fields_are_consistent_keyboard_works_and_the_button_states_differ` |
 
 ### Tab order, history and direct links
 

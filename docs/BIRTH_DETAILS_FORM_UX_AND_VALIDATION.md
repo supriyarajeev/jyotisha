@@ -65,3 +65,41 @@ Leap years and old dates tested as accepted. 2000-02-29, 1996-02-29, 1850-06-15,
 ## 5. Not tested
 
 Safari, Firefox and physical phones. Their native date and time pickers differ from Chrome's.
+
+## Final polish, version 0.12.1
+
+A targeted refinement of the same form. Layout, palette, numbered steps, date and time controls, autocomplete and the coordinates alternative are all kept.
+
+### What changed
+
+| Part | Change |
+|---|---|
+| Hierarchy | Step headings are larger and bolder. All three inputs share one height (50 px), one border and one light tint, and turn white with a jade ring on focus |
+| Date | Darker border and text, more visible calendar icon, more readable hint. The hint reads "Use the calendar, or type the date as MM/DD/YYYY." where the browser shows dates in that order. In other regions it still describes the order the box shows, because telling a reader in India or Britain to type the month first would be wrong |
+| Place, before selection | A pale teal instruction with a location pin appears from the second letter. "Please select your birth city from the suggestions below." A separate line with a spinner says "Searching for cities… The first search may take a little longer." Suggestions show the city, region and country in bold with coordinates and time zone beneath |
+| Place, after selection | The card keeps its tint, border and LOCATION CONFIRMED label, now with a small tick. The city is the largest text, region and country follow on the same line, coordinates and time zone sit below in smaller type. Change is a proper button, 44 px high |
+| Change | Removes the confirmed place, its coordinates and its time zone, and any earlier choice about a repeated clock hour. The search box returns with the old text selected, so typing replaces it |
+| Stale suggestions | When the typed text changes to something the listed options were not found for, the options are removed at once and any answer still on its way is dropped. A suggestion for old text can no longer be chosen by a quick Enter |
+| Time | Same refinements as the date. The "I am not sure of the exact time" option is now a full width row that tints when ticked |
+| Unsure of the time | Ticking the option now satisfies the time requirement. See the decision below |
+| Instruction above the button | Replaced with the short text from the brief. Once a place is confirmed the sentence about selecting a location is dropped |
+| Button | The disabled state is flat grey with grey text. The enabled state is the dark primary button. While calculating it stays dark with its spinner |
+
+### One decision to confirm
+
+Until now the form said "No time is assumed for you" and required an estimate even when the reader was unsure. The brief asks that a precise time not be required once the unsure option is chosen. The chart calculation cannot run without a time, and its logic was not to change. So when the option is ticked and the time is left blank, the form sends 12:00 noon and says so, both on the form and beside the time sensitivity table after the calculation. If a time is entered, that time is used as the estimate. Noon is the usual stand in. With it the Moon sign and Nakshatra are usually right, and the Lagna and houses cannot be relied on.
+
+### Tests added
+
+| ID | What it proves | Sizes |
+|---|---|---|
+| FORM 003 | With a slow search the loading line and the instruction both show, as separate elements in the right order. The instruction is not an alert. Eight Springfields are told apart by region. No instruction is shown when nothing is found | desktop, 390 px |
+| FORM 004 | The confirmed card shows city, region, country, coordinates and time zone, with the city largest. Nothing overflows. Change clears everything and returns focus to the search. A second city can be chosen, and its coordinates and time zone are what reach the calculation | desktop, 390 px, 320 px |
+| FORM 005 | Ticking the unsure row enables the button without a time, and 12:00 is what is sent | 390 px |
+| FORM 006 | The three inputs have equal height and border. Focus is visible. A city can be chosen with the keyboard alone. The enabled and disabled buttons differ in colour. A date error appears next to the date | desktop |
+
+FORM 001, E2E 002, PLACE 004 and FORM 002 were updated for the new wording.
+
+### Not tested
+
+Safari and Firefox, where the native date and time controls look different. Physical phones. A screen reader.
