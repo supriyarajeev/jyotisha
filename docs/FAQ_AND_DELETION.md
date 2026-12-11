@@ -108,3 +108,30 @@ Scope. The reports section and the questions section of the home page only. The 
 ### Tests
 
 FAQ 001 (four sizes), FAQ 006 (click, chevron, Enter, Space, focus order, fresh load), FAQ 007 (redraw keeps state, reduced motion), plus the reports section test at eight sizes.
+
+## Version 0.12.7. One closing line under the three reports
+
+The Free word and its dot are removed. The section now ends with a single centred sentence, "All three reports are included — download, save and revisit anytime.", in the secondary text colour at 14.7 px. It sits on one line from tablet width up and breaks into two even lines on phones, after the dash. The three report options, their descriptions and the rest of the home page are unchanged. Section height is 175 px on desktop and 301 px on a 390 px phone, where the sentence takes a second line.
+
+### Three levels in the questions section, also in 0.12.7
+
+| Level | What shows | How it behaves |
+|---|---|---|
+| 1. Section | heading, subtitle, "13 questions", chevron | closed on every fresh load. The whole row is one button |
+| 2. Categories | Getting started (3), Birth details and website (2), Reports and privacy (3), Understanding your chart (5) | all closed when the section opens. One open at a time. Each is a button with `aria-expanded` and `aria-controls` |
+| 3. Questions | the questions of the open category only | one answer open at a time. Closing or changing category closes its answer |
+
+Heights measured in Chromium. Closed 82 px desktop and 104 px phone. Section open with four category rows 294 px desktop and 316 px phone. The 0.12.5 list of thirteen rows was 759 px and 860 px.
+
+Details that matter.
+
+1. A category button and its panel are siblings, so a click on a question or an answer cannot reach the category control.
+2. Other answers close in the same instant a question is clicked, not a moment later.
+3. Closed panels are removed from the page after the 0.25 s movement, so Tab moves from category to category and skips hidden questions.
+4. Questions step in 14 px under their category. There are no cards, backgrounds or nested borders. Dividers are single thin lines.
+5. All 13 questions and answers are unchanged, word for word. The delete control inside "How can I delete my birth details?" works as before.
+6. Nothing is stored. Within a visit the open section, category and question survive a redraw of the home page.
+
+Tests. FAQ 001 at four sizes, FAQ 006 by click and by keyboard at two sizes, FAQ 007 for redraw and reduced motion, FAQ 002 and 003 for deletion through the new levels.
+
+A test correction. ERR 008 picked the first button in the suggestion list after Try again, which on a cold first search is still the Try again control for about half a second. The test now waits for a city. The page itself behaved correctly.

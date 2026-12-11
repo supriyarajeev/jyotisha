@@ -479,8 +479,7 @@ details.gloss.yoga > summary { display: flex; flex-wrap: wrap; gap: .4rem .7rem;
 .report-list .what { color: var(--slate); font-size: .92rem; }
 .doc-icon { width: 22px; height: 28px; flex: 0 0 auto; border: 1.5px solid var(--indigo); border-radius: 2px; position: relative; background: var(--card); }
 .doc-icon::before { content: ""; position: absolute; left: 4px; right: 4px; top: 8px; height: 1.5px; background: var(--gold); box-shadow: 0 5px 0 var(--stone), 0 10px 0 var(--stone); }
-.reports-close { margin: 1.1rem 0 0; color: var(--slate); font-size: .95rem; display: flex; gap: .7rem; align-items: center; justify-content: center; flex-wrap: wrap; }
-.free-tag { font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--jade); border: 1px solid var(--jade); border-radius: 999px; padding: .1rem .6rem; }
+.reports-close { margin: 1rem auto 0; max-width: 34rem; color: var(--slate); font-size: .92rem; line-height: 1.5; text-align: center; text-wrap: balance; }
 @media (max-width: 560px) {
   .free-reports { margin-top: 2.4rem; }
   .report-list { grid-template-columns: 1fr; gap: .7rem; max-width: 15rem; }
@@ -660,15 +659,11 @@ form.card .btn[type="submit"].busy[disabled] { background: var(--indigo); border
 .report-list strong { font-size: 1.04rem; }
 .report-list .what { font-size: .9rem; }
 .doc-icon { margin-top: .15rem; }
-.reports-close { margin-top: .8rem; gap: .45rem; font-size: .88rem; color: var(--slate); }
-.free-tag { border: 0; padding: 0; border-radius: 0; font-size: .74rem; letter-spacing: .12em; color: var(--jade); }
-.free-tag::after { content: "\00B7"; margin-left: .45rem; color: var(--slate); font-weight: 400; }
 @media (min-width: 561px) {
   .report-list { width: fit-content; grid-template-columns: repeat(3, auto); }
 }
 @media (max-width: 560px) {
   .report-list { max-width: 16.5rem; gap: .6rem; }
-  .reports-close { flex-direction: row; }
 }
 .faq { max-width: 44rem; margin: clamp(2rem, 4vw, 2.5rem) auto 0; border-top: 1px solid var(--stone); border-bottom: 1px solid var(--stone); }
 .faq-toggle { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 64px; padding: .9rem .25rem; background: none; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
@@ -683,13 +678,17 @@ form.card .btn[type="submit"].busy[disabled] { background: var(--indigo); border
 .faq-panel.open { grid-template-rows: 1fr; opacity: 1; }
 .faq-panel[hidden] { display: none; }
 .faq-inner { overflow: hidden; min-height: 0; }
-.faq-group { padding: 0 .25rem; }
-.faq-group + .faq-group { margin-top: 1.1rem; }
-.faq-group:last-child { padding-bottom: 1rem; }
-.faq-label { margin: .2rem 0 .1rem; font-family: var(--sans, inherit); font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--slate); }
-.faq-list { border-top: 0; }
+.faq-group { padding: 0 .25rem; border-top: 1px solid var(--stone); }
+.faq-cat-head { margin: 0; font: inherit; }
+.faq-cat { display: flex; align-items: center; gap: .9rem; width: 100%; min-height: 52px; padding: .7rem 0; background: none; border: 0; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.faq-cat-name { flex: 1 1 auto; font-family: var(--serif); font-size: 1.05rem; font-weight: 600; color: var(--indigo); }
+.faq-cat-count { flex: 0 0 auto; font-size: .82rem; color: var(--slate); white-space: nowrap; }
+.faq-cat:hover .faq-cat-name { color: var(--jade); }
+.faq-cat .faq-chevron { width: .42rem; height: .42rem; border-color: var(--slate); }
+.faq-cat[aria-expanded="true"] .faq-chevron { transform: rotate(-135deg); margin-bottom: -.2rem; }
+.faq-cat-panel .faq-list { padding: 0 0 .6rem .9rem; }
 .faq-item { border-bottom: 1px solid var(--stone); }
-.faq-group .faq-item:last-child { border-bottom: 0; }
+.faq-list .faq-item:last-child { border-bottom: 0; }
 .faq-item > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 48px; padding: .75rem 0; cursor: pointer; font-weight: 500; color: var(--text); list-style: none; }
 .faq-item > summary::-webkit-details-marker { display: none; }
 .faq-item > summary::after { content: "+"; flex: 0 0 auto; width: 1rem; text-align: center; font-size: 1rem; font-weight: 400; color: var(--slate); }

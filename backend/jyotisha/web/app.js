@@ -484,7 +484,7 @@
             return el("li", null, el("span", { class: "doc-icon", "aria-hidden": "true" }),
               el("span", null, el("strong", { text: r[0] }), el("span", { class: "what", text: r[1] })));
           })),
-        el("p", { class: "reports-close" }, el("span", { class: "free-tag", text: "Free" }), el("span", { text: "Download, save and revisit anytime." }))),
+        el("p", { class: "reports-close", id: "reports-close", text: "All three reports are included \u2014 download, save and revisit anytime." })),
       faqSection(hasSaved()),
       el("hr", { class: "rule-gold" }),
       el("section", { class: "grid two", id: "explore" },
@@ -514,13 +514,32 @@
 
   /* Questions a first time visitor asks. The answers describe what the application really does. The two about deleting and privacy
      are written from the code and the privacy page, and say what is not covered as plainly as what is. */
-  var faqState = { open: false, items: {} };         // kept for this visit only. A fresh page load always starts closed
+  var faqState = { open: false, group: null, item: null };   // kept for this visit only. A fresh page load always starts closed
+  /* One opening and closing movement for the whole section and for each category. A closed panel is taken out of the page once
+     the movement ends, so its contents cannot be reached by keyboard or read out while hidden. */
+  function faqFold(button, panel, open) {
+    window.clearTimeout(panel._timer);
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      panel.hidden = false;
+      void panel.offsetHeight;                       // let the closed state be drawn first, so the opening is seen
+      panel.classList.add("open");
+    } else {
+      panel.classList.remove("open");
+      panel._timer = window.setTimeout(function () { panel.hidden = true; }, 260);
+    }
+  }
   function faqSection(saved) {
     function item(id, q, body) {
       // The page is redrawn when the sample chart arrives or the engine wakes. What the visitor had opened stays open through that.
-      var node = el("details", { class: "faq-item", id: "faq-" + id, open: !!faqState.items[id] }, el("summary", { text: q }),
+      var node = el("details", { class: "faq-item", id: "faq-" + id, open: faqState.item === id }, el("summary", { text: q }),
         el("div", { class: "faq-answer" }, (Array.isArray(body) ? body : [body]).map(function (b) { return typeof b === "string" ? el("p", { text: b }) : b; })));
-      node.addEventListener("toggle", function () { faqState.items[id] = node.open; });
+      // One answer at a time. The others close in the same instant the click lands, before this one opens.
+      node.firstChild.addEventListener("click", function () {
+        var opening = !node.open;
+        faqState.item = opening ? id : null;
+        if (opening) [].forEach.call(document.querySelectorAll("#faq details.faq-item[open]"), function (d) { if (d !== node) d.open = false; });
+      });
       return node;
     }
     var deleting = ["Open Settings in your chart and choose Delete my birth details. You are shown what will be removed and asked to confirm.",
@@ -554,26 +573,31 @@
         item("prediction", "Is my birth chart interpretation a prediction of my future?", "Jyotisha offers a traditional framework for exploring tendencies, opportunities and challenges. Interpretations are not guarantees of future events or substitutes for professional advice.")]]
     ];
     var count = groups.reduce(function (n, g) { return n + g[1].length; }, 0);
-    var inner = el("div", { class: "faq-inner" }, groups.map(function (g) {
-      return el("div", { class: "faq-group" }, el("h3", { class: "faq-label", text: g[0] }), el("div", { class: "faq-list" }, g[1]));
-    }));
-    var panel = el("div", { class: "faq-panel" + (faqState.open ? " open" : ""), id: "faq-panel", role: "region", "aria-labelledby": "faq-title", hidden: !faqState.open }, inner);
-    var timer = null;
-    /* The whole section is closed on every fresh load. One row opens it. Closing waits for the movement to finish before the
-       questions are taken out of the page, so they cannot be reached by keyboard while hidden. */
-    function setOpen(open) {
-      window.clearTimeout(timer);
-      faqState.open = open;
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-      if (open) {
-        panel.hidden = false;
-        void panel.offsetHeight;                     // let the closed state be drawn first, so the opening is seen
-        panel.classList.add("open");
-      } else {
-        panel.classList.remove("open");
-        timer = window.setTimeout(function () { panel.hidden = true; }, 260);
-      }
+    /* Three levels. The section, then four categories of which one is open at a time, then the questions of that category.
+       A category is a button followed by its own panel, so a click on a question can never reach the category control. */
+    var cats = groups.map(function (g, n) {
+      var open = faqState.group === n;
+      var body = el("div", { class: "faq-panel faq-cat-panel" + (open ? " open" : ""), id: "faq-cat-panel-" + (n + 1), role: "region", "aria-labelledby": "faq-cat-" + (n + 1), hidden: !open },
+        el("div", { class: "faq-inner" }, el("div", { class: "faq-list" }, g[1])));
+      var button = el("button", { class: "faq-cat", type: "button", id: "faq-cat-" + (n + 1), "aria-expanded": open ? "true" : "false", "aria-controls": "faq-cat-panel-" + (n + 1),
+        onclick: function () { choose(button.getAttribute("aria-expanded") === "true" ? null : n); } },
+        el("span", { class: "faq-cat-name", text: g[0] }),
+        el("span", { class: "faq-cat-count", text: g[1].length + " questions" }),
+        el("span", { class: "faq-chevron", "aria-hidden": "true" }));
+      return { button: button, body: body, node: el("div", { class: "faq-group" }, el("h3", { class: "faq-cat-head" }, button), body) };
+    });
+    function choose(n) {
+      faqState.group = n;
+      faqState.item = null;
+      cats.forEach(function (c, k) {
+        var was = c.button.getAttribute("aria-expanded") === "true";
+        if (was !== (k === n)) faqFold(c.button, c.body, k === n);
+        if (k !== n) [].forEach.call(c.body.querySelectorAll("details[open]"), function (d) { d.open = false; });
+      });
     }
+    var inner = el("div", { class: "faq-inner" }, cats.map(function (c) { return c.node; }));
+    var panel = el("div", { class: "faq-panel" + (faqState.open ? " open" : ""), id: "faq-panel", role: "region", "aria-labelledby": "faq-title", hidden: !faqState.open }, inner);
+    function setOpen(open) { faqState.open = open; faqFold(toggle, panel, open); }
     var toggle = el("button", { class: "faq-toggle", type: "button", id: "faq-toggle", "aria-expanded": faqState.open ? "true" : "false", "aria-controls": "faq-panel",
       onclick: function () { setOpen(toggle.getAttribute("aria-expanded") !== "true"); } },
       el("span", { class: "faq-head" },
