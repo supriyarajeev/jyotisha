@@ -15,7 +15,7 @@ from functools import lru_cache
 from typing import Optional, Protocol
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Place:
     name: str
     country_code: str
@@ -36,6 +36,9 @@ class Place:
 
 class Geocoder(Protocol):
     def search(self, query: str, country_code: Optional[str] = None, limit: int = 10) -> list[Place]: ...
+
+
+_SEP = "\x1f"            # separates the other spellings of one city inside a single string
 
 
 def _label(shown: str, place: "Place") -> str:
@@ -64,31 +67,19 @@ class OfflineGazetteer:
     source = "geonames_offline"
 
     def __init__(self) -> None:
-        import geonamescache
-
-        gc = geonamescache.GeonamesCache()
-        countries = {code: c["name"].strip() for code, c in gc.get_countries().items()}
-        # Names of United States states, so that "California" is understood beside the code CA.
-        import json
+        # The list is read line by line from one compact file made by tools/build_places.py, so no large dictionary is ever held
+        # in memory. Each city keeps its other spellings as two strings (as written, and with accents and case set aside), not
+        # as hundreds of thousands of separate objects. This is what keeps the service inside a small instance.
+        import gzip
         from pathlib import Path
-        named = json.loads((Path(__file__).parent / "data_admin1.json").read_text(encoding="utf-8"))
-        self._regions = {tuple(k.split(".", 1)): v for k, v in named.items()}
-        self._regions.update({("US", code): st["name"] for code, st in gc.get_us_states().items()})
-        self._entries: list[tuple[str, frozenset[str], Place]] = []
-        self._alt_names: dict[str, tuple[str, ...]] = {}
-        for gid, c in gc.get_cities().items():
-            place = Place(
-                name=c["name"], country_code=c["countrycode"], admin1=c.get("admin1code", ""),
-                latitude=float(c["latitude"]), longitude=float(c["longitude"]),
-                timezone_id=c["timezone"], population=int(c.get("population", 0)),
-                source=self.source, source_id=str(gid),
-                country_name=countries.get(c["countrycode"], c["countrycode"]),
-                admin1_name=self._regions.get((c["countrycode"], c.get("admin1code", "")), ""),
-            )
-            place = replace(place, label=_label(place.name, place))
-            alts = frozenset(_norm(a) for a in c.get("alternatenames", ()))
-            self._alt_names[str(gid)] = tuple(c.get("alternatenames", ()))
-            self._entries.append((_norm(c["name"]), alts, place))
+        self._entries: list[tuple[str, str, str, Place]] = []
+        with gzip.open(Path(__file__).parent / "data_places.tsv.gz", "rt", encoding="utf-8", newline="\n") as f:
+            for line in f:
+                gid, name, cc, admin1, lat, lon, tz, pop, country, region, raw, norm = line.rstrip("\n").split("\t")
+                place = Place(name=name, country_code=cc, admin1=admin1, latitude=float(lat), longitude=float(lon), timezone_id=tz,
+                              population=int(pop), source=self.source, source_id=gid, country_name=country, admin1_name=region)
+                place = replace(place, label=_label(place.name, place))
+                self._entries.append((_norm(name), _SEP + norm + _SEP if norm else "", raw, place))
 
     def search(self, query: str, country_code: Optional[str] = None, limit: int = 10,
                prefix: bool = False) -> list[Place]:
@@ -122,14 +113,15 @@ class OfflineGazetteer:
         exact: list[Place] = []
         alternate: list[Place] = []
         starts: list[Place] = []
-        for name, alts, place in self._entries:
+        key = _SEP + q + _SEP
+        for name, alts, raw, place in self._entries:
             if cc and place.country_code != cc:
                 continue
             if name == q:
                 exact.append(place)
-            elif q in alts:
+            elif key in alts:
                 # Found under another spelling GeoNames records for this town. Show the spelling the reader used.
-                shown = next((a for a in self._alt_names[place.source_id] if _norm(a) == q), place.name)
+                shown = raw.split(_SEP)[alts[1:-1].split(_SEP).index(q)]
                 if _norm(shown) in (_norm(place.admin1_name), _norm(place.country_name)):
                     shown = place.name                      # "New York" is also the state. Keep the city's own name
                 alternate.append(replace(place, label=_label(shown, place)))

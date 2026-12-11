@@ -1,0 +1,5 @@
+{
+ "source": "GeoNames, cities with a population above 15,000, as packaged by geonamescache",
+ "geonamescache": "3.0.2",
+ "cities": 34006
+}

@@ -53,9 +53,9 @@ def test_GEO_003_the_label_changes_nothing_that_is_calculated():
 
 
 def test_GEO_004_region_names_are_data_and_missing_ones_stay_missing():
-    named = sum(1 for _, _, p in G._entries if p.admin1_name)
+    named = sum(1 for *_, p in G._entries if p.admin1_name)
     assert named / len(G._entries) > 0.9
-    for _, _, p in G._entries[:4000]:
+    for *_, p in G._entries[:4000]:
         assert p.label.startswith(p.name) and p.label == p.label.strip()
         assert p.label in (p.name, f"{p.name}, {p.country_name}", f"{p.name}, {p.admin1_name}", f"{p.name}, {p.admin1_name}, {p.country_name}")
         if not p.admin1_name:

@@ -4,6 +4,7 @@ docs/END_TO_END_TEST_REPORT.md. Skipped when Playwright or a browser is not inst
 import json
 from pathlib import Path
 import re
+import time
 from io import BytesIO
 
 import pytest
@@ -1062,7 +1063,7 @@ def test_ERR_001_place_search_meets_a_sleeping_engine_and_carries_on_by_itself(l
     page.fill("#bdate", "1990-01-15"); page.fill("#btime", "06:30")
     page.fill("#bplace", typed)
     page.locator("#place-waking").wait_for()
-    assert "starting up" in page.locator("#place-waking").inner_text()
+    assert "Getting the city search ready" in page.locator("#place-loading").inner_text() and "Your typing is kept" in page.locator("#place-waking").inner_text()
     _no_blame(page)                                                                       # a waking engine is never shown as the reader's mistake
     first = page.locator(".suggestions button").first
     first.wait_for()                                                                      # suggestions arrive with no action from the reader
@@ -1838,4 +1839,131 @@ def test_NOW_003_cards_show_two_separate_labels_and_the_detail_agrees(live_serve
     cards.nth(j).click()
     _until(page, lambda: page.locator("#area-timing p").count() and page.locator("#area-timing p").first.inner_text().strip().startswith("Your current period does not especially emphasize this area."))
     assert page.evaluate(NO_SIDEWAYS) and page.errors == []
+    ctx.close()
+
+
+# ---------- City search can never hang (version 0.12.3) ----------
+
+def _form_with(browser, base, script, size="desktop"):
+    ctx, page = _page(browser, size)
+    page.add_init_script(script)
+    page.posts = []
+    page.on("request", lambda r: page.posts.append(r) if r.method == "POST" and "/v1/chart" in r.url else None)
+    page.goto(base)
+    page.get_by_role("button", name="Create my birth chart").first.click()
+    page.wait_for_timeout(400)
+    return ctx, page
+
+
+FAST = "window.__limits = {health: 400, quick: 600, full: 1500}; window.__readyBudget = 1500; window.__readyWaits = [200, 200, 200, 200, 200, 200];"
+DOWN_PAGE = "<!DOCTYPE html><html><head><title>502</title></head><body>502 Bad Gateway. This service is currently unavailable.</body></html>"
+
+
+@pytest.mark.parametrize("typed", ["bangalore", "davangere"])
+def test_ERR_008_a_request_that_never_answers_ends_in_a_retry_and_not_an_endless_wait(live_server, browser, typed):
+    ctx, page = _form_with(browser, live_server, FAST)
+    hung = {"search": 0, "health": 0}
+    held = []
+
+    def hang(route):                                                                      # the host accepts the connection and never answers
+        hung["health" if "health" in route.request.url else "search"] += 1
+        held.append(route)
+    page.route("**/v1/locations/search**", hang)
+    page.route("**/v1/health", hang)
+    started = time.time()
+    page.fill("#bplace", typed)
+    _until(page, lambda: page.locator("#place-loading").is_visible())
+    page.locator("#place-failed").wait_for(timeout=9000)
+    took = time.time() - started
+    text = page.locator("#place-failed").inner_text()
+    assert took < 8 and "did not start in time" in text and "Your typing is kept" in text and "Try again" in text
+    assert not page.locator("#place-loading").is_visible() and not page.locator("#place-note").is_visible()      # the loading line is cleared, and nothing asks for a choice
+    assert page.input_value("#bplace") == typed and hung["search"] == 1 and hung["health"] <= 6
+    _no_blame(page)
+    page.wait_for_timeout(1500)
+    assert hung["health"] <= 6                                                            # the checks stopped. Nothing polls for ever
+    page.unroute("**/v1/locations/search**"); page.unroute("**/v1/health")
+    page.locator("#place-retry").click()                                                  # the engine answers now. No retyping
+    first = page.locator(".suggestions button").first
+    first.wait_for()
+    assert typed.capitalize()[:5] in first.inner_text() or "Bengaluru" in first.inner_text() or "Bangalore" in first.inner_text()
+    assert "Karnataka, India" in first.inner_text() and page.input_value("#bplace") == typed
+    first.click()
+    assert page.locator("#chosen-zone").inner_text() == "Time zone Asia/Kolkata" and page.errors == []
+    ctx.close()
+
+
+def test_ERR_009_a_host_with_no_running_service_is_reported_quickly(live_server, browser):
+    ctx, page = _form_with(browser, live_server, "")
+    seen = {"search": 0, "health": 0}
+
+    def down(route):                                                                      # what the host returned during the outage of December 10, 2026
+        seen["health" if "health" in route.request.url else "search"] += 1
+        route.fulfill(status=502, content_type="text/html; charset=utf-8", headers={"x-render-routing": "no-deploy"}, body=DOWN_PAGE)
+    page.route("**/v1/locations/search**", down)
+    page.route("**/v1/health", down)
+    started = time.time()
+    page.fill("#bplace", "bangalore")
+    page.locator("#place-failed").wait_for(timeout=8000)
+    assert time.time() - started < 6                                                      # with the normal waits. Not a minute and a half
+    text = page.locator("#place-failed").inner_text()
+    assert "temporarily unavailable" in text and "a problem on our side" in text and "Your typing is kept" in text
+    assert seen["search"] == 1 and seen["health"] == 2 and not page.locator("#place-loading").is_visible()
+    assert page.input_value("#bplace") == "bangalore"
+    _no_blame(page)
+    ctx.close()
+
+
+def test_ERR_010_many_waiting_searches_share_one_readiness_check_and_only_the_newest_is_shown(live_server, browser):
+    ctx, page = _form_with(browser, live_server, "window.__readyWaits = [300, 300, 300, 300, 300, 300, 300, 300];")
+    seen = {"search": [], "health": 0, "awake": False}
+
+    def search(route):
+        seen["search"].append(route.request.url.split("q=")[-1])
+        if seen["awake"]:
+            route.continue_()
+        else:
+            route.fulfill(status=502, content_type="text/html", body=DOWN_PAGE)
+
+    def health(route):
+        seen["health"] += 1
+        if seen["awake"]:
+            route.continue_()
+        else:
+            route.fulfill(status=502, content_type="text/html", body=DOWN_PAGE)
+    page.route("**/v1/locations/search**", search)
+    page.route("**/v1/health", health)
+    for text in ("fr", "fre", "frem", "fremo", "davangere"):                             # typed slowly. Five searches meet a sleeping engine
+        page.fill("#bplace", text)
+        page.wait_for_timeout(330)
+    page.locator("#place-waking").wait_for()
+    page.wait_for_timeout(700)
+    assert seen["health"] <= 8 and len(seen["search"]) == 5                               # one chain of checks, not five
+    seen["awake"] = True
+    first = page.locator(".suggestions button").first
+    first.wait_for()
+    assert first.locator(".opt-name").inner_text() == "Davangere, Karnataka, India"       # the first search of the newest text is carried through
+    page.wait_for_timeout(600)
+    names = page.locator(".suggestions .opt-name").all_inner_texts()
+    assert all("Fremont" not in n for n in names)                                         # older searches were dropped, not replayed over the newer one
+    assert seen["search"].count("davangere") == 2 and sum(1 for q in seen["search"] if q.startswith("fr")) == 4      # only the newest was sent again
+    assert not page.locator("#place-loading").is_visible()
+    ctx.close()
+
+
+def test_ERR_011_a_slow_but_working_search_shows_searching_and_then_the_cities(live_server, browser):
+    ctx, page = _form_with(browser, live_server, "")
+
+    def slow(route):
+        page.wait_for_timeout(1500)
+        route.continue_()
+    page.route("**/v1/locations/search**", slow)
+    page.fill("#bplace", "Fremont, california")
+    _until(page, lambda: page.locator("#place-loading").is_visible())
+    assert page.locator("#place-loading").inner_text().strip().startswith("Searching for cities") and page.locator("#place-waking").count() == 0
+    first = page.locator(".suggestions button").first
+    first.wait_for()
+    assert first.locator(".opt-name").inner_text() == "Fremont, California, United States" and not page.locator("#place-loading").is_visible()
+    first.click()
+    assert page.locator("#chosen-coords").inner_text() == "Latitude 37.5483, longitude -121.9886" and page.locator("#chosen-zone").inner_text() == "Time zone America/Los_Angeles"
     ctx.close()

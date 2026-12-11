@@ -28,7 +28,7 @@ from .birth import BirthInput, calculate_birth_identity
 from .chart import build_bundle
 from . import guide, taxonomy
 from .consult import _timing_answer, AREAS, AREA_PARTS, _area_answer, areas_summary, ask
-from . import interpret
+from . import interpret, memory
 from .insight import period_profile, profiles, time_sensitivity
 from .learn import lessons
 from .config import AYANAMSHAS, NODE_TYPES, CalculationConfig
@@ -100,9 +100,25 @@ def _allow(key: str, limit: int, now: float) -> bool:
     return True
 
 
+@app.on_event("startup")
+async def _limit_concurrency() -> None:
+    """The server's default lets 40 requests be worked on at once. On a small instance that many reports at the same moment
+    use more memory than there is. A few at a time is as fast on a fraction of a processor, and the rest wait in line."""
+    import anyio.to_thread
+    anyio.to_thread.current_default_thread_limiter().total_tokens = memory.THREADS
+    memory.log("startup", version=__version__, threads=memory.THREADS, pdf_slots=memory.PDF_SLOTS, workers=os.environ.get("WEB_CONCURRENCY", "unset"))
+
+
+@app.exception_handler(memory.Busy)
+async def _busy(request: Request, exc: memory.Busy):
+    return JSONResponse({"detail": {"error": "busy", "message": "Several reports are being prepared at the moment. Please try again in a minute."}},
+                        status_code=429, headers={"Retry-After": "30", **SECURITY_HEADERS})
+
+
 @app.middleware("http")
 async def guards(request: Request, call_next):
     path = request.url.path
+    began = _time.monotonic()
     if path.startswith("/v1/") and path != "/v1/health":
         client = request.client.host if request.client else "unknown"
         heavy = path in _HEAVY
@@ -110,6 +126,9 @@ async def guards(request: Request, call_next):
             return JSONResponse({"detail": {"error": "rate_limited", "message": "Too many requests. Please wait a minute and try again."}},
                                 status_code=429, headers={"Retry-After": "60", **SECURITY_HEADERS})
     response = await call_next(request)
+    if path.startswith("/v1/") and path not in ("/v1/health", "/v1/locations/search"):
+        # The address of the route only. Never the query, the body, the place or the visitor's address.
+        memory.log("request_done", route=path, status=response.status_code, ms=round((_time.monotonic() - began) * 1000))
     for k, v in SECURITY_HEADERS.items():
         response.headers.setdefault(k, v)
     if path.startswith("/v1/"):
@@ -244,11 +263,12 @@ class AskRequest(BirthIdentityRequest):
 
 def _bundle(req: BirthIdentityRequest) -> dict:
     _check_request(req)
-    bundle = _guarded(lambda: build_bundle(
-        BirthInput(req.birth_date, req.birth_time, req.latitude, req.longitude,
-                   req.place_name, req.timezone_id, req.fold),
-        CalculationConfig(ayanamsha=req.config.ayanamsha, node_type=req.config.node_type),
-    ))
+    with memory.stage("chart"):
+        bundle = _guarded(lambda: build_bundle(
+            BirthInput(req.birth_date, req.birth_time, req.latitude, req.longitude,
+                       req.place_name, req.timezone_id, req.fold),
+            CalculationConfig(ayanamsha=req.config.ayanamsha, node_type=req.config.node_type),
+        ))
     _check_not_future(bundle["record"]["resolved_time"]["utc"])
     return bundle
 
@@ -357,7 +377,8 @@ def _build_report(bundle: dict, kind: str, paper: str, now: datetime) -> bytes:
     from .report import build_kundali, build_pdf, verify_export
 
     verify_export(bundle)                       # refuses to print a chart that disagrees with the calculation record
-    return build_kundali(bundle, now, paper) if kind == "kundali" else build_pdf(bundle, now, kind)
+    with memory.pdf_slot(kind):                 # a few reports at a time. The memory a report used is handed back when it is done
+        return build_kundali(bundle, now, paper) if kind == "kundali" else build_pdf(bundle, now, kind)
 
 
 def _pages(pdf: bytes) -> int:
@@ -396,7 +417,8 @@ def report_pdf(req: BirthIdentityRequest, kind: str = "kundali", varga: Optional
     if varga is not None:
         def one():
             verify_export(bundle)
-            return build_pdf(bundle, now, "comprehensive", varga)
+            with memory.pdf_slot("single_chart"):
+                return build_pdf(bundle, now, "comprehensive", varga)
         pdf, name = _export_guard(one), f"Janma-Patrika-D{varga}.pdf"
     else:
         pdf, name = _export_guard(lambda: _build_report(bundle, kind, paper, now)), REPORTS[kind][0]

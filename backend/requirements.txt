@@ -1,12 +1,12 @@
 pyswisseph==2.10.3.2
 timezonefinder>=9.2
-geonamescache>=3.0
 tzdata>=2026.6
 fastapi>=0.115
 pydantic>=2
 uvicorn>=0.30
 reportlab>=4.2
-# tests
+# tests and tools. geonamescache is read only by tools/build_places.py, which writes jyotisha/data_places.tsv.gz
+geonamescache>=3.0
 pytest>=8
 httpx>=0.27
 pymeeus==0.5.12

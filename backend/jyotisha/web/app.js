@@ -94,36 +94,61 @@
     pending = Math.max(0, pending - 1);
     if (pending === 0) { window.clearTimeout(slowTimer); slowTimer = null; if (slowNote) slowNote.hidden = true; }
   }
-  var READY_WAITS = window.__readyWaits || [1500, 3000, 6000, 10000, 15000, 20000, 20000, 20000];   // pauses between readiness checks. About 95 seconds in all
+  var READY_WAITS = window.__readyWaits || [1500, 3000, 6000, 10000, 15000, 20000];   // pauses between readiness checks
+  var READY_BUDGET = window.__readyBudget || 75000;  // the longest the page waits for the engine to start, in all. Then it says so and offers a retry
+  var LIMITS = window.__limits || { health: 8000, quick: 15000, full: 70000 };   // no request may hang. Each has its own limit, in milliseconds
   var RESENDS = 2;                                   // the request itself is sent again at most twice, and only once the engine answers
   function wait(ms) { return new Promise(function (resolve) { window.setTimeout(resolve, ms); }); }
   function fail(kind, message, status, detail) {
     var err = new Error(message); err.kind = kind; err.status = status; err.detail = detail; return err;
   }
-  /* Ask the small health address until it answers. Nothing about the visitor is sent. Resolves true when ready, false when the time ran out. */
+  /* fetch that cannot hang. After ms it is aborted and counts as no answer. */
+  function timedFetch(path, options, ms) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var opts = {}; Object.keys(options || {}).forEach(function (k) { opts[k] = options[k]; });
+    if (ctl) opts.signal = ctl.signal;
+    var stop = window.setTimeout(function () { if (ctl) ctl.abort(); }, ms);
+    return fetch(path, opts).then(function (r) { window.clearTimeout(stop); return r; }, function (e) { window.clearTimeout(stop); throw e; });
+  }
+  /* The host says this when the service has no running copy at all. Waiting does not help then, so the page says so quickly. */
+  function hostDown(res) { return !!res && /no-deploy|suspend/i.test((res.headers && res.headers.get("x-render-routing")) || ""); }
+  /* Ask the small health address until it answers with its own reply. Nothing about the visitor is sent. One check runs at a time however
+     many requests are waiting. Resolves "ready", "down" when the host reports no running service twice in a row, or "late" when the time ran out. */
+  var readying = null;
   function untilReady() {
-    var n = 0;
-    return (function check() {
-      return fetch("/v1/health", { cache: "no-store" }).then(function (r) { return r.ok; }, function () { return false; }).then(function (ok) {
-        if (ok) { engine.ready = true; return true; }
-        if (n >= READY_WAITS.length) return false;
-        return wait(READY_WAITS[n++]).then(check);
+    if (readying) return readying;
+    var n = 0, down = 0, began = Date.now();
+    readying = (function check() {
+      return timedFetch("/v1/health", { cache: "no-store" }, LIMITS.health).then(function (r) {
+        if (hostDown(r)) { down++; return false; }
+        down = 0;
+        return r.ok ? r.json().then(function () { return true; }, function () { return false; }) : false;   // the host's loading page is not readiness
+      }, function () { down = 0; return false; }).then(function (ok) {
+        if (ok) { engine.ready = true; return "ready"; }
+        if (down >= 2) return "down";
+        if (n >= READY_WAITS.length || Date.now() - began >= READY_BUDGET) return "late";
+        return wait(Math.min(READY_WAITS[n++], Math.max(0, READY_BUDGET - (Date.now() - began)))).then(check);
       });
     })();
+    readying.then(function () { readying = null; }, function () { readying = null; });
+    return readying;
   }
-  function attempt(path, options, n, onWaiting) {
+  function attempt(path, options, n, onWaiting, alive, limit) {
     function later(status) {
       // 502, 503 or 504 with no message of our own, or no answer at all. The host is starting or restarting the engine.
+      if (alive && !alive()) throw fail("stale", "Superseded by a newer request.");
       if (navigator.onLine === false) throw fail("offline", "You appear to be offline. Please check your internet connection and try again.");
       if (n >= RESENDS) throw fail("unavailable", "The service is not answering right now. Please try again in a minute.", status);
       engine.ready = false;
       if (onWaiting) onWaiting();
-      return untilReady().then(function (ok) {
-        if (!ok) throw fail("unavailable", "The service did not start in time. Please try again in a minute.", status);
-        return attempt(path, options, n + 1, onWaiting);
+      return untilReady().then(function (state) {
+        if (alive && !alive()) throw fail("stale", "Superseded by a newer request.");
+        if (state === "down") throw fail("down", "The service is temporarily unavailable. Please try again in a few minutes.", status);
+        if (state !== "ready") throw fail("unavailable", "The service did not start in time. Please try again in a minute.", status);
+        return attempt(path, options, n + 1, onWaiting, alive, limit);       // the same request, sent again now that the engine answers
       });
     }
-    return fetch(path, options).then(function (res) {
+    return timedFetch(path, options, limit).then(function (res) {
       return res.json().catch(function () { return null; }).then(function (body) {
         if (res.ok && body === null) return later(res.status);       // the host's own loading page came back in place of an answer. The engine is still starting
         if (res.ok) return body;
@@ -136,12 +161,12 @@
       });
     }, function () { return later(0); });
   }
-  function api(path, options, quiet, onWaiting) {
+  function api(path, options, quiet, onWaiting, alive) {
     begin(quiet);
     return attempt(path, options, 0, function () {
       if (!quiet && slowNote) { slowNote.textContent = "Waking the chart engine. After a quiet spell this can take up to a minute. Your details are kept and the page will carry on by itself."; slowNote.hidden = false; }
       if (onWaiting) onWaiting();
-    }).then(function (v) { finish(quiet); return v; }, function (e) { finish(quiet); throw e; });
+    }, alive, quiet ? LIMITS.quick : LIMITS.full).then(function (v) { finish(quiet); return v; }, function (e) { finish(quiet); throw e; });
   }
 
   function loadSaved() {
@@ -481,6 +506,7 @@
 
   function viewForm() {
     var f = state.form;
+    wakeEngine(false);                               // the engine is woken while the date is being entered, before the city search needs it
     var errorBox = el("div", { class: "notice error", role: "alert", hidden: true });
     var foldBox = el("div", { class: "field", hidden: true });
     var submit = el("button", { class: "btn", type: "submit" }, "Calculate my chart");
@@ -579,6 +605,8 @@
       note.appendChild(el("span", { class: "pin", "aria-hidden": "true" })); note.appendChild(noteText);
       var loading = el("p", { class: "place-loading", id: "place-loading", role: "status", hidden: true }, el("span", { class: "spinner dark", "aria-hidden": "true" }), "Searching for cities… The first search may take a little longer.");
       var GUIDE = "Please select your birth city from the suggestions below.";
+      var SEARCHING = "Searching for cities… The first search may take a little longer.";
+      var STARTING = "Getting the city search ready. After a quiet spell this can take up to a minute.";
       var timer = null, seq = 0, active = -1, shownFor = "";
       function options() { return [].slice.call(list.querySelectorAll("button")); }
       function mark(i) {
@@ -595,17 +623,35 @@
       function choose(p) { seq++; f.place = p; say(""); errorBox.hidden = true; drawPlace(); refresh(); }   // seq++ so no late answer can touch the confirmed place
       function lookup(q, then) {
         var mine = ++seq;
-        var slow = 0;
-        loading.hidden = false;                                              // its own line, shown at once, apart from the instruction and the results
+        function setLoading(text) { loading.lastChild.textContent = text; loading.hidden = false; }
+        // Which of the two it is, is said. The engine may still be starting, or the search itself is running.
+        setLoading(engine.ready ? SEARCHING : STARTING);
+        var guard = window.setTimeout(function () {                          // nothing may leave this line showing for ever
+          if (mine !== seq) return;
+          seq++; loading.hidden = true; say("");
+          failed({ kind: "unavailable" });
+        }, READY_BUDGET + 2 * LIMITS.quick + 5000);
         function line(text, id) {
           list.textContent = ""; active = -1;
           var li = el("li", { class: "small muted", style: "padding:.6rem .75rem", text: text }); if (id) li.id = id;
           list.appendChild(li); list.hidden = false; return li;
         }
+        function failed(err) {
+          var li = line(err.kind === "offline" ? "You appear to be offline. Your typing is kept. "
+            : err.kind === "busy" ? "Too many searches in a short time. Please wait a minute. "
+            : err.kind === "down" ? "The city search is temporarily unavailable. This is a problem on our side. Your typing is kept. "
+            : err.kind === "unavailable" ? "The city search did not start in time. Your typing is kept. "
+            : "The city search is not available just now. Your typing is kept. ", "place-failed");
+          li.appendChild(el("button", { class: "link-btn", type: "button", id: "place-retry", text: "Try again", onclick: function () { lookup(input.value.trim()); } }));
+          li.appendChild(document.createTextNode(" You can also use Enter coordinates below."));
+        }
         api("/v1/locations/search?prefix=true&limit=8&q=" + encodeURIComponent(q), undefined, true, function () {
-          if (mine === seq) loading.hidden = true;
-          if (mine === seq) line("The place search is starting up. After a quiet spell this can take up to a minute. Your typing is kept and the suggestions will appear by themselves.", "place-waking");
-        }).then(function (res) {
+          if (mine !== seq) return;
+          setLoading(STARTING);
+          loading.id = "place-loading";
+          if (!document.getElementById("place-waking")) line("Your typing is kept, and the suggestions will appear by themselves.", "place-waking");
+        }, function () { return mine === seq; }).then(function (res) {
+          window.clearTimeout(guard);
           if (mine !== seq) return;
           loading.hidden = true;
           list.textContent = ""; active = -1; input.removeAttribute("aria-activedescendant");
@@ -625,15 +671,11 @@
           if (res.candidates.length && !note.classList.contains("asked")) say(GUIDE);
           if (then) then(res.candidates);
         }).catch(function (err) {
-          if (mine !== seq) return;
+          window.clearTimeout(guard);
+          if (mine !== seq || err.kind === "stale") return;
           loading.hidden = true;
           say("");                                                         // the search failed. That is not the reader's mistake
-          var li = line(err.kind === "offline" ? "You appear to be offline. Your typing is kept. "
-            : err.kind === "busy" ? "Too many searches in a short time. Please wait a minute. "
-            : err.kind === "unavailable" ? "The place search did not start in time. Your typing is kept. "
-            : "The place search is not available just now. Your typing is kept. ", "place-failed");
-          li.appendChild(el("button", { class: "link-btn", type: "button", id: "place-retry", text: "Try again", onclick: function () { lookup(input.value.trim()); } }));
-          li.appendChild(document.createTextNode(" You can also use Enter coordinates below."));
+          failed(err);
         });
       }
       var input = el("input", { type: "text", id: "bplace", autocomplete: "off", placeholder: "Type a city, for example Mysuru",
@@ -751,7 +793,8 @@
         sending = false; submit.classList.remove("busy"); submit.textContent = "Calculate my chart"; refresh();
         if (err.status === 409 && err.detail && err.detail.options) { showFoldChoice(err.detail.options); return; }
         // Each cause has its own words. The details stay in the form, so one more press is all that is needed.
-        showError(err.kind === "unavailable" ? "The chart engine did not start in time, so nothing was calculated. Your details are kept on this page. Please press Calculate my chart again in a minute."
+        showError(err.kind === "down" ? "The service is temporarily unavailable, so nothing was calculated. This is a problem on our side. Your details are kept on this page. Please try again in a few minutes."
+          : err.kind === "unavailable" ? "The chart engine did not start in time, so nothing was calculated. Your details are kept on this page. Please press Calculate my chart again in a minute."
           : err.kind === "offline" ? "You appear to be offline, so nothing was calculated. Your details are kept on this page. Please reconnect and press Calculate my chart again."
           : err.kind === "busy" ? err.message
           : err.kind === "server" ? "The chart could not be calculated because of a problem on our side. Your details are kept on this page. Please try again."

@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 11 December 2026, 00.47 UTC from a real run of the complete suite on the branch `main`, version 0.12.2. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 11 December 2026, 01.31 UTC from a real run of the complete suite on the branch `main`, version 0.12.4. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 1219 |
-| Passed | 1218 |
+| Automated tests collected | 1229 |
+| Passed | 1228 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 408 seconds |
+| Run time | 448 seconds |
 
 ## 2. Result by suite
 
@@ -25,19 +25,20 @@ Generated 11 December 2026, 00.47 UTC from a real run of the complete suite on t
 | `test_fixture_chennai.py` | 10 | 10 | 0 | 0 |
 | `test_interpret.py` | 42 | 42 | 0 | 0 |
 | `test_life_areas.py` | 53 | 53 | 0 | 0 |
+| `test_memory.py` | 5 | 5 | 0 | 0 |
 | `test_modes.py` | 44 | 44 | 0 | 0 |
 | `test_places.py` | 22 | 22 | 0 | 0 |
 | `test_privacy.py` | 8 | 8 | 0 | 0 |
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 161 | 161 | 0 | 0 |
+| `test_regression_browser.py` | 166 | 166 | 0 | 0 |
 | `test_sources.py` | 12 | 12 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 1219 | 1218 | 0 | 1 |
+| Total | 1229 | 1228 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -429,6 +430,11 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | ERR 005 | Engine that takes too long keeps the details for one more press | As expected | Pass | `tests/test_regression_browser.py::test_ERR_005_engine_that_takes_too_long_keeps_the_details_for_one_more_press` |
 | ERR 006 | A calculation fault is worded as ours and shows no status code | As expected | Pass | `tests/test_regression_browser.py::test_ERR_006_a_calculation_fault_is_worded_as_ours_and_shows_no_status_code` |
 | ERR 007 | A host loading page in place of an answer is treated as waking | As expected | Pass | `tests/test_regression_browser.py::test_ERR_007_a_host_loading_page_in_place_of_an_answer_is_treated_as_waking` |
+| ERR 008 | A request that never answers ends in a retry and not an endless wait (bangalore) | As expected | Pass | `tests/test_regression_browser.py::test_ERR_008_a_request_that_never_answers_ends_in_a_retry_and_not_an_endless_wait[bangalore]` |
+| ERR 008 | A request that never answers ends in a retry and not an endless wait (davangere) | As expected | Pass | `tests/test_regression_browser.py::test_ERR_008_a_request_that_never_answers_ends_in_a_retry_and_not_an_endless_wait[davangere]` |
+| ERR 009 | A host with no running service is reported quickly | As expected | Pass | `tests/test_regression_browser.py::test_ERR_009_a_host_with_no_running_service_is_reported_quickly` |
+| ERR 010 | Many waiting searches share one readiness check and only the newest is shown | As expected | Pass | `tests/test_regression_browser.py::test_ERR_010_many_waiting_searches_share_one_readiness_check_and_only_the_newest_is_shown` |
+| ERR 011 | A slow but working search shows searching and then the cities | As expected | Pass | `tests/test_regression_browser.py::test_ERR_011_a_slow_but_working_search_shows_searching_and_then_the_cities` |
 
 ### Birth details form validation
 
@@ -686,6 +692,16 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | NOW 002 | Overall indication and current influence are separate and agree everywhere | As expected | Pass | `tests/test_interpret.py::test_NOW_002_overall_indication_and_current_influence_are_separate_and_agree_everywhere` |
 | NOW 003 | Cards show two separate labels and the detail agrees (desktop) | As expected | Pass | `tests/test_interpret.py::test_NOW_003_cards_show_two_separate_labels_and_the_detail_agrees[desktop]` |
 | NOW 003 | Cards show two separate labels and the detail agrees (w390) | As expected | Pass | `tests/test_interpret.py::test_NOW_003_cards_show_two_separate_labels_and_the_detail_agrees[w390]` |
+
+### Memory. The service stays inside a small instance
+
+| Test ID | Description and expected result | Actual result | Status | Evidence |
+|---|---|---|---|---|
+| MEM 001 | The compact place list is the same data as the package it was built from | As expected | Pass | `tests/test_memory.py::test_MEM_001_the_compact_place_list_is_the_same_data_as_the_package_it_was_built_from` |
+| MEM 002 | One worker and a few requests at a time are stated outright | As expected | Pass | `tests/test_memory.py::test_MEM_002_one_worker_and_a_few_requests_at_a_time_are_stated_outright` |
+| MEM 003 | Reports are built a few at a time and a full queue says busy | As expected | Pass | `tests/test_memory.py::test_MEM_003_reports_are_built_a_few_at_a_time_and_a_full_queue_says_busy` |
+| MEM 004 | Memory log lines are structured and carry no personal detail | As expected | Pass | `tests/test_memory.py::test_MEM_004_memory_log_lines_are_structured_and_carry_no_personal_detail` |
+| MEM 005 | A real server process stays far below the limit of the free instance | As expected | Pass | `tests/test_memory.py::test_MEM_005_a_real_server_process_stays_far_below_the_limit_of_the_free_instance` |
 
 ### Life areas. Three part reading and weighed label
 

@@ -8,6 +8,7 @@ Not legal advice. Confirm with the licensors before distributing.
 | pyswisseph binding | AGPL 3 (follows Swiss Ephemeris) | Same as above |
 | timezonefinder | MIT | Attribution |
 | geonamescache | MIT. GeoNames data is CC BY 4.0 | Credit GeoNames |
+| `backend/jyotisha/data_places.tsv.gz` | GeoNames data, CC BY 4.0. Built from the geonamescache package by `backend/tools/build_places.py` | Credit GeoNames |
 | State and province names in `backend/jyotisha/data_admin1.json` | GeoNames data, CC BY 4.0, derived through the data file of the `reverse_geocoder` package. Only names were taken. No code from that package is used | Credit GeoNames |
 | tzdata | Public domain data | None |
 | FastAPI, Pydantic | MIT | Attribution |

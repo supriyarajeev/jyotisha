@@ -395,6 +395,9 @@ def build(bundle: dict, now: Optional[datetime] = None) -> dict:
     cached = bundle.get("_interpretation")
     if cached and cached["as_of"] == stamp and cached["version"] == VERSION:
         return cached
+    from . import memory
+    began = memory.time.monotonic()
+    memory.log("interpretation_start", version=VERSION)
     age = personal.age_at(bundle, now)
     yg = yogas(bundle, now)
     names = {e["rule_id"]: e["name"] for e in yg["established"]}
@@ -404,4 +407,5 @@ def build(bundle: dict, now: Optional[datetime] = None) -> dict:
            "periods": per, "overview": personal.overview(bundle, areas, yg, per, ORDER),
            "planets": {n: personal.planet(bundle, n, yg, now) for n in bundle["analysis"]["planets"]}, "note": GENERAL_NOTE}
     bundle["_interpretation"] = out
+    memory.log("interpretation_end", version=VERSION, ms=round((memory.time.monotonic() - began) * 1000))
     return out

@@ -106,6 +106,16 @@ def cite(rule_id: str) -> dict:
     return {"id": e["id"], "title": e["title"], "statement": e["statement"], "conditions": e["conditions"], "exceptions": e["exceptions"], "status": e["status"], "citation": ref}
 
 
+def _places_version() -> str:
+    """The version of the packaged city data, read from the note written when the compact place list was built."""
+    import json
+    from pathlib import Path
+    try:
+        return json.loads((Path(__file__).parent / "data_places.json").read_text(encoding="utf-8"))["geonamescache"]
+    except (OSError, KeyError, ValueError):
+        return "not recorded"
+
+
 def runtime() -> dict:
     """The libraries and data actually loaded by this running engine."""
     def v(pkg):
@@ -114,7 +124,7 @@ def runtime() -> dict:
         except Exception:
             return "not installed"
     import swisseph as swe
-    return {"swiss_ephemeris_library": swe.version, "pyswisseph": v("pyswisseph"), "tzdata": v("tzdata"), "timezonefinder": v("timezonefinder"), "geonamescache": v("geonamescache")}
+    return {"swiss_ephemeris_library": swe.version, "pyswisseph": v("pyswisseph"), "tzdata": v("tzdata"), "timezonefinder": v("timezonefinder"), "geonamescache": _places_version()}
 
 
 def summary() -> dict:
