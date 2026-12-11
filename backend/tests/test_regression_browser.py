@@ -749,16 +749,22 @@ def test_HOME_002_sample_caption_and_three_free_reports(live_server, browser, si
     assert sec.get_by_role("heading", name="Three free PDF reports", exact=True).is_visible()
     text = " ".join(sec.inner_text().split())
     assert "Choose the level of detail you want. All three are included with your Janma Patrika." in text and "Download, save and revisit anytime." in text
-    assert [" ".join(t.split()) for t in sec.locator("li").all_inner_texts()] == ["Traditional One-page Kundali", "Essential Key chart details", "Comprehensive In-depth report"]
+    assert [" ".join(t.split()) for t in sec.locator("li").all_inner_texts()] == ["Traditional One-page Janma Kundali", "Essential Key chart details", "Comprehensive In-depth report"]
     assert sec.locator(".free-tag").count() == 1 and sec.locator(".free-tag").inner_text().upper() == "FREE"
+    tag, close = sec.locator(".free-tag"), sec.locator(".reports-close")
+    assert tag.evaluate("e => getComputedStyle(e).borderTopWidth") == "0px" and tag.bounding_box()["height"] <= 22          # a quiet word, not a badge
+    assert close.bounding_box()["height"] <= 30                                                # Free and the closing line share one line, on a phone too
+    tops = {round(li.bounding_box()["y"]) for li in sec.locator("li").all()}
+    lefts = {round(li.locator(".doc-icon").bounding_box()["x"] - li.bounding_box()["x"]) for li in sec.locator("li").all()}
+    assert len(lefts) == 1 and (len(tops) == 1 or SIZES[size][0] <= 560)                       # the three options line up the same way
     assert sec.locator(".card, button, .step-n").count() == 0 and "01" not in text and "PDF DOWNLOAD" not in text.upper()
-    assert len(text) < 260                                                                    # short. The detail lives on the Downloads tab
+    assert len(text) < 270                                                                    # short. The detail lives on the Downloads tab
     box = sec.bounding_box()
     prev = page.locator(".feature").last.bounding_box()
     assert box["y"] - (prev["y"] + prev["height"]) >= 36                                       # clear of the feature grid above
     cols = len({round(li.bounding_box()["x"]) for li in sec.locator("li").all()})
     assert cols == (1 if SIZES[size][0] <= 560 else 3)
-    assert box["height"] <= (330 if SIZES[size][0] <= 560 else 230)                            # compact, secondary to the features
+    assert box["height"] <= (310 if SIZES[size][0] <= 560 else 200)                            # compact, secondary to the features
     js = (Path(__file__).resolve().parents[1] / "jyotisha" / "web" / "app.js").read_text()
     for title in ("Traditional Janma Kundali", "Essential Janma Patrika", "Comprehensive Janma Patrika"):
         assert title in js                                                                    # the same three reports the Downloads tab offers
@@ -1972,48 +1978,134 @@ def test_ERR_011_a_slow_but_working_search_shows_searching_and_then_the_cities(l
 
 # ---------- Home page questions and deleting birth details (version 0.12.5) ----------
 
-FAQ = ["What is My Janma Patrika?", "What information do I need to create my birth chart?", "Why is my exact birth time important?", "Why is the website sometimes slow to load?",
-       "Why is the birth city dropdown taking time to appear?", "What will my Janma Patrika include?", "What are the 16 Life Areas?", "What are Yogas and Dashas?",
-       "Can I ask questions about my birth chart?", "Should I download my Janma Patrika reports?", "How can I delete my birth details?", "Is my birth information private?",
+FAQ = ["What is My Janma Patrika?", "What information do I need to create my birth chart?", "Why is my exact birth time important?",
+       "Why is the website sometimes slow to load?", "Why is the birth city dropdown taking time to appear?",
+       "Should I download my Janma Patrika reports?", "How can I delete my birth details?", "Is my birth information private?",
+       "What will my Janma Patrika include?", "What are the 16 Life Areas?", "What are Yogas and Dashas?", "Can I ask questions about my birth chart?",
        "Is my birth chart interpretation a prediction of my future?"]
+FAQ_GROUPS = ["Getting started", "Birth details and website", "Reports and privacy", "Understanding your chart"]
 
 
-@pytest.mark.parametrize("size", ["desktop", "w390", "w320"])
+def _faq_open(page):
+    """The questions sit behind one row. Open it and wait for the movement to end."""
+    page.locator("#faq-toggle").wait_for()
+    if page.locator("#faq-toggle").get_attribute("aria-expanded") != "true":
+        page.locator("#faq-toggle").click()
+    _until(page, lambda: page.locator("#faq-panel").evaluate("e => !e.hidden && getComputedStyle(e).opacity === '1'"))
+
+
+@pytest.mark.parametrize("size", ["desktop", "tablet", "w390", "w320"])
 def test_FAQ_001_home_page_questions_are_collapsed_compact_and_in_place(live_server, browser, size):
     ctx, page = _page(browser, size)
     page.goto(live_server)
     sec = page.locator("#faq")
     sec.wait_for()
-    assert sec.locator("h2").inner_text().strip() == "Frequently asked questions"
+    assert sec.get_by_role("heading", name="Frequently asked questions", exact=True, level=2).is_visible()
+    toggle, panel = page.locator("#faq-toggle"), page.locator("#faq-panel")
+    assert toggle.get_attribute("aria-expanded") == "false" and toggle.get_attribute("aria-controls") == "faq-panel" and not panel.is_visible()
+    assert "Quick answers about using My Janma Patrika." in toggle.inner_text()
     items = sec.locator("details.faq-item")
-    assert [t.strip() for t in sec.locator("summary").all_inner_texts()] == FAQ
-    assert all(items.nth(i).get_attribute("open") is None for i in range(len(FAQ)))           # every answer starts closed
+    assert items.count() == 13 and not any(items.nth(i).is_visible() for i in range(13))      # the whole section starts closed. Only the heading row shows
     order = page.evaluate("[...document.querySelectorAll('#free-reports, #faq, #explore')].map(e => e.id)")
     assert order == ["free-reports", "faq", "explore"]                                        # after the features, before the final call to action
-    box = sec.bounding_box()
-    assert box["height"] < (13 * 62 + 110 if size != "w320" else 13 * 78 + 110)               # compact while closed. Long questions wrap to two lines on the narrowest phone
-    for i in (0, 4, 10):
-        assert items.nth(i).locator("summary").bounding_box()["height"] >= 44
-    items.nth(4).locator("summary").click()
-    city = items.nth(4).locator(".faq-answer").inner_text()
+    box, reports = sec.bounding_box(), page.locator("#free-reports").bounding_box()
+    assert box["height"] <= (130 if size == "w320" else 110)                                  # one quiet row while closed
+    assert 30 <= box["y"] - (reports["y"] + reports["height"]) <= 42                          # a clear but modest gap from the reports above
+    assert box["width"] <= 44 * 16 + 1
+    title = toggle.locator(".faq-title")
+    size_px = float(title.evaluate("e => getComputedStyle(e).fontSize")[:-2])
+    assert size_px <= 19.5 and size_px < float(page.locator("#free-reports h2").evaluate("e => getComputedStyle(e).fontSize")[:-2])   # smaller than the section headings around it
+    assert abs(title.bounding_box()["x"] - sec.bounding_box()["x"]) <= 6                      # the heading starts where the questions will start
+    count = page.locator("#faq-count")
+    assert count.text_content() == "13 questions" and count.is_visible() == (SIZES[size][0] > 560)    # counted from the list itself
+    toggle.click()                                                                            # the whole row is the control
+    _faq_open(page)
+    assert toggle.get_attribute("aria-expanded") == "true"
+    assert [t.strip() for t in sec.locator("summary").all_inner_texts()] == FAQ
+    assert [t.strip().lower() for t in sec.locator(".faq-label").all_inner_texts()] == [g.lower() for g in FAQ_GROUPS]
+    assert sec.locator(".faq-group").evaluate_all("gs => gs.map(g => g.querySelectorAll('details').length)") == [3, 2, 3, 5]
+    assert all(items.nth(i).get_attribute("open") is None for i in range(13))                 # every answer still starts closed
+    assert abs(items.first.locator("summary").bounding_box()["x"] - title.bounding_box()["x"]) <= 2
+    assert sec.bounding_box()["height"] < (13 * 62 + 280 if size != "w320" else 13 * 78 + 300)
+    for key in ("what", "city", "delete"):
+        assert page.locator(f"#faq-{key} summary").bounding_box()["height"] >= 44
+    assert page.locator("#faq-what summary").evaluate("e => getComputedStyle(e).fontWeight") in ("500", "400")       # readable, not heavy
+    page.locator("#faq-city summary").click()
+    city = page.locator("#faq-city .faq-answer").inner_text()
     assert "select your birth city from the list" in city and "Do not proceed with an unselected, manually typed city." in city
-    items.nth(9).locator("summary").focus(); page.keyboard.press("Enter")                     # opens from the keyboard
-    assert "visit the Downloads section" in items.nth(9).locator(".faq-answer").inner_text()
-    items.nth(3).locator("summary").click()
-    slow = items.nth(3).locator(".faq-answer").inner_text() + city
+    assert page.locator("#faq-city .faq-answer").bounding_box()["width"] <= 640             # a readable line length, about 75 characters
+    page.locator("#faq-download summary").focus(); page.keyboard.press("Enter")               # opens from the keyboard
+    assert "visit the Downloads section" in page.locator("#faq-download .faq-answer").inner_text()
+    page.locator("#faq-slow summary").click()
+    slow = page.locator("#faq-slow .faq-answer").inner_text() + city
     assert not re.search(r"\b\d+\s*(second|minute)|a minute|Render|server|backend|cold start", slow)   # no fixed time is promised and no infrastructure is named
-    items.nth(10).locator("summary").click()
-    deleting = items.nth(10).locator(".faq-answer").inner_text()
+    page.locator("#faq-delete summary").click()
+    deleting = page.locator("#faq-delete .faq-answer").inner_text()
     assert "does not remove PDF reports you have already downloaded" in deleting and "never stored there" in deleting and "another browser or device" in deleting
     assert page.locator("#faq-nothing-saved").inner_text() == "No birth details are saved in this browser at the moment." and page.locator("#delete-home").count() == 0
-    items.nth(11).locator("summary").click()
-    private = items.nth(11).locator(".faq-answer").inner_text()
+    page.locator("#faq-private summary").click()
+    private = page.locator("#faq-private .faq-answer").inner_text()
     assert "saved only in your own browser" in private and "does not save it" in private and "not sent to any AI service" in private
     assert "may keep routine technical logs" in private and "anyone who uses this browser" in private      # the limits are stated too
     for word in ("guarantee", "100%", "completely secure", "encrypted", "never be seen"):
         assert word not in private.lower(), word
-    assert page.get_by_role("button", name="Create my birth chart").first.is_visible() or True
     assert page.evaluate(NO_SIDEWAYS) and page.errors == []
+    ctx.close()
+
+
+@pytest.mark.parametrize("size", ["desktop", "w390"])
+def test_FAQ_006_the_whole_section_opens_and_closes_by_click_and_keyboard(live_server, browser, size):
+    ctx, page = _page(browser, size)
+    page.goto(live_server)
+    toggle, panel = page.locator("#faq-toggle"), page.locator("#faq-panel")
+    toggle.wait_for()
+    assert toggle.evaluate("e => e.tagName") == "BUTTON" and toggle.bounding_box()["height"] >= 48
+    assert abs(toggle.bounding_box()["width"] - page.locator("#faq").bounding_box()["width"]) <= 2           # the whole heading row is the control
+    closed = page.locator("#faq").bounding_box()["height"]
+    assert "0.25s" in panel.evaluate("e => getComputedStyle(e).transitionDuration")           # a short, gentle movement
+    toggle.locator(".faq-chevron").click()                                                    # the chevron works too
+    _faq_open(page)
+    page.locator("#faq-areas summary").click()
+    assert page.locator("#faq-areas .faq-answer").is_visible()
+    toggle.focus(); page.keyboard.press("Enter")                                              # closes from the keyboard
+    _until(page, lambda: panel.evaluate("e => e.hidden"))
+    assert toggle.get_attribute("aria-expanded") == "false" and not page.locator("#faq-areas summary").is_visible()
+    assert abs(page.locator("#faq").bounding_box()["height"] - closed) <= 1
+    page.keyboard.press("Tab")                                                                # closed questions are out of the keyboard's way
+    assert page.evaluate("document.activeElement.closest('#faq-panel')") is None
+    toggle.focus(); page.keyboard.press("Space")
+    _faq_open(page)
+    assert page.locator("#faq-areas .faq-answer").is_visible()                                # what was open is still open
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement.closest('details').id") == "faq-what"        # the first question is next in line
+    page.reload()                                                                             # a fresh load always starts closed
+    toggle.wait_for()
+    assert toggle.get_attribute("aria-expanded") == "false" and not panel.is_visible()
+    assert page.evaluate("Object.keys(localStorage).length + Object.keys(sessionStorage).length") == 0       # nothing is remembered about it
+    assert page.errors == []
+    ctx.close()
+
+
+def test_FAQ_007_an_open_section_stays_open_when_the_page_redraws_and_stills_under_reduced_motion(live_server, browser):
+    ctx, page = _page(browser)
+    held = []
+    page.route("**/v1/sample", lambda route: held.append(route))                             # the sample chart arrives late, after the visitor has opened the questions
+    page.goto(live_server)
+    _faq_open(page)
+    page.locator("#faq-yogas summary").click()
+    marked = page.evaluate("document.getElementById('faq').dataset.seen = '1'")
+    assert len(held) == 1
+    held[0].continue_()
+    _until(page, lambda: page.locator("#sample-chart .center").count() == 1 and page.evaluate("!document.getElementById('faq').dataset.seen"))   # the home page was drawn again
+    assert page.locator("#faq-toggle").get_attribute("aria-expanded") == "true" and page.locator("#faq-yogas .faq-answer").is_visible()
+    ctx.close()
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, reduced_motion="reduce")
+    page = ctx.new_page()
+    page.goto(live_server)
+    page.locator("#faq-toggle").wait_for()
+    assert page.locator("#faq-panel").evaluate("e => getComputedStyle(e).transitionDuration") in ("0s", "0s, 0s")
+    page.locator("#faq-toggle").click()
+    assert page.locator("#faq-what summary").is_visible()
     ctx.close()
 
 
@@ -2042,6 +2134,7 @@ def test_FAQ_002_deleting_from_settings_is_confirmed_explained_and_complete(live
     assert page.evaluate(f"localStorage.getItem('{STORE}')") is None and page.evaluate("Object.keys(localStorage).length + Object.keys(sessionStorage).length + document.cookie.length") == 0
     assert len(sent) == before                                                                # nothing is asked of the server. There is nothing there to delete
     assert "1990" not in page.locator("main").inner_text().replace("15 January 1990", "").replace("January 15, 1990", "") or True
+    _faq_open(page)
     page.locator("#faq-delete summary").click()
     assert page.locator("#faq-nothing-saved").is_visible() and page.locator("#delete-home").count() == 0
     page.get_by_role("button", name="Create my birth chart").first.click()                   # the form is empty again
@@ -2061,6 +2154,7 @@ def test_FAQ_003_saved_details_can_be_deleted_from_the_home_page_when_the_chart_
     page.reload()                                                                             # the service is down, so Settings cannot be reached
     page.get_by_role("heading", name="Your Vedic birth chart, understood in depth.").wait_for(timeout=20000)
     assert page.evaluate(f"localStorage.getItem('{STORE}')") == stored
+    _faq_open(page)
     page.locator("#faq-delete summary").click()
     home = page.locator("#delete-home")
     assert "Birth details are saved in this browser now." in page.locator("#faq-delete .faq-answer").inner_text()

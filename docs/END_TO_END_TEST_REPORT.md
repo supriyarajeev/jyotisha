@@ -1,17 +1,17 @@
 # End to end test report
 
-Generated 11 December 2026, 02.20 UTC from a real run of the complete suite on the branch `main`, version 0.12.5. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
+Generated 11 December 2026, 02.39 UTC from a real run of the complete suite on the branch `main`, version 0.12.6. Every status below is read from the pytest result file by `backend/tools/make_test_report.py`. Nothing is marked passed by hand.
 
 ## 1. Summary
 
 | Measure | Count |
 |---|---|
-| Automated tests collected | 1236 |
-| Passed | 1235 |
+| Automated tests collected | 1240 |
+| Passed | 1239 |
 | Failed | 0 |
 | Blocked, automated but skipped | 1 |
 | Blocked, could not be run at all | 9 |
-| Run time | 453 seconds |
+| Run time | 462 seconds |
 
 ## 2. Result by suite
 
@@ -32,13 +32,13 @@ Generated 11 December 2026, 02.20 UTC from a real run of the complete suite on t
 | `test_reference_pyjhora.py` | 4 | 4 | 0 | 0 |
 | `test_refinement.py` | 99 | 99 | 0 | 0 |
 | `test_regression_api.py` | 91 | 91 | 0 | 0 |
-| `test_regression_browser.py` | 173 | 173 | 0 | 0 |
+| `test_regression_browser.py` | 177 | 177 | 0 | 0 |
 | `test_sources.py` | 12 | 12 | 0 | 0 |
 | `test_time_resolution.py` | 12 | 12 | 0 | 0 |
 | `test_vargas.py` | 70 | 70 | 0 | 0 |
 | `test_web_interface.py` | 4 | 4 | 0 | 0 |
 | `test_zodiac_boundaries.py` | 261 | 261 | 0 | 0 |
-| Total | 1236 | 1235 | 0 | 1 |
+| Total | 1240 | 1239 | 0 | 1 |
 
 ## 3. Named tests, one by one
 
@@ -708,12 +708,16 @@ The invented birth used throughout is 15 January 1990, 06.30, Bengaluru, unless 
 | Test ID | Description and expected result | Actual result | Status | Evidence |
 |---|---|---|---|---|
 | FAQ 001 | Home page questions are collapsed compact and in place (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_FAQ_001_home_page_questions_are_collapsed_compact_and_in_place[desktop]` |
+| FAQ 001 | Home page questions are collapsed compact and in place (tablet) | As expected | Pass | `tests/test_regression_browser.py::test_FAQ_001_home_page_questions_are_collapsed_compact_and_in_place[tablet]` |
 | FAQ 001 | Home page questions are collapsed compact and in place (w320) | As expected | Pass | `tests/test_regression_browser.py::test_FAQ_001_home_page_questions_are_collapsed_compact_and_in_place[w320]` |
 | FAQ 001 | Home page questions are collapsed compact and in place (w390) | As expected | Pass | `tests/test_regression_browser.py::test_FAQ_001_home_page_questions_are_collapsed_compact_and_in_place[w390]` |
 | FAQ 002 | Deleting from settings is confirmed explained and complete | As expected | Pass | `tests/test_regression_browser.py::test_FAQ_002_deleting_from_settings_is_confirmed_explained_and_complete` |
 | FAQ 003 | Saved details can be deleted from the home page when the chart cannot open | As expected | Pass | `tests/test_regression_browser.py::test_FAQ_003_saved_details_can_be_deleted_from_the_home_page_when_the_chart_cannot_open` |
 | FAQ 004 | Deleting in one tab clears every other open tab | As expected | Pass | `tests/test_regression_browser.py::test_FAQ_004_deleting_in_one_tab_clears_every_other_open_tab` |
 | FAQ 005 | Details saved with an unsure time reopen after a reload | As expected | Pass | `tests/test_regression_browser.py::test_FAQ_005_details_saved_with_an_unsure_time_reopen_after_a_reload` |
+| FAQ 006 | The whole section opens and closes by click and keyboard (desktop) | As expected | Pass | `tests/test_regression_browser.py::test_FAQ_006_the_whole_section_opens_and_closes_by_click_and_keyboard[desktop]` |
+| FAQ 006 | The whole section opens and closes by click and keyboard (w390) | As expected | Pass | `tests/test_regression_browser.py::test_FAQ_006_the_whole_section_opens_and_closes_by_click_and_keyboard[w390]` |
+| FAQ 007 | An open section stays open when the page redraws and stills under reduced motion | As expected | Pass | `tests/test_regression_browser.py::test_FAQ_007_an_open_section_stays_open_when_the_page_redraws_and_stills_under_reduced_motion` |
 
 ### Life areas. Three part reading and weighed label
 

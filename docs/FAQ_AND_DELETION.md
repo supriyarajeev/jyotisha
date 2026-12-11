@@ -67,3 +67,44 @@ The answer to "Why is the website sometimes slow to load?" says the hosting serv
 1. The browser's own records, such as its history of visited pages or its downloads list, are outside the application's reach.
 2. The hosting company's logs are outside the application's control. The policy now says what they may contain.
 3. Safari, Firefox and physical phones were not tested.
+
+## Version 0.12.6. A quieter reports section and a fully collapsible FAQ
+
+Measured in Chromium at 1366, 820 and 390 px wide, before on 0.12.5 and after on 0.12.6.
+
+Scope. The reports section and the questions section of the home page only. The hero, navigation, feature descriptions, final call to action, every answer and the delete control are unchanged.
+
+### What changed
+
+| Part | Before | After |
+|---|---|---|
+| Reports section height, desktop | 182 px | 172 px |
+| Reports section height, 390 px phone | 285 px | 276 px |
+| Three report options | centred in equal columns, each at a different left edge | one centred row, icon and text aligned the same way in each |
+| Free indicator | outlined pill badge on its own | plain small word sharing one line with "Download, save and revisit anytime." |
+| Space between the reports and the questions | none between the two boxes, the heading sat directly under the reports | 40 px desktop, 33 px tablet, 32 px phone, with one thin divider |
+| Questions section on load | 13 rows, 759 px desktop, 860 px phone | one row, 82 px desktop, 104 px phone |
+| Questions heading | 29.6 px on desktop, centred | 19.2 px, left aligned with the questions |
+| Question text | weight 600 | weight 500, 600 only while open |
+| Plus and minus | 1.2 rem jade | 1 rem slate |
+| Reading width of an answer | 70ch | 60ch, about 75 characters a line |
+
+### How the section behaves
+
+1. Every fresh load starts closed. Only the heading, the line "Quick answers about using My Janma Patrika.", the count and a chevron show.
+2. The whole row is one button with `aria-expanded` and `aria-controls`. Click, Enter and Space all work. The chevron turns when open.
+3. The count ("13 questions") is counted from the list, so it follows any later change. It is hidden under 560 px to keep the row calm.
+4. Opening and closing takes 0.25 s. Under the reduced motion setting there is no movement.
+5. While closed the questions are taken out of the page, so the keyboard and screen readers skip them.
+6. Nothing about the open state is saved. Within one visit the state survives a redraw of the home page, which happens when the sample chart arrives. Without that, a visitor who opened the section early saw it snap shut.
+7. Questions sit under four quiet labels. Getting started (3), Birth details and website (2), Reports and privacy (3), Understanding your chart (5). All 13 questions and answers are word for word as before. Only the order changed, to match the grouping in the brief.
+
+### Choices made where the brief left room
+
+1. Two subtitles were given. The later one is used, "Quick answers about using My Janma Patrika."
+2. The report line reads "One-page Janma Kundali", as written in the brief. It read "One-page Kundali" before.
+3. The gold rule between the questions and the final call to action is kept, because that belongs to the next section.
+
+### Tests
+
+FAQ 001 (four sizes), FAQ 006 (click, chevron, Enter, Space, focus order, fresh load), FAQ 007 (redraw keeps state, reduced motion), plus the reports section test at eight sizes.

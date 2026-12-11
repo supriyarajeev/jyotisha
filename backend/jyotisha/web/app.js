@@ -480,7 +480,7 @@
         el("h2", { id: "reports-title", text: "Three free PDF reports" }),
         el("p", { class: "reports-lead", text: "Choose the level of detail you want. All three are included with your Janma Patrika." }),
         el("ul", { class: "report-list" },
-          [["Traditional", "One-page Kundali"], ["Essential", "Key chart details"], ["Comprehensive", "In-depth report"]].map(function (r) {
+          [["Traditional", "One-page Janma Kundali"], ["Essential", "Key chart details"], ["Comprehensive", "In-depth report"]].map(function (r) {
             return el("li", null, el("span", { class: "doc-icon", "aria-hidden": "true" }),
               el("span", null, el("strong", { text: r[0] }), el("span", { class: "what", text: r[1] })));
           })),
@@ -514,10 +514,14 @@
 
   /* Questions a first time visitor asks. The answers describe what the application really does. The two about deleting and privacy
      are written from the code and the privacy page, and say what is not covered as plainly as what is. */
+  var faqState = { open: false, items: {} };         // kept for this visit only. A fresh page load always starts closed
   function faqSection(saved) {
     function item(id, q, body) {
-      return el("details", { class: "faq-item", id: "faq-" + id }, el("summary", { text: q }),
+      // The page is redrawn when the sample chart arrives or the engine wakes. What the visitor had opened stays open through that.
+      var node = el("details", { class: "faq-item", id: "faq-" + id, open: !!faqState.items[id] }, el("summary", { text: q }),
         el("div", { class: "faq-answer" }, (Array.isArray(body) ? body : [body]).map(function (b) { return typeof b === "string" ? el("p", { text: b }) : b; })));
+      node.addEventListener("toggle", function () { faqState.items[id] = node.open; });
+      return node;
     }
     var deleting = ["Open Settings in your chart and choose Delete my birth details. You are shown what will be removed and asked to confirm.",
       "Deleting removes the date, time and place of birth and the calculation settings saved in this browser on this device, and closes the chart that is open. Nothing needs deleting on our server, because your details are never stored there.",
@@ -529,23 +533,55 @@
       "Two limits are worth knowing. The company that hosts the website may keep routine technical logs of its own, which can include a city name typed into the place search. And anyone who uses this browser on this device can open your saved chart until you delete your details in Settings."];
     if (COUNTING) privacy.push("Anonymous visit counts are collected, such as which screen was opened. They never include birth details.");
     privacy.push(el("p", null, el("button", { class: "link-btn", type: "button", text: "Read Privacy and terms", onclick: function () { go("privacy"); } })));
-    return el("section", { class: "faq", id: "faq", "aria-labelledby": "faq-title" },
-      el("h2", { id: "faq-title", class: "center-title", text: "Frequently asked questions" }),
-      el("div", { class: "faq-list" },
+    // Related questions sit together under a quiet label. Nothing is boxed.
+    var groups = [
+      ["Getting started", [
         item("what", "What is My Janma Patrika?", "My Janma Patrika is a personalized Vedic astrology platform that interprets your birth chart and explores what it may reveal about different areas of your life."),
         item("need", "What information do I need to create my birth chart?", "You need your date of birth, place of birth and time of birth. Accurate birth time helps determine your Ascendant, houses and divisional charts. If you are unsure of your birth time, you can indicate that when entering your details."),
-        item("time", "Why is my exact birth time important?", "Birth time influences your Ascendant, house positions and divisional charts. Even a small difference can affect some chart interpretations."),
+        item("time", "Why is my exact birth time important?", "Birth time influences your Ascendant, house positions and divisional charts. Even a small difference can affect some chart interpretations.")]],
+      ["Birth details and website", [
         item("slow", "Why is the website sometimes slow to load?", "The website may take a little longer to load after a period of inactivity because the hosting service needs to restart. Your first visit or chart request may take longer than usual. Please allow it a little time to load and try again if it does not respond."),
-        item("city", "Why is the birth city dropdown taking time to appear?", "The first location search may take a little longer while the location service starts up. Please wait for the suggestions to appear and select your birth city from the list. This ensures your chart uses the correct coordinates and historical time zone. Do not proceed with an unselected, manually typed city."),
+        item("city", "Why is the birth city dropdown taking time to appear?", "The first location search may take a little longer while the location service starts up. Please wait for the suggestions to appear and select your birth city from the list. This ensures your chart uses the correct coordinates and historical time zone. Do not proceed with an unselected, manually typed city.")]],
+      ["Reports and privacy", [
+        item("download", "Should I download my Janma Patrika reports?", "Yes! Once your birth chart is generated, visit the Downloads section and save your Janma Kundali, Essential Janma Patrika and Comprehensive Janma Patrika PDFs. Keep copies for future reference so you can access them even when offline."),
+        item("delete", "How can I delete my birth details?", deleting),
+        item("private", "Is my birth information private?", privacy)]],
+      ["Understanding your chart", [
         item("include", "What will my Janma Patrika include?", "Your reports explore planetary influences, yogas, 16 Life Areas, divisional charts and planetary periods (Dashas), with interpretations based on your individual birth chart."),
         item("areas", "What are the 16 Life Areas?", "They cover themes such as career, wealth, relationships, marriage, children, education, family, property, health, spirituality and important life phases."),
         item("yogas", "What are Yogas and Dashas?", "Yogas are planetary combinations traditionally associated with particular themes or tendencies. Dashas are planetary periods used in Jyotisha to interpret how different influences unfold over time."),
         item("ask", "Can I ask questions about my birth chart?", "Yes. Ask Jyotisha lets you ask questions about your chart and explore personalized interpretations of its planetary combinations and timing."),
-        item("download", "Should I download my Janma Patrika reports?", "Yes! Once your birth chart is generated, visit the Downloads section and save your Janma Kundali, Essential Janma Patrika and Comprehensive Janma Patrika PDFs. Keep copies for future reference so you can access them even when offline."),
-        item("delete", "How can I delete my birth details?", deleting),
-        item("private", "Is my birth information private?", privacy),
-        item("prediction", "Is my birth chart interpretation a prediction of my future?", "Jyotisha offers a traditional framework for exploring tendencies, opportunities and challenges. Interpretations are not guarantees of future events or substitutes for professional advice.")
-      ));
+        item("prediction", "Is my birth chart interpretation a prediction of my future?", "Jyotisha offers a traditional framework for exploring tendencies, opportunities and challenges. Interpretations are not guarantees of future events or substitutes for professional advice.")]]
+    ];
+    var count = groups.reduce(function (n, g) { return n + g[1].length; }, 0);
+    var inner = el("div", { class: "faq-inner" }, groups.map(function (g) {
+      return el("div", { class: "faq-group" }, el("h3", { class: "faq-label", text: g[0] }), el("div", { class: "faq-list" }, g[1]));
+    }));
+    var panel = el("div", { class: "faq-panel" + (faqState.open ? " open" : ""), id: "faq-panel", role: "region", "aria-labelledby": "faq-title", hidden: !faqState.open }, inner);
+    var timer = null;
+    /* The whole section is closed on every fresh load. One row opens it. Closing waits for the movement to finish before the
+       questions are taken out of the page, so they cannot be reached by keyboard while hidden. */
+    function setOpen(open) {
+      window.clearTimeout(timer);
+      faqState.open = open;
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        panel.hidden = false;
+        void panel.offsetHeight;                     // let the closed state be drawn first, so the opening is seen
+        panel.classList.add("open");
+      } else {
+        panel.classList.remove("open");
+        timer = window.setTimeout(function () { panel.hidden = true; }, 260);
+      }
+    }
+    var toggle = el("button", { class: "faq-toggle", type: "button", id: "faq-toggle", "aria-expanded": faqState.open ? "true" : "false", "aria-controls": "faq-panel",
+      onclick: function () { setOpen(toggle.getAttribute("aria-expanded") !== "true"); } },
+      el("span", { class: "faq-head" },
+        el("span", { class: "faq-title", id: "faq-title", role: "heading", "aria-level": "2", text: "Frequently asked questions" }),
+        el("span", { class: "faq-sub", text: "Quick answers about using My Janma Patrika." })),
+      el("span", { class: "faq-count", id: "faq-count", text: count + " questions" }),
+      el("span", { class: "faq-chevron", "aria-hidden": "true" }));
+    return el("section", { class: "faq", id: "faq" }, toggle, panel);
   }
 
   function viewForm() {
