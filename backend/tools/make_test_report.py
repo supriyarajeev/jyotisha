@@ -46,6 +46,7 @@ GROUP = OrderedDict([
     ("PER", ("Personal reading, age and density", "tests/test_interpret.py")),
     ("NOW", ("Life area status. Overall indication and current period influence", "tests/test_interpret.py")),
     ("MEM", ("Memory. The service stays inside a small instance", "tests/test_memory.py")),
+    ("FAQ", ("Home page questions and deleting birth details", "tests/test_regression_browser.py")),
     ("LIFE", ("Life areas. Three part reading and weighed label", "tests/test_life_areas.py")),
     ("WRITE", ("Writing quality across answers", "tests/test_life_areas.py")),
     ("GEO", ("Place data, region names and time zones", "tests/test_places.py")),

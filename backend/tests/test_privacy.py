@@ -102,6 +102,8 @@ def test_tracked_files_are_product_files_only():
         p = Path(name)
         if name == "backend/tests/golden/reference_charts.csv":
             continue
+        if name == "backend/jyotisha/data_places.tsv.gz":      # the one compressed file allowed. Public GeoNames city data, checked line for line by MEM 001
+            continue
         assert (p.suffix or p.name if p.name.startswith(".") else p.suffix) in allowed or p.name in {"Dockerfile", "LICENSE"}, name
 
 

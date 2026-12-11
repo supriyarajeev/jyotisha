@@ -183,6 +183,10 @@
       }));
     } catch (e) { /* storage unavailable, the session still works */ }
   }
+  function hasSaved() {
+    var s = loadSaved();
+    return !!(s && s.form && (s.form.birth_date || s.form.birth_time || s.form.place));
+  }
   function clearSaved() {
     if (state.sampleMode) return;
     try { window.localStorage.removeItem(STORE_KEY); } catch (e) { /* nothing to clear */ }
@@ -417,6 +421,9 @@
       state.startError ? el("div", { class: "notice error", role: "alert", style: "margin-bottom:1rem" },
         el("span", { text: state.startError + " " }),
         el("button", { class: "link-btn", type: "button", text: "Try again", onclick: function () { state.startError = null; openSaved(); } })) : null,
+      state.deleted ? el("div", { class: "notice", id: "deleted-note", role: "status" },
+        el("strong", { text: "Your birth details have been deleted from this browser. " }),
+        el("span", { text: "Nothing is kept on our server. Reports you downloaded earlier stay on your device until you delete them yourself." })) : null,
       el("section", { class: "hero" },
         el("div", { class: "hero-text" },
           el("div", { class: "eyebrow", text: "Jyotisha · Vedic astrology" }),
@@ -478,6 +485,7 @@
               el("span", null, el("strong", { text: r[0] }), el("span", { class: "what", text: r[1] })));
           })),
         el("p", { class: "reports-close" }, el("span", { class: "free-tag", text: "Free" }), el("span", { text: "Download, save and revisit anytime." }))),
+      faqSection(hasSaved()),
       el("hr", { class: "rule-gold" }),
       el("section", { class: "grid two", id: "explore" },
         el("div", { class: "card" },
@@ -504,7 +512,44 @@
     ];
   }
 
+  /* Questions a first time visitor asks. The answers describe what the application really does. The two about deleting and privacy
+     are written from the code and the privacy page, and say what is not covered as plainly as what is. */
+  function faqSection(saved) {
+    function item(id, q, body) {
+      return el("details", { class: "faq-item", id: "faq-" + id }, el("summary", { text: q }),
+        el("div", { class: "faq-answer" }, (Array.isArray(body) ? body : [body]).map(function (b) { return typeof b === "string" ? el("p", { text: b }) : b; })));
+    }
+    var deleting = ["Open Settings in your chart and choose Delete my birth details. You are shown what will be removed and asked to confirm.",
+      "Deleting removes the date, time and place of birth and the calculation settings saved in this browser on this device, and closes the chart that is open. Nothing needs deleting on our server, because your details are never stored there.",
+      "Deleting does not remove PDF reports you have already downloaded. Those are files on your own device and stay there until you delete them yourself. It also does not reach another browser or device where you have used this website. Delete them there in the same way."];
+    deleting.push(saved ? el("div", null, el("p", { text: "Birth details are saved in this browser now. You can delete them here." }), deleteControl("delete-home", "Delete my saved birth details"))
+      : el("p", { id: "faq-nothing-saved", text: "No birth details are saved in this browser at the moment." }));
+    var privacy = ["Your birth details are saved only in your own browser, so that your chart opens again on your next visit. To calculate your chart they are sent to our server, which works out the result, returns it and does not save it. There is no database of visitors.",
+      "There are no accounts. We do not ask for your name, email address or phone number. Your birth details are not sent to any AI service, advertiser or other outside company. Questions you ask in Ask Jyotisha are answered from your chart and are not saved.",
+      "Two limits are worth knowing. The company that hosts the website may keep routine technical logs of its own, which can include a city name typed into the place search. And anyone who uses this browser on this device can open your saved chart until you delete your details in Settings."];
+    if (COUNTING) privacy.push("Anonymous visit counts are collected, such as which screen was opened. They never include birth details.");
+    privacy.push(el("p", null, el("button", { class: "link-btn", type: "button", text: "Read Privacy and terms", onclick: function () { go("privacy"); } })));
+    return el("section", { class: "faq", id: "faq", "aria-labelledby": "faq-title" },
+      el("h2", { id: "faq-title", class: "center-title", text: "Frequently asked questions" }),
+      el("div", { class: "faq-list" },
+        item("what", "What is My Janma Patrika?", "My Janma Patrika is a personalized Vedic astrology platform that interprets your birth chart and explores what it may reveal about different areas of your life."),
+        item("need", "What information do I need to create my birth chart?", "You need your date of birth, place of birth and time of birth. Accurate birth time helps determine your Ascendant, houses and divisional charts. If you are unsure of your birth time, you can indicate that when entering your details."),
+        item("time", "Why is my exact birth time important?", "Birth time influences your Ascendant, house positions and divisional charts. Even a small difference can affect some chart interpretations."),
+        item("slow", "Why is the website sometimes slow to load?", "The website may take a little longer to load after a period of inactivity because the hosting service needs to restart. Your first visit or chart request may take longer than usual. Please allow it a little time to load and try again if it does not respond."),
+        item("city", "Why is the birth city dropdown taking time to appear?", "The first location search may take a little longer while the location service starts up. Please wait for the suggestions to appear and select your birth city from the list. This ensures your chart uses the correct coordinates and historical time zone. Do not proceed with an unselected, manually typed city."),
+        item("include", "What will my Janma Patrika include?", "Your reports explore planetary influences, yogas, 16 Life Areas, divisional charts and planetary periods (Dashas), with interpretations based on your individual birth chart."),
+        item("areas", "What are the 16 Life Areas?", "They cover themes such as career, wealth, relationships, marriage, children, education, family, property, health, spirituality and important life phases."),
+        item("yogas", "What are Yogas and Dashas?", "Yogas are planetary combinations traditionally associated with particular themes or tendencies. Dashas are planetary periods used in Jyotisha to interpret how different influences unfold over time."),
+        item("ask", "Can I ask questions about my birth chart?", "Yes. Ask Jyotisha lets you ask questions about your chart and explore personalized interpretations of its planetary combinations and timing."),
+        item("download", "Should I download my Janma Patrika reports?", "Yes! Once your birth chart is generated, visit the Downloads section and save your Janma Kundali, Essential Janma Patrika and Comprehensive Janma Patrika PDFs. Keep copies for future reference so you can access them even when offline."),
+        item("delete", "How can I delete my birth details?", deleting),
+        item("private", "Is my birth information private?", privacy),
+        item("prediction", "Is my birth chart interpretation a prediction of my future?", "Jyotisha offers a traditional framework for exploring tendencies, opportunities and challenges. Interpretations are not guarantees of future events or substitutes for professional advice.")
+      ));
+  }
+
   function viewForm() {
+    state.deleted = false;
     var f = state.form;
     wakeEngine(false);                               // the engine is woken while the date is being entered, before the city search needs it
     var errorBox = el("div", { class: "notice error", role: "alert", hidden: true });
@@ -1861,6 +1906,44 @@
         el("button", { class: "btn quiet", type: "button", "data-action": "sample-close", text: "Close the sample", onclick: function () { exitSample(false); } })));
   }
 
+  /* What deleting removes, said the same way wherever it is offered. Checked against the code. The only thing this application saves anywhere
+     is one entry in this browser's storage, holding the birth details and the calculation settings. The server keeps nothing. */
+  var DELETE_REMOVES = ["Your date, time and place of birth saved in this browser", "Your calculation settings", "The chart, readings and questions now open on this page"];
+  var DELETE_KEEPS = ["PDF reports you have already downloaded. They stay on your device until you delete them yourself",
+    "Details saved in a different browser or on a different device. Delete them there in the same way"];
+  function deleteDetails() {
+    var wasSample = state.sampleMode;
+    state.sampleMode = false;                        // deleting always means the visitor's own saved details
+    clearSaved();
+    resetChart();
+    state.config = { ayanamsha: "lahiri", node_type: "mean" };
+    state.downloads = {}; state.startError = null; state.deleted = true;
+    if (wasSample) state.sample = state.sample || null;
+    go("landing");
+  }
+  /* A two step control. The first press explains, the second deletes. No browser dialog is used. */
+  function deleteControl(id, label) {
+    var box = el("div", { class: "delete-control", id: id });
+    function idle() {
+      box.textContent = "";
+      box.appendChild(el("button", { class: "btn danger", type: "button", "data-action": "delete-ask", text: label, onclick: ask }));
+    }
+    function ask() {
+      box.textContent = "";
+      box.appendChild(el("div", { class: "notice warn delete-confirm", role: "alertdialog", "aria-label": "Delete my birth details" },
+        el("p", null, el("strong", { text: "Delete your birth details from this browser?" })),
+        el("p", { class: "small", text: "This removes" }), list(DELETE_REMOVES),
+        el("p", { class: "small", text: "This does not remove" }), list(DELETE_KEEPS),
+        el("p", { class: "small", text: "Nothing needs deleting on our server, because your details are never stored there. This cannot be undone. You can enter your details again at any time." }),
+        el("div", { class: "actions" },
+          el("button", { class: "btn danger", type: "button", "data-action": "delete-yes", text: "Yes, delete my birth details", onclick: deleteDetails }),
+          el("button", { class: "btn quiet", type: "button", "data-action": "delete-no", text: "Keep them", onclick: idle }))));
+      var yes = box.querySelector('[data-action="delete-no"]'); if (yes) yes.focus();
+    }
+    idle();
+    return box;
+  }
+
   function resetChart() {
     state.record = null; state.bundle = null; state.chat = []; state.lessons = null; state.lastBody = null; state.varga = 1;
     state.confirmed = false; state.selected = "Moon"; state.areas = null; state.areaCache = {}; state.areaKey = null; state.periods = {}; state.dsel = null;
@@ -1901,12 +1984,13 @@
           el("div", { class: "card" },
             el("h3", { text: "Your birth details" }), birthSummary(rec),
             el("div", { class: "actions" },
-              el("button", { class: "btn quiet", type: "button", text: "Edit birth details", onclick: function () { go("form"); } }),
-              el("button", { class: "btn danger", type: "button", text: "Delete my birth details", onclick: function () { clearSaved(); resetChart(); go("landing"); } }))
+              el("button", { class: "btn quiet", type: "button", text: "Edit birth details", onclick: function () { go("form"); } }))
           ),
-          el("div", { class: "card" },
-            el("h3", { text: "Privacy" }),
-            el("p", { class: "small", text: "Your birth details are kept only in this browser on this device, so the chart opens again next time. They are sent to the calculation engine to compute the chart and its readings, and are not stored there. Questions and answers are not saved. Deleting removes your details from this browser." }),
+          el("div", { class: "card", id: "privacy-card" },
+            el("h3", { text: "Your privacy and your data" }),
+            el("p", { class: "small", text: "Your birth details are kept only in this browser on this device, so the chart opens again next time. They are sent to the calculation engine to compute the chart and its readings, and are not stored there. Questions and answers are not saved." }),
+            el("p", { class: "small", text: "You can delete everything this application has saved at any time." }),
+            deleteControl("delete-settings", "Delete my birth details"),
             el("div", { class: "actions" }, el("button", { class: "btn quiet", type: "button", text: "Privacy and terms", onclick: function () { go("privacy"); } })))
         )
       ),
@@ -2034,7 +2118,7 @@
 
   function openSaved() {
     var saved = loadSaved();
-    if (saved && saved.form && saved.form.place && saved.form.birth_date && saved.form.birth_time) {
+    if (saved && saved.form && saved.form.place && saved.form.birth_date && (saved.form.birth_time || saved.form.uncertain)) {
       state.form = saved.form;
       if (saved.config) state.config = saved.config;
       var linked = tabFromAddress();
@@ -2063,6 +2147,13 @@
     if (c && c.rashis) { state.signNames = {}; c.rashis.forEach(function (r) { state.signNames[r.number] = r.name; }); if (state.view !== "form") render(); }
   }).catch(function () { /* boxes without planets stay unlabelled until the engine answers */ });
 
+  /* Details deleted in one tab are gone from every other open tab of this site too, not only from storage. */
+  window.addEventListener("storage", function (e) {
+    if (e.key === STORE_KEY && e.newValue === null && !state.sampleMode && (state.record || state.form.birth_date || state.form.place)) {
+      resetChart(); state.config = { ayanamsha: "lahiri", node_type: "mean" }; state.downloads = {}; state.deleted = true;
+      state.view = "landing"; render();
+    }
+  });
   window.addEventListener("popstate", function () {
     var t = tabFromAddress();
     if (state.record && state.confirmed && (state.view === "app" || t)) {

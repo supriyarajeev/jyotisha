@@ -649,3 +649,21 @@ form.card .btn[type="submit"].busy[disabled] { background: var(--indigo); border
 /* ---------- Life area status. Overall indication and current period influence are two separate labels (0.12.2) ---------- */
 .pill.some { background: #fff; border: 1px dashed var(--jade); color: var(--jade); }
 .areas-legend { margin: .2rem 0 1rem; max-width: 80ch; }
+
+/* ---------- Home page questions and the delete control (0.12.5) ---------- */
+.faq { max-width: 46rem; margin: 0 auto; }
+.faq-list { border-top: 1px solid var(--stone); }
+.faq-item { border-bottom: 1px solid var(--stone); }
+.faq-item > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 48px; padding: .7rem .25rem; cursor: pointer; font-weight: 600; color: var(--indigo); list-style: none; }
+.faq-item > summary::-webkit-details-marker { display: none; }
+.faq-item > summary::after { content: "+"; flex: 0 0 auto; font-size: 1.2rem; font-weight: 400; color: var(--jade); }
+.faq-item[open] > summary::after { content: "\2212"; }
+.faq-item > summary:hover { color: var(--jade); }
+.faq-answer { padding: 0 .25rem .9rem; max-width: 70ch; }
+.faq-answer p { margin: 0 0 .6rem; }
+.faq-answer p:last-child { margin-bottom: 0; }
+.delete-control { margin: .7rem 0 .2rem; }
+.delete-confirm ul { margin: .1rem 0 .6rem; padding-left: 1.1rem; font-size: .92rem; }
+.delete-confirm p { margin: 0 0 .35rem; }
+.delete-confirm .actions { margin-top: .6rem; }
+#deleted-note { margin-bottom: 1.25rem; }

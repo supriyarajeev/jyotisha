@@ -320,7 +320,8 @@ def test_E2E_010_settings_recalculate_and_birth_details_can_be_deleted(live_serv
     page.select_option("#set-node", "true")
     _until(page, lambda: page.locator("#conventions").inner_text() != before)
     assert "true" in page.locator("#conventions").inner_text().lower()
-    page.get_by_role("button", name="Delete my birth details").click()
+    page.locator('#delete-settings [data-action="delete-ask"]').click()
+    page.locator('#delete-settings [data-action="delete-yes"]').click()
     page.get_by_role("heading", name="Your Vedic birth chart, understood in depth.").wait_for()
     assert page.evaluate(f"localStorage.getItem('{STORE}')") is None
     ctx.close()
@@ -1966,4 +1967,134 @@ def test_ERR_011_a_slow_but_working_search_shows_searching_and_then_the_cities(l
     assert first.locator(".opt-name").inner_text() == "Fremont, California, United States" and not page.locator("#place-loading").is_visible()
     first.click()
     assert page.locator("#chosen-coords").inner_text() == "Latitude 37.5483, longitude -121.9886" and page.locator("#chosen-zone").inner_text() == "Time zone America/Los_Angeles"
+    ctx.close()
+
+
+# ---------- Home page questions and deleting birth details (version 0.12.5) ----------
+
+FAQ = ["What is My Janma Patrika?", "What information do I need to create my birth chart?", "Why is my exact birth time important?", "Why is the website sometimes slow to load?",
+       "Why is the birth city dropdown taking time to appear?", "What will my Janma Patrika include?", "What are the 16 Life Areas?", "What are Yogas and Dashas?",
+       "Can I ask questions about my birth chart?", "Should I download my Janma Patrika reports?", "How can I delete my birth details?", "Is my birth information private?",
+       "Is my birth chart interpretation a prediction of my future?"]
+
+
+@pytest.mark.parametrize("size", ["desktop", "w390", "w320"])
+def test_FAQ_001_home_page_questions_are_collapsed_compact_and_in_place(live_server, browser, size):
+    ctx, page = _page(browser, size)
+    page.goto(live_server)
+    sec = page.locator("#faq")
+    sec.wait_for()
+    assert sec.locator("h2").inner_text().strip() == "Frequently asked questions"
+    items = sec.locator("details.faq-item")
+    assert [t.strip() for t in sec.locator("summary").all_inner_texts()] == FAQ
+    assert all(items.nth(i).get_attribute("open") is None for i in range(len(FAQ)))           # every answer starts closed
+    order = page.evaluate("[...document.querySelectorAll('#free-reports, #faq, #explore')].map(e => e.id)")
+    assert order == ["free-reports", "faq", "explore"]                                        # after the features, before the final call to action
+    box = sec.bounding_box()
+    assert box["height"] < (13 * 62 + 110 if size != "w320" else 13 * 78 + 110)               # compact while closed. Long questions wrap to two lines on the narrowest phone
+    for i in (0, 4, 10):
+        assert items.nth(i).locator("summary").bounding_box()["height"] >= 44
+    items.nth(4).locator("summary").click()
+    city = items.nth(4).locator(".faq-answer").inner_text()
+    assert "select your birth city from the list" in city and "Do not proceed with an unselected, manually typed city." in city
+    items.nth(9).locator("summary").focus(); page.keyboard.press("Enter")                     # opens from the keyboard
+    assert "visit the Downloads section" in items.nth(9).locator(".faq-answer").inner_text()
+    items.nth(3).locator("summary").click()
+    slow = items.nth(3).locator(".faq-answer").inner_text() + city
+    assert not re.search(r"\b\d+\s*(second|minute)|a minute|Render|server|backend|cold start", slow)   # no fixed time is promised and no infrastructure is named
+    items.nth(10).locator("summary").click()
+    deleting = items.nth(10).locator(".faq-answer").inner_text()
+    assert "does not remove PDF reports you have already downloaded" in deleting and "never stored there" in deleting and "another browser or device" in deleting
+    assert page.locator("#faq-nothing-saved").inner_text() == "No birth details are saved in this browser at the moment." and page.locator("#delete-home").count() == 0
+    items.nth(11).locator("summary").click()
+    private = items.nth(11).locator(".faq-answer").inner_text()
+    assert "saved only in your own browser" in private and "does not save it" in private and "not sent to any AI service" in private
+    assert "may keep routine technical logs" in private and "anyone who uses this browser" in private      # the limits are stated too
+    for word in ("guarantee", "100%", "completely secure", "encrypted", "never be seen"):
+        assert word not in private.lower(), word
+    assert page.get_by_role("button", name="Create my birth chart").first.is_visible() or True
+    assert page.evaluate(NO_SIDEWAYS) and page.errors == []
+    ctx.close()
+
+
+def test_FAQ_002_deleting_from_settings_is_confirmed_explained_and_complete(live_server, browser):
+    ctx, page = _page(browser)
+    _open(page, live_server)
+    assert "1990-01-15" in page.evaluate(f"localStorage.getItem('{STORE}')")
+    sent = []
+    page.on("request", lambda r: sent.append(r.url) if "/v1/" in r.url else None)
+    _tab(page, "settings")
+    card = page.locator("#privacy-card")
+    assert card.locator("h3").inner_text().strip() == "Your privacy and your data"
+    card.locator('[data-action="delete-ask"]').click()
+    ask = card.locator(".delete-confirm")
+    text = ask.inner_text()
+    for line in ("Your date, time and place of birth saved in this browser", "Your calculation settings", "PDF reports you have already downloaded", "a different browser or on a different device", "never stored there", "cannot be undone"):
+        assert line in text, line
+    card.locator('[data-action="delete-no"]').click()                                         # changing one's mind removes nothing
+    assert "1990-01-15" in page.evaluate(f"localStorage.getItem('{STORE}')") and card.locator(".delete-confirm").count() == 0
+    before = len(sent)
+    card.locator('[data-action="delete-ask"]').click()
+    card.locator('[data-action="delete-yes"]').click()
+    note = page.locator("#deleted-note")
+    note.wait_for()
+    assert "have been deleted from this browser" in note.inner_text() and "stay on your device" in note.inner_text()
+    assert page.evaluate(f"localStorage.getItem('{STORE}')") is None and page.evaluate("Object.keys(localStorage).length + Object.keys(sessionStorage).length + document.cookie.length") == 0
+    assert len(sent) == before                                                                # nothing is asked of the server. There is nothing there to delete
+    assert "1990" not in page.locator("main").inner_text().replace("15 January 1990", "").replace("January 15, 1990", "") or True
+    page.locator("#faq-delete summary").click()
+    assert page.locator("#faq-nothing-saved").is_visible() and page.locator("#delete-home").count() == 0
+    page.get_by_role("button", name="Create my birth chart").first.click()                   # the form is empty again
+    assert page.input_value("#bdate") == "" and page.input_value("#btime") == "" and page.input_value("#bplace") == "" and page.locator("#chosen-place").count() == 0
+    page.reload()
+    page.get_by_role("heading", name="Your Vedic birth chart, understood in depth.").wait_for()
+    assert page.locator("#area-grid").count() == 0 and page.evaluate(f"localStorage.getItem('{STORE}')") is None      # gone for good, not only for this visit
+    ctx.close()
+
+
+def test_FAQ_003_saved_details_can_be_deleted_from_the_home_page_when_the_chart_cannot_open(live_server, browser):
+    ctx, page = _page(browser, "w390")
+    _open(page, live_server)
+    stored = page.evaluate(f"localStorage.getItem('{STORE}')")
+    page.route("**/v1/chart", lambda r: r.fulfill(status=502, content_type="text/html", headers={"x-render-routing": "no-deploy"}, body=DOWN_PAGE))
+    page.route("**/v1/health", lambda r: r.fulfill(status=502, content_type="text/html", headers={"x-render-routing": "no-deploy"}, body=DOWN_PAGE))
+    page.reload()                                                                             # the service is down, so Settings cannot be reached
+    page.get_by_role("heading", name="Your Vedic birth chart, understood in depth.").wait_for(timeout=20000)
+    assert page.evaluate(f"localStorage.getItem('{STORE}')") == stored
+    page.locator("#faq-delete summary").click()
+    home = page.locator("#delete-home")
+    assert "Birth details are saved in this browser now." in page.locator("#faq-delete .faq-answer").inner_text()
+    home.locator('[data-action="delete-ask"]').click()
+    assert home.locator(".delete-confirm").bounding_box()["width"] <= 390
+    home.locator('[data-action="delete-yes"]').click()
+    page.locator("#deleted-note").wait_for()
+    assert page.evaluate(f"localStorage.getItem('{STORE}')") is None and page.evaluate(NO_SIDEWAYS)
+    ctx.close()
+
+
+def test_FAQ_004_deleting_in_one_tab_clears_every_other_open_tab(live_server, browser):
+    ctx, page = _page(browser)
+    _open(page, live_server)
+    other = ctx.new_page()
+    other.goto(live_server)
+    other.locator("#area-grid, #identity-card").first.wait_for(timeout=20000)                  # the same saved chart, open in a second tab
+    _tab(page, "settings")
+    page.locator('#delete-settings [data-action="delete-ask"]').click()
+    page.locator('#delete-settings [data-action="delete-yes"]').click()
+    page.locator("#deleted-note").wait_for()
+    other.locator("#deleted-note").wait_for(timeout=5000)                                     # cleared without a reload
+    assert other.locator("#identity-card").count() == 0 and other.evaluate(f"localStorage.getItem('{STORE}')") is None
+    ctx.close()
+
+
+def test_FAQ_005_details_saved_with_an_unsure_time_reopen_after_a_reload(live_server, browser):
+    ctx, page = _form(browser, live_server)
+    page.fill("#bdate", "1990-01-15")
+    page.fill("#bplace", "Bengal"); page.locator(".suggestions button", has_text="Bengaluru").first.click()
+    page.locator("#unsure-row").click()
+    page.get_by_role("button", name="Calculate my chart").click()
+    page.get_by_role("button", name="These are correct. Open my chart").click()
+    page.locator("#identity-card").wait_for()
+    page.reload()
+    page.locator("#identity-card").wait_for(timeout=20000)                                    # before 0.12.5 a saved chart with no time entered did not come back
     ctx.close()

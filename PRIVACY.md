@@ -29,7 +29,13 @@ Visit counting is off unless the operator sets `JYOTISHA_GOATCOUNTER_CODE`. When
 
 ## Visitor controls
 
-Settings, then Delete my birth details, removes everything the application saved in the browser.
+Settings, then Delete my birth details, shows what will be removed, asks for confirmation, and then removes everything the application saved in the browser. The same control is offered on the home page, under the question about deleting, whenever details are saved, so it can be used even when the chart cannot be opened.
+
+What deleting removes. The one entry this application keeps in the browser's storage (`jyotisha.profile.v1`), which holds the date, time and place of birth, the calculation settings and whether the details were confirmed. The chart, readings and questions held in the open page. The same in every other open tab of the site.
+
+What deleting does not remove. PDF reports already downloaded, which are files on the visitor's own device. Details saved in another browser or on another device. Anything on the server, because nothing is stored there to remove.
+
+One limit to state honestly. The place search sends the typed city name in the address of the request. The application does not log it, but the hosting provider's own technical logs may record request addresses.
 
 ## For the operator
 
